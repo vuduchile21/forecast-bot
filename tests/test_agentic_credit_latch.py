@@ -46,6 +46,8 @@ async def test_a_402_in_the_agentic_transport_trips_the_latch(
 
     monkeypatch.setattr(agentic_llm, "acompletion", acompletion)
     call = agentic_llm.build_default_llm_call(LoopConfig(model="openai/gpt-x", wall_deadline_s=5.0))
+    # The builder's declared type is the LlmCall protocol; the retry-free leg lives on the concrete class.
+    assert isinstance(call, agentic_llm.DefaultLlmCall)
     with pytest.raises(RuntimeError, match="402"):
         await call.single_attempt([{"role": "user", "content": "hi"}], None)
     assert governor.exhausted

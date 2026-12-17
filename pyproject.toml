@@ -300,6 +300,9 @@ skip_covered = false
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.12"
+# The forecast loop's stdlib poll script lives outside any package; its tests import it by
+# module name after putting this directory on sys.path, so the checker needs the same root.
+extraPaths = [".github/scripts"]
 typeCheckingMode = "standard"
 enableTypeIgnoreComments = false
 reportUnnecessaryTypeIgnoreComment = "error"
@@ -349,6 +352,9 @@ extend_exclude = [
     "report",
     "\\.claude",
     "notebooks",  # marimo results notebooks use development dependencies
+    # The G2 harness's own pytest suite (pytest testpaths). The default `tests` pattern matches only
+    # the top-level tests/ tree, and these files import pytest for the same reason tests/ does.
+    "backtest/tests",
 ]
 
 [tool.deptry.per_rule_ignores]

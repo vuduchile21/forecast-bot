@@ -139,6 +139,7 @@ def replay_question(
     zp = grid_zero_point(sc.get("zero_point"), float(sc["range_min"])) if q["type"] != "binary" else None
     rec["score_quant"] = score(q, posted, zp)
     if q["type"] == "binary":
+        assert isinstance(posted, float)  # to_posted's binary branch is P(yes)
         rec["p_quant"] = float(posted)
     else:
         lo90, hi90 = interval(fc.dist, 0.05, 0.95)
@@ -253,7 +254,8 @@ def run_g2a(
             else:
                 kw: dict[str, Any] = {}
                 if family == "ust":
-                    kw = {"tenor": int(p0.series_id.split(":")[1])}  # type: ignore[union-attr]
+                    assert p0.series_id is not None  # every ust parse names its "ust:<tenor>" series
+                    kw = {"tenor": int(p0.series_id.split(":")[1])}
                 if family == "sunspot" and p0.series_id == "swpc:ssn":
                     src = "noaa_ssn"
                 obs = f.series(src, timedelta(days=span_days + int(hist_n * 1.5) + 30), **kw)
@@ -452,7 +454,7 @@ def run(
         classes[fam] = {"summary": summ, "g2a": g, "verdict": asdict(v)}
     return {
         "generated_at": now.isoformat().replace("+00:00", "Z"),
-        "core_path": getattr(core, "__g2_path__", None),
+        "core_path": core.__file__,  # spec_from_file_location records the loaded path here
         "n_questions": len(questions),
         "skips": dict(Counter(r.get("skip", "scored") for r in recs)),
         "classes": classes,

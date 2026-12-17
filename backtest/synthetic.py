@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import numpy as np
 
@@ -132,7 +133,7 @@ def make_questions(
         truth = SampleDist(np.sort(true_samples(walk, last_idx, H, mc, rng)))
         base = truth if baseline == "true" else narrow(truth, narrow_factor)
         date_s = target_day.strftime("%B %d, %Y").replace(" 0", " ")
-        q = {
+        q: dict[str, Any] = {
             "post_id": id_base + j,
             "question_id": id_base + j,
             "tournament": "synthetic",

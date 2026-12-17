@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfo
 
 LONDON = ZoneInfo("Europe/London")
@@ -287,7 +287,7 @@ def find_dates(text: str, default_year: int) -> list[_DateHit]:
     return [h for h in hits if h.d]
 
 
-def find_time(text: str) -> tuple[int, int, object] | None:
+def find_time(text: str) -> tuple[int, int, tzinfo] | None:
     for m in _TIME.finditer(text):
         if m.group(1) is not None:
             hh, mm, ap, tz = int(m.group(1)), int(m.group(2)), m.group(3), m.group(4)
@@ -314,18 +314,20 @@ def find_window(text: str, dates: list[_DateHit]) -> tuple[date, date, bool] | N
         a, b = dates[i], dates[i + 1]
         mid = text[a.end : b.start]
         before = text[max(0, a.start - 12) : a.start]
+        # find_dates returns only hits whose date resolved.
+        assert a.d is not None and b.d is not None
         if re.fullmatch(r"\s*(and|to|through|thru|until|-)\s*", mid) and re.search(r"(between|from)\s*$", before):
             exclusive = bool(re.search(r"\b(before)\s*$", text[max(0, b.start - 10) : b.start])) or bool(
                 re.match(r"\s*\(exclusive\)", text[b.end : b.end + 14])
             )
-            return a.d, b.d, not exclusive  # type: ignore[return-value]
+            return a.d, b.d, not exclusive
         if re.fullmatch(r"\s*(and\s+)?before\s*", mid) and re.search(r"(between|from|after)\s*$", before):
-            return a.d, b.d, False  # type: ignore[return-value]
+            return a.d, b.d, False
     m = _WEEK_OF.search(text)
     if m:
         for h in dates:
-            if h.start >= m.end() and h.start - m.end() < 3:
-                return h.d, h.d + timedelta(days=6), True  # type: ignore[operator]
+            if h.d is not None and h.start >= m.end() and h.start - m.end() < 3:
+                return h.d, h.d + timedelta(days=6), True
     return None
 
 
@@ -518,7 +520,7 @@ def classify(q: dict, geocoder: Callable[[str], tuple[float, float] | None] | No
             assert d is not None
             if tm:
                 hh, mm, tz = tm
-                p.target = datetime(d.year, d.month, d.day, hh, mm, tzinfo=tz).astimezone(UTC)  # type: ignore[arg-type]
+                p.target = datetime(d.year, d.month, d.day, hh, mm, tzinfo=tz).astimezone(UTC)
                 p.hourly = pre == "cb"
             elif pre == "cb":
                 p.target = datetime(d.year, d.month, d.day, tzinfo=UTC) + timedelta(

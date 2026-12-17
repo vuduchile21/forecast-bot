@@ -378,7 +378,7 @@ class TestEcmwf:
         import numpy as np  # noqa: PLC0415
 
         gid = eccodes.codes_grib_new_from_samples("regular_ll_sfc_grib2")
-        n = eccodes.codes_get(gid, "Ni") * eccodes.codes_get(gid, "Nj")
+        n = eccodes.codes_get_long(gid, "Ni") * eccodes.codes_get_long(gid, "Nj")
         eccodes.codes_set_values(gid, np.full(n, 285.15))
         message = eccodes.codes_get_message(gid)
         eccodes.codes_release(gid)

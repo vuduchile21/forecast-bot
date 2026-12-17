@@ -51,11 +51,15 @@ from metaculus_bot.constants import (
 from metaculus_bot.fallback_openrouter import build_llm_with_openrouter_fallback
 from metaculus_bot.llm_retry import invoke_with_transient_retry
 from metaculus_bot.prompts import web_research_prompt
+from metaculus_bot.research import asknews_json
 from metaculus_bot.research.provider_diagnostics import record_provider_detail
 from metaculus_bot.research.raw_log import record_raw_research
 
 ResearchCallable = Callable[[MetaculusQuestion], Awaitable[str]]
 logger = logging.getLogger(__name__)
+
+# AskNews bodies decode through stdlib json, not orjson (unpatched advisories; see asknews_json).
+asknews_json.install()
 
 
 # ---------------------------------------------------------------------------

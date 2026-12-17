@@ -1,3 +1,5 @@
+import asyncio
+import inspect
 import socket
 from collections.abc import Iterator
 from datetime import datetime, timedelta
@@ -18,10 +20,18 @@ from playwright._impl._browser_type import BrowserType as PlaywrightBrowserType
 
 from metaculus_bot import model_probe
 from metaculus_bot.cost_governor import set_active_governor
-from metaculus_bot.fallback_openrouter import clear_credit_exhausted_listeners, clear_credit_latch_probes
+from metaculus_bot.credit_telemetry import reset_donated_key_state_cache
+from metaculus_bot.fallback_openrouter import (
+    clear_credit_exhausted_listeners,
+    clear_credit_latch_probes,
+    reset_credit_key_fallback_count,
+    reset_donated_404_fallback_count,
+    reset_generic_key_fallback_count,
+)
 from metaculus_bot.fetch_hardening import reset_parse_drops
 from metaculus_bot.final_validation import reset_final_validation_counts
 from metaculus_bot.llm_configs import PARSER_LLM, RESEARCHER_LLM, SUMMARIZER_LLM
+from metaculus_bot.mantic import reset_post_drop_count
 from metaculus_bot.model_probe import reset_probe_state
 from metaculus_bot.publish_gate import reset_publish_skipped_closed
 from metaculus_bot.publish_hardening import reset_comments_queued, reset_publish_attempt_failures
@@ -525,6 +535,40 @@ def _stop_litellm_logging_worker() -> Iterator[None]:
         else:
             worker_loop.run_until_complete(GLOBAL_LOGGING_WORKER.stop())
             assert worker_task.done()
+    _discard_queued_logging_tasks()
+
+
+def _discard_queued_logging_tasks() -> None:
+    """Drop the callbacks a test enqueued on litellm's logging worker but never ran.
+
+    On a loop change the worker carries every still-queued (and every dequeued-but-unstarted)
+    callback over to the new loop, so a success callback a test left behind runs inside the NEXT
+    test that starts the worker. With a ``RoleSpendTracker`` installed there, the stale completion
+    lands in that test's ledger: ``test_credit_role_spend``'s ``..._after_drain`` test saw two rows
+    whenever xdist scheduled it after such a test. The coroutines are closed, not run, so none is
+    reported as never awaited.
+    """
+    leftovers = list(GLOBAL_LOGGING_WORKER._dequeued_tasks.values())
+    queue = GLOBAL_LOGGING_WORKER._queue
+    if queue is not None:
+        while True:
+            try:
+                leftovers.append(queue.get_nowait())
+            except asyncio.QueueEmpty:
+                break
+    for task in leftovers:
+        coroutine = task["coroutine"]
+        if inspect.getcoroutinestate(coroutine) == inspect.CORO_CREATED:
+            coroutine.close()
+    GLOBAL_LOGGING_WORKER._dequeued_tasks.clear()
+    # Everything the worker binds to a loop is reset, as its own loop-change path does, so the
+    # next start() builds a fresh queue, semaphore and worker as on a first use.
+    GLOBAL_LOGGING_WORKER._queue = None
+    GLOBAL_LOGGING_WORKER._sem = None
+    GLOBAL_LOGGING_WORKER._bound_loop = None
+    GLOBAL_LOGGING_WORKER._running_tasks.clear()
+    GLOBAL_LOGGING_WORKER._timeout_summary_task = None
+    GLOBAL_LOGGING_WORKER._timeout_burst_count = 0
 
 
 def _zero_alertable_counters() -> None:
@@ -542,6 +586,16 @@ def _zero_alertable_counters() -> None:
     set_active_runner(None)
     clear_credit_exhausted_listeners()
     clear_credit_latch_probes()
+    # cli's exit ladder also sums the process-global key-fallback counters and the Mantic post-drop
+    # count, and renders the donated-key probe verdict. Any test that drives a fallback (the
+    # fallback_openrouter, agentic and role-spend suites among them) bumps them, and every test
+    # that runs cli.main reads them: tests/test_m1_hardening.py's per-run-cap test exited 1 with
+    # personal_key_fallback=3 whenever xdist scheduled it on a worker after such a test.
+    reset_generic_key_fallback_count()
+    reset_donated_404_fallback_count()
+    reset_credit_key_fallback_count()
+    reset_donated_key_state_cache()
+    reset_post_drop_count()
 
 
 @pytest.fixture(autouse=True)

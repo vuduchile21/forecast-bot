@@ -19,12 +19,14 @@ REPO = Path(__file__).resolve().parents[1]
 
 @pytest.mark.parametrize("mode", ["tournament", "minibench", "quarterly_cup", "metaculus_cup", "test_questions"])
 @pytest.mark.parametrize("var", cli.PAID_FALLBACK_KEY_ENVS)
-def test_any_paid_key_refuses_every_metaculus_mode(monkeypatch: pytest.MonkeyPatch, mode: str, var: str) -> None:
+def test_any_paid_key_refuses_every_metaculus_mode(
+    monkeypatch: pytest.MonkeyPatch, mode: cli.RunMode, var: str
+) -> None:
     for name in cli.PAID_FALLBACK_KEY_ENVS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(var, "sk-personal")
     with pytest.raises(RuntimeError, match=var):
-        cli._assert_no_paid_fallback_keys(mode)  # type: ignore[arg-type]
+        cli._assert_no_paid_fallback_keys(mode)
 
 
 def test_no_paid_key_starts(monkeypatch: pytest.MonkeyPatch) -> None:

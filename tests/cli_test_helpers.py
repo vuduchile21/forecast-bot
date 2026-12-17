@@ -1,8 +1,9 @@
 """Shared harness for the ``tests/cli`` package: the cli-under-test stubs and its date pins.
 
 Plain functions and context managers, at the tests root like ``tests/resolution_source_fakes.py``
-and ``tests/pipeline_test_helpers.py``; the package's autouse counter reset lives in
-``tests/cli/conftest.py``.
+and ``tests/pipeline_test_helpers.py``; the autouse reset of the counters cli's exit ladder reads
+is the root ``tests/conftest.py``'s ``_isolate_alertable_counters``, so it covers cli runs driven
+from outside ``tests/cli/`` too.
 """
 
 from __future__ import annotations

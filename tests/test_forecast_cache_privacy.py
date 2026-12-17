@@ -13,11 +13,15 @@ WORKFLOWS = sorted((REPO / ".github" / "workflows").glob("*.y*ml"))
 LOOP = REPO / ".github" / "workflows" / "forecast-loop.yml"
 
 
-def _load(path: Path) -> dict[str, Any]:
+# YAML 1.1 reads a bare ``on:`` key as the boolean True, so a workflow's top-level keys are str or bool.
+Workflow = dict[str | bool, Any]
+
+
+def _load(path: Path) -> Workflow:
     return yaml.safe_load(path.read_text())
 
 
-def _triggers(workflow: dict[str, Any]) -> dict[str, Any]:
+def _triggers(workflow: Workflow) -> dict[str, Any]:
     on = workflow.get("on") or workflow.get(True) or {}
     return on if isinstance(on, dict) else dict.fromkeys([on] if isinstance(on, str) else on)
 

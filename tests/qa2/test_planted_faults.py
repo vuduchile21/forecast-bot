@@ -146,19 +146,19 @@ def test_cm1c_repair_comments_reposts_a_queued_comment(tmp_path: Path, monkeypat
 # ----------------------------------------------------------------------------- G2a/G2b: tier edges
 
 
-def test_g2a_allowance_exactly_at_a_tiers_cost_buys_that_tier() -> None:
+def test_g2a_allowance_exactly_at_a_tiers_cost_buys_that_tier(monkeypatch: pytest.MonkeyPatch) -> None:
     gov = _governor(100.0)
     cost = est_cost_usd(Tier.LEAN, "binary")
-    gov.allowance = lambda: cost  # type: ignore[method-assign]
+    monkeypatch.setattr(gov, "allowance", lambda: cost)
     tier, _, _ = gov.choose_tier("binary")
     assert tier is Tier.LEAN
 
 
-def test_g2b_staying_on_the_same_tier_needs_no_hysteresis() -> None:
+def test_g2b_staying_on_the_same_tier_needs_no_hysteresis(monkeypatch: pytest.MonkeyPatch) -> None:
     gov = _governor(100.0)
     cost = est_cost_usd(Tier.LEAN, "binary")
     gov._last_tier_by_qtype["binary"] = Tier.LEAN
-    gov.allowance = lambda: cost * 1.05  # type: ignore[method-assign]  # fits LEAN, under the 1.15x step-up bar
+    monkeypatch.setattr(gov, "allowance", lambda: cost * 1.05)  # fits LEAN, under the 1.15x step-up bar
     tier, _, _ = gov.choose_tier("binary")
     assert tier is Tier.LEAN
 
@@ -183,7 +183,8 @@ def test_x5_override_beyond_30_days_is_downgraded_to_blend() -> None:
     def question(qid: int, days: int) -> BinaryQuestion:
         target = fresh + timedelta(days=days)
         title = f"Will Bitcoin's daily close on Coinbase be above $100,000 on {_day(target)}?"
-        return BinaryQuestion(**{**_common(qid, title), "scheduled_resolution_time": target + timedelta(days=2)})
+        fields: dict[str, Any] = {**_common(qid, title), "scheduled_resolution_time": target + timedelta(days=2)}
+        return BinaryQuestion(**fields)
 
     near, far = question(7302, 9), question(7304, 45)
     near_elig, far_elig = qf.classify(near), qf.classify(far)

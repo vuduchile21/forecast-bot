@@ -1,6 +1,9 @@
 # Match CI and the minimum supported Python version.
 [environment]
 python-version = "3.12"
+# The forecast loop's stdlib poll script (.github/scripts/poll_open_questions.py) is imported by
+# module name from its tests, which put this directory on sys.path; resolve it the same way.
+extra-paths = [".github/scripts"]
 
 [rules]
 unused-ignore-comment = "error"

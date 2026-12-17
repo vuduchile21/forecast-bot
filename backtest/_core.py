@@ -41,7 +41,6 @@ def load_core() -> ModuleType:
             mod = importlib.util.module_from_spec(spec)
             sys.modules["_g2_quant_core"] = mod  # dataclasses need the module registered
             spec.loader.exec_module(mod)
-            mod.__g2_path__ = str(path)
             return mod
     raise ImportError(f"quant core not found; tried {[str(p) for p in _candidates()]} (set QUANT_CORE_PATH)")
 

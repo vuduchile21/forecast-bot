@@ -214,5 +214,5 @@ class FixtureTransport:
         self.calls.append(u)
         for prefix, resp in self.routes:
             if u.startswith(prefix):
-                return resp(u) if callable(resp) else resp
+                return resp if isinstance(resp, Response) else resp(u)
         return Response(404, "not found")

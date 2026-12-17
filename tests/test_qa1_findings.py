@@ -217,8 +217,17 @@ def test_qa1_12_test_questions_refuses_a_tournament_question(monkeypatch: pytest
             return []
 
     import asyncio
+    from typing import cast
 
-    asyncio.run(cli._test_questions_source(Bot())())  # type: ignore[arg-type]
+    from metaculus_bot.forecaster import TemplateForecaster
+
+    # A duck-typed stand-in: _test_questions_source touches only the two members Bot defines.
+    forecast = cli._test_questions_source(cast(TemplateForecaster, Bot()))
+
+    async def run() -> list[Any]:
+        return await forecast()
+
+    asyncio.run(run())
     assert captured == [test_area_q], (
         "a TEST_QUESTIONS_OVERRIDE URL outside bot-testing-area was forecast and published"
     )

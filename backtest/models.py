@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
+from typing import Protocol
 
 import numpy as np
 
@@ -29,9 +30,17 @@ class Defer(Exception):
         self.detail = detail
 
 
+class QuantDist(Protocol):
+    """What the replay reads off a quant/core.py distribution (ChangeDist, CountDist, EmpiricalDist)."""
+
+    def cdf(self, x: np.ndarray | float, /) -> np.ndarray: ...
+
+    def ppf(self, q: np.ndarray | float, /) -> np.ndarray: ...
+
+
 @dataclass
 class QuantForecast:
-    dist: object
+    dist: QuantDist
     family: str
     series_id: str
     h: float | None = None
@@ -51,7 +60,7 @@ class QuantForecast:
 def _ny_holidays() -> frozenset[date]:
     from pandas.tseries.holiday import USFederalHolidayCalendar
 
-    hol = USFederalHolidayCalendar().holidays(start="2000-01-01", end="2035-12-31")
+    hol = USFederalHolidayCalendar().holidays(start=datetime(2000, 1, 1), end=datetime(2035, 12, 31))
     return frozenset(d.date() for d in hol)
 
 

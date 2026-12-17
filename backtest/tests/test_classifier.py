@@ -206,8 +206,10 @@ def test_03b_cases(n, qtype, title, exp):
 
 def test_usgs_location_fields():
     p = classify({"title": CASES[13][2], "type": "discrete", "open_time": OPEN}, geocoder)
+    assert p.location is not None
     assert p.location.lat == pytest.approx(37.7749) and p.location.radius_km == 100 and p.location.min_magnitude == 2.0
     p = classify({"title": CASES[14][2], "type": "binary", "open_time": OPEN}, geocoder)
+    assert p.location is not None
     assert p.location.place == "anchorage, alaska" and p.location.radius_km == 200 and p.location.min_magnitude == 2.5
 
 

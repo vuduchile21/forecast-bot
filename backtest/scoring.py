@@ -104,6 +104,8 @@ def resolution_value(q: dict) -> float | bool | None:
 def score(q: dict, forecast, zero_point: float | None) -> float:
     """Platform log score (points) of a posted object (P(yes) or a CDF) against the resolution."""
     y = resolution_value(q)
+    if y is None:
+        raise ValueError(f"cannot score an unresolved or annulled question: resolution={q.get('resolution')!r}")
     if q["type"] == "binary":
         return binary_log_score(float(forecast), bool(y))
     sc = q["scaling"]
@@ -137,6 +139,8 @@ def pit(dist, q: dict, rng: np.random.Generator) -> float:
     if r == "below_lower_bound":
         b = float(dist.cdf(float(sc["range_min"]))[0])
         return b * rng.random()
+    if r is None:
+        raise ValueError("PIT needs a resolved question")
     y = float(r)
     hi = float(dist.cdf(y)[0])
     lo = float(dist.cdf(y - 1e-6)[0]) if not hasattr(dist, "offset") else float(dist.cdf(y - 1)[0])

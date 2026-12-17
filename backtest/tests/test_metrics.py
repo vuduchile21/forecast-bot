@@ -13,6 +13,7 @@ and the narrow model failed 12/12 (README, "Test-of-the-test evidence").
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 
 import numpy as np
 import pytest
@@ -27,7 +28,7 @@ from backtest.synthetic import SyntheticCoinbase, make_universe, make_walk, narr
 
 def _run(baseline: str, override=None, seed: int = 0):
     walks, qs, now = make_universe(seed=seed, baseline=baseline)
-    srcs = dict(sources.SOURCES)
+    srcs: dict[str, Any] = dict(sources.SOURCES)  # the synthetic feed stands in for Coinbase
     srcs["coinbase"] = SyntheticCoinbase(walks)
     return run(qs, Http(None, offline=True), sources=srcs, now=now, geocoder=lambda p: None, model_override=override)
 
@@ -86,7 +87,7 @@ def test_g2a_literal_rule_is_anticonservative_and_adjusted_is_not():
     lit, adj, adj_narrow = [], [], []
     for seed in range(12):
         w = make_walk(seed=100 + seed)
-        srcs = dict(sources.SOURCES)
+        srcs: dict[str, Any] = dict(sources.SOURCES)  # the synthetic feed stands in for Coinbase
         srcs["coinbase"] = SyntheticCoinbase(w)
         now = w.start + timedelta(days=w.log_price.size + 1)
         g = run_g2a(
@@ -111,6 +112,7 @@ def test_g2a_literal_rule_is_anticonservative_and_adjusted_is_not():
             override=narrow_model(0.6),
             strict=False,
         )
+        assert g is not None and gn is not None  # None only for a family run_g2a does not replay
         lit.append(g2a_literal_ok(g))
         adj.append(g2a_adjusted(g)["ok"])
         adj_narrow.append(g2a_adjusted(gn)["ok"])
