@@ -1,0 +1,537 @@
+# Forecast loop: one long-poll job per run, chained run-to-run with workflow_dispatch.
+#
+# Design and evidence: 03c_scheduler_m3_seams.md part A; chair decisions in 04_chair_decisions.md.
+# This is the ONLY workflow that forecasts. nostream's run_bot_on_*, test_bot*, claude.yml and the rest
+# were deleted (chair decision 9), so no second scheduler can double-post (03c C1).
+#
+# Why this shape:
+# - Questions open at random hours for 3-hour windows. GitHub delivered ~22% of nostream's scheduled
+#   firings, so cron cannot be the clock.
+# - A run that is already running cannot be dropped. Each run loops for ~5h20m and polls every 9 min.
+# - GITHUB_TOKEN may trigger workflow_dispatch, so the chain needs no PAT.
+# - The successor is dispatched 30 minutes into a healthy run and waits as the group's one pending run.
+# - Cron at :07/:27/:47 is the resurrection path only.
+#
+# Privacy (chair decision 3): nothing forecast-bearing is public while a question is open.
+# - The bot's output goes to a private log file under .forecast_cache/, never to the console. The
+#   console gets only lines that .github/scripts/safe_log_filter.py allowlists (ids, tiers, statuses,
+#   counts). tests/test_no_forecast_values_in_logs.py pins the filter and the publish-path log calls.
+# - .forecast_cache/ (saved comments = the comment-retry queue, quant SHADOW forecasts, private logs) is
+#   persisted with actions/cache, which cannot be downloaded from a public repo. No artifact is uploaded
+#   and nothing forecast-bearing is committed.
+
+name: Forecast loop (long-poll)
+
+on:
+  workflow_dispatch:
+    inputs:
+      generation:
+        description: "Chain generation counter (set by the previous run; leave 0 when starting by hand)"
+        required: false
+        default: "0"
+  schedule:
+    - cron: "7 * * * *"
+    - cron: "27 * * * *"
+    - cron: "47 * * * *"
+
+concurrency:
+  group: forecast-loop
+  cancel-in-progress: false
+
+permissions:
+  contents: write # heartbeat commit (keeps the 60-day schedule alive)
+  actions: write # dispatch the successor run; save the private cache
+  issues: write # failure alerts (issue assigned to the repo owner => email)
+
+env:
+  LOOP_MINUTES: "320" # stop STARTING bot runs after this many minutes of looping
+  HARD_MINUTES: "330" # no bot run may still be running after this many minutes
+  POLL_SECONDS: "540" # 9-minute poll cadence
+  CHAIN_AFTER_SECONDS: "1800" # dispatch the successor once this run has been healthy for 30 min
+  MIN_RUN_SECONDS: "1500" # do not start a bot run with less than 25 min to the hard end
+  MAX_RUN_SECONDS: "4200" # nostream's own contract: 60 min/question cycle + publish headroom
+  HEARTBEAT_DAYS: "20" # commit a heartbeat if the default branch is older than this
+  ALERT_LABEL: forecast-loop-alert
+  CACHE_DIR: .forecast_cache
+  CACHE_KEEP_DAYS: "21" # prune private files older than this before saving the cache
+  SHADOW_KEEP_DAYS: "400" # shadow forecasts wait for resolution (seasonal questions resolve months later)
+
+jobs:
+  loop:
+    # Master switch. Unset or anything but 'true' => the run does nothing and does not chain.
+    if: vars.FORECAST_LOOP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # GitHub-hosted jobs are terminated at 6 h (360 min). 355 leaves the always() steps room.
+    timeout-minutes: 355
+    outputs:
+      dispatched: ${{ steps.loop.outputs.dispatched }}
+      healthy: ${{ steps.loop.outputs.healthy }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      GH_TOKEN: ${{ github.token }}
+      GEN: ${{ github.event.inputs.generation || '0' }}
+      # --- tournament toggles and slugs are repo variables (chair decision 10) ---
+      SEASONAL_ENABLED: ${{ vars.SEASONAL_ENABLED || 'false' }}
+      MINIBENCH_ENABLED: ${{ vars.MINIBENCH_ENABLED || 'false' }} # stays false until G4 (QA) passes
+      METACULUS_BOT_USER_ID: ${{ vars.METACULUS_BOT_USER_ID }}
+      METACULUS_TOURNAMENT_SLUG: ${{ vars.SEASONAL_SLUG }}
+      METACULUS_TOURNAMENT_END_DATE: ${{ vars.SEASON_END_DATE }}
+      METACULUS_MINIBENCH_SLUG: ${{ vars.MINIBENCH_SLUG }}
+      # --- M4 cost governor (03a section 3) ---
+      COST_GOVERNOR_ENABLED: "true"
+      GOV_SEASON_END: ${{ vars.SEASON_END_DATE }}
+      GOV_SEASON_BUDGET_USD: ${{ vars.GOV_SEASON_BUDGET_USD || '100' }}
+      GOV_QUESTIONS_PER_DAY: ${{ vars.GOV_QUESTIONS_PER_DAY || '7.1' }}
+      GOV_QUANT_SHARE: ${{ vars.GOV_QUANT_SHARE || '0' }}
+      # --- M2: every class SHADOW unless a class passed G2 and is listed here (chair decision 6) ---
+      QUANT_ENABLED: "true"
+      QUANT_CLASS_MODES: ${{ vars.QUANT_CLASS_MODES || '' }}
+      # --- M1/M3 seams ---
+      M3_CHECKER_ENABLED: "true"
+      FLOOR_POST_PRIOR: ${{ vars.FLOOR_POST_PRIOR || 'true' }}
+      # --- edges-1 ---
+      # Shadow arms: "name:rate:budget_usd,..." (current_mix, upstream_parity, critic_b, mc_logpool). Unset = all off.
+      # They save to the encrypted cache only, never post, never log a value (chair decision 3).
+      SHADOW_ARMS: ${{ vars.SHADOW_ARMS || '' }}
+      # Weather ensemble evidence (NWS, NOMADS GEFS, ECMWF open-data ENS); 'false' turns the provider off.
+      WEATHER_ENABLED: ${{ vars.WEATHER_ENABLED || 'true' }}
+      # --- edges-2 (17_seasonal_plan_locked) ---
+      # Tracker-threshold research block for "metric reaches T by D" binaries; 'false' turns it off.
+      TRACKER_THRESHOLD_ENABLED: ${{ vars.TRACKER_THRESHOLD_ENABLED || 'true' }}
+      # Seasonal numeric width/tail floors (seasonal tournament only; never MiniBench). Default decided by the
+      # edges-2 replay; NUMERIC_FLOOR_PROFILE (seasonal|minibench|none) overrides the per-question slug detection.
+      SEASONAL_NUMERIC_FLOOR_ENABLED: ${{ vars.SEASONAL_NUMERIC_FLOOR_ENABLED || 'true' }}
+      NUMERIC_FLOOR_PROFILE: ${{ vars.NUMERIC_FLOOR_PROFILE || '' }}
+      # Backstop stretch when at least half the members rest their median on one projection; '1' disables it.
+      SINGLE_PROJECTION_STRETCH: ${{ vars.SINGLE_PROJECTION_STRETCH || '1.25' }}
+      # Starved outer-band repair before publish (backlog task-18): seasonal (default) | all | off.
+      TAIL_CONSISTENCY_REPAIR: ${{ vars.TAIL_CONSISTENCY_REPAIR || 'seasonal' }}
+      # Congress.gov (bill actions, nominations; free api.data.gov key, skipped without it) and Federal Register
+      # (executive orders, rules; no key) research for US politics and legal questions.
+      US_GOV_SOURCES_ENABLED: ${{ vars.US_GOV_SOURCES_ENABLED || 'true' }}
+      CONGRESS_API_KEY: ${{ secrets.CONGRESS_API_KEY }}
+      # Anchor-date discipline (backlog task-21): a stale or missing dated anchor in the bundle triggers one
+      # targeted native search for the latest value and its date before the members forecast.
+      ANCHOR_DATE_CHECK_ENABLED: ${{ vars.ANCHOR_DATE_CHECK_ENABLED || 'true' }}
+      # Live quote + data age block and the resolution-source API fallbacks (BLS v2, IMF, yfinance); default on.
+      LIVE_QUOTE_ENABLED: ${{ vars.LIVE_QUOTE_ENABLED || 'true' }}
+      RESOLUTION_FALLBACKS_ENABLED: ${{ vars.RESOLUTION_FALLBACKS_ENABLED || 'true' }}
+      # Opt-in for an UNVERIFIED loop driver once the donated key is shown to serve it, e.g. "LEAN=haiku_max".
+      TIER_LOOP_DRIVER_OVERRIDE: ${{ vars.TIER_LOOP_DRIVER_OVERRIDE || '' }}
+      BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
+      FORECAST_EXPLANATIONS_DIR: .forecast_cache/explanations
+      FORECAST_CACHE_DIR: .forecast_cache
+      # --- keys: the donated Metaculus OpenRouter key only (chair decision 9) ---
+      # OPENROUTER_API_KEY (personal fallback), the billed GOOGLE_API_KEY, EXA_API_KEY, OPENAI_API_KEY and
+      # ANTHROPIC_API_KEY are deliberately NOT passed: a personal-key fallback would silently bill on
+      # exactly the credit-exhausted case.
+      METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+      OAI_ANTH_OPENROUTER_KEY: ${{ secrets.OAI_ANTH_OPENROUTER_KEY }}
+      ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
+      ASKNEWS_SECRET: ${{ secrets.ASKNEWS_SECRET }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      SEC_EDGAR_CONTACT_EMAIL: ${{ secrets.SEC_EDGAR_CONTACT_EMAIL }}
+      ASKNEWS_MAX_CONCURRENCY: "1"
+      ASKNEWS_MAX_RPS: "0.2"
+      DISABLE_AIOHTTP_TRANSPORT: "true"
+      # --- research flags: master kill switches; the governor's tier decides per question ---
+      NATIVE_SEARCH_ENABLED: "true"
+      FINANCIAL_DATA_ENABLED: "true"
+      GEMINI_SEARCH_ENABLED: "false"
+      RESOLUTION_SOURCE_URL_CONTEXT_ENABLED: "false"
+      # edges-1 (14_edge_plan_locked "Critical defect"): the research loop is on; the governor's tier picks its cheap
+      # driver (luna/terra at high effort, capped steps). FLOOR and safe mode run without it.
+      GAP_FILL_V2_ENABLED: "true"
+      PROBABILISTIC_TOOLS_ENABLED: "false"
+      PREDICTION_MARKETS_ENABLED: "true"
+      RESOLUTION_SOURCE_ENABLED: "true"
+      TS_ANCHOR_ENABLED: "true"
+      TS_ANCHOR_CHART_ENABLED: "false"
+      NUMERIC_STACKING_ENABLED: "false"
+      BINARY_STACKING_ENABLED: "false"
+      MC_STACKING_ENABLED: "false"
+      OPENAI_AGENTS_DISABLE_TRACING: "true"
+      PERSIST_RESEARCH_ENABLED: "false"
+      RAW_RESEARCH_LOG_ENABLED: "false"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        timeout-minutes: 5
+
+      - name: Heartbeat commit (keeps scheduled workflows enabled)
+        # A commit every 20 quiet days resets GitHub's 60-day schedule auto-disable. It carries a
+        # timestamp only. Pushes made with GITHUB_TOKEN trigger no other workflows.
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          last=$(git log -1 --format=%ct)
+          age_days=$(( ( $(date +%s) - last ) / 86400 ))
+          echo "default branch last commit is ${age_days} day(s) old"
+          if [ "$age_days" -ge "$HEARTBEAT_DAYS" ]; then
+            mkdir -p .bot
+            printf '{"heartbeat_utc": "%s", "run_id": "%s", "generation": "%s"}\n' \
+              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" "$GEN" > .bot/heartbeat.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .bot/heartbeat.json
+            git commit -m "chore: forecast-loop heartbeat"
+            git push || { git pull --rebase && git push; }
+          fi
+          # QA1-22: the documented way to keep a scheduled workflow from GitHub's 60-day auto-disable.
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/forecast-loop.yml/enable" >/dev/null || true
+
+      - name: Restore the private cache (comment queue, shadow forecasts, private logs)
+        # Chair decision 18: never on a pull_request event (this workflow has no such trigger; belt and braces).
+        if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
+        uses: actions/cache/restore@v4
+        timeout-minutes: 5
+        with:
+          # QA1-01: only the ENCRYPTED blob is ever cached. Any workflow run in this repo, a fork PR's
+          # pull_request run included, can restore default-branch caches; without the key it reads noise.
+          path: .forecast_cache.tar.enc
+          key: forecast-cache-enc-${{ github.run_id }}
+          restore-keys: |
+            forecast-cache-enc-
+
+      - name: Delete legacy plaintext caches
+        # QA1-01: caches saved before encryption (key prefix forecast-cache-<run id>) hold plaintext comments
+        # and shadow forecasts. Only the encrypted forecast-cache-enc-* entries are kept.
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --key forecast-cache- --limit 100 --json id,key \
+            --jq '.[] | select(.key | startswith("forecast-cache-enc-") | not) | .id' |
+            while read -r id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true; done
+
+      - name: Decrypt the private cache
+        timeout-minutes: 3
+        env:
+          FORECAST_CACHE_KEY: ${{ secrets.FORECAST_CACHE_KEY }}
+        run: |
+          if [ -z "$FORECAST_CACHE_KEY" ]; then
+            echo "::error::secrets.FORECAST_CACHE_KEY is unset; the private cache cannot be read or saved"
+            exit 0
+          fi
+          if [ -f .forecast_cache.tar.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FORECAST_CACHE_KEY \
+              -in .forecast_cache.tar.enc | tar -xzf - || echo "::warning::private cache could not be decrypted; starting empty"
+            rm -f .forecast_cache.tar.enc
+          fi
+
+      - uses: astral-sh/setup-uv@v7
+        timeout-minutes: 5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install dependencies
+        timeout-minutes: 10
+        run: uv sync --no-dev --frozen
+
+      # Chair decision (edges-1): the ecCodes C library for the `eccodes` Python binding (in uv.lock), which decodes the
+      # ECMWF open-data ENS fields. A failed install is a warning, not a failed run: the weather adapter then reports
+      # ECMWF as unavailable and still serves NOAA GEFS and NWS.
+      - name: Install the ecCodes library
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update -q || true
+          sudo apt-get install -y -q --no-install-recommends libeccodes0 libeccodes-data \
+            || echo "::warning title=ecCodes::libeccodes install failed; ECMWF ENS will report itself unavailable"
+
+      - name: Install Playwright Chromium
+        id: playwright_install
+        continue-on-error: true
+        timeout-minutes: 5
+        run: uv run --frozen --no-dev playwright install --with-deps chromium
+
+      - name: Resolve tournament slugs (repo variables, code defaults)
+        id: slugs
+        timeout-minutes: 2
+        run: |
+          seasonal="${METACULUS_TOURNAMENT_SLUG:-}"
+          if [ -z "$seasonal" ]; then
+            seasonal=$(uv run --frozen --no-dev python -c "from metaculus_bot.constants import TOURNAMENT_ID; print(TOURNAMENT_ID)")
+          fi
+          minibench="${METACULUS_MINIBENCH_SLUG:-}"
+          if [ -z "$minibench" ]; then
+            minibench=$(uv run --frozen --no-dev python -c "from forecasting_tools.helpers.metaculus_client import MetaculusClient; print(MetaculusClient.CURRENT_MINIBENCH_ID)")
+          fi
+          season_end="${METACULUS_TOURNAMENT_END_DATE:-}"
+          if [ -z "$season_end" ]; then
+            season_end=$(uv run --frozen --no-dev python -c "from metaculus_bot.constants import TOURNAMENT_END_DATE; print(TOURNAMENT_END_DATE)")
+          fi
+          # Chair decisions 14/16: missing, passed, or not matching the slug's season => stale.
+          season_status=$(uv run --frozen --no-dev python -m metaculus_bot.season_check "$seasonal" "$season_end" | tail -n 1)
+          {
+            echo "season_end=$season_end"
+            echo "season_status=$season_status"
+            echo "seasonal=$seasonal"
+            echo "minibench=$minibench"
+          } >> "$GITHUB_OUTPUT"
+          echo "season_end=$season_end season_status=$season_status"
+          echo "seasonal=$seasonal minibench=$minibench seasonal_enabled=$SEASONAL_ENABLED minibench_enabled=$MINIBENCH_ENABLED"
+
+      - name: Long-poll and forecast
+        id: loop
+        shell: bash
+        timeout-minutes: 340
+        env:
+          SEASONAL_SLUG: ${{ steps.slugs.outputs.seasonal }}
+          MINIBENCH_SLUG: ${{ steps.slugs.outputs.minibench }}
+          SEASON_END_RESOLVED: ${{ steps.slugs.outputs.season_end }}
+          SEASON_STATUS: ${{ steps.slugs.outputs.season_status }}
+          SEASONAL_SLUG_VAR: ${{ vars.SEASONAL_SLUG }}
+          SEASON_END_DATE_VAR: ${{ vars.SEASON_END_DATE }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # GitHub runs `shell: bash` as `bash -eo pipefail`; -e would end the loop on the first
+          # failing bot run, so it is turned off and every exit code is handled explicitly.
+          set +e
+          set -uo pipefail
+          mkdir -p "$CACHE_DIR/explanations" "$CACHE_DIR/logs" "$CACHE_DIR/quant_shadow" "$CACHE_DIR/shadow_arms"
+          START=$(date +%s)
+          SOFT_END=$(( START + LOOP_MINUTES * 60 ))
+          HARD_END=$(( START + HARD_MINUTES * 60 ))
+          LEDGER="$RUNNER_TEMP/attempts.json"
+          PLAN="$RUNNER_TEMP/plan.json"
+          ALERTED="$RUNNER_TEMP/alerted.txt"; touch "$ALERTED"
+          dispatched=false
+          poll_failures=0
+          bot_runs=0
+          bot_failures=0
+
+          alert() {  # alert <dedup-key> <message>: one comment per key per run on the open alert issue
+            local key="$1" msg="$2"
+            grep -qxF "$key" "$ALERTED" && return 0
+            echo "$key" >> "$ALERTED"
+            echo "::error title=forecast-loop alert::$msg"
+            gh label create "$ALERT_LABEL" --color B60205 --force >/dev/null 2>&1 || true
+            local num
+            num=$(gh issue list --label "$ALERT_LABEL" --state open --limit 1 --json number --jq '.[0].number' 2>/dev/null)
+            local stamp body
+            stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            body="$msg"$'\n\n'"Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (generation ${GEN}), ${stamp}"
+            if [ -n "$num" ]; then
+              gh issue comment "$num" --body "$body" || true
+            else
+              gh issue create --title "forecast-loop alert" --label "$ALERT_LABEL" \
+                --assignee "$GITHUB_REPOSITORY_OWNER" --body "$body" || true
+            fi
+          }
+
+          dispatch_successor() {
+            if gh workflow run forecast-loop.yml --ref "$DEFAULT_BRANCH" -f generation=$(( GEN + 1 )); then
+              dispatched=true
+              echo "dispatched=true" >> "$GITHUB_OUTPUT"
+              echo "CHAIN: dispatched generation $(( GEN + 1 ))"
+            else
+              echo "::warning::successor dispatch failed; will retry next iteration (cron is the backstop)"
+            fi
+          }
+
+          run_bot() {  # run_bot <mode> <csv post ids> <safe 0|1>
+            local mode="$1" ids="$2" safe="$3" now remaining cap rc log
+            now=$(date +%s)
+            remaining=$(( HARD_END - now ))
+            if [ "$remaining" -lt "$MIN_RUN_SECONDS" ]; then
+              echo "LOOP: ${remaining}s left, not starting ${mode} run for ${ids}"
+              return 0
+            fi
+            cap=$(( remaining < MAX_RUN_SECONDS ? remaining : MAX_RUN_SECONDS ))
+            python3 .github/scripts/poll_open_questions.py mark-attempted --ledger "$LEDGER" --ids "$ids"
+            bot_runs=$(( bot_runs + 1 ))
+            log="$CACHE_DIR/logs/run_${GITHUB_RUN_ID}_${bot_runs}_${mode}_$(date -u +%Y%m%dT%H%M%SZ).log"
+            echo "LOOP: ${mode} run ${bot_runs} posts=${ids} safe_mode=${safe} cap=${cap}s"
+            # The bot's output is forecast-bearing: it goes to the private log only (chair decision 3).
+            FORECAST_SAFE_MODE="$safe" \
+            RUN_DEADLINE_EPOCH=$(( now + cap - 90 )) \
+            FORECAST_RUN_STATUS_PATH="$CACHE_DIR/logs/status_${GITHUB_RUN_ID}_${bot_runs}.json" \
+              timeout --signal=TERM --kill-after=60 "$cap" \
+              env -u GH_TOKEN uv run --frozen --no-dev python main.py --mode "$mode" --only-posts "$ids" > "$log" 2>&1
+            rc=$?
+            python3 .github/scripts/safe_log_filter.py "$log"
+            if grep -q "MODEL_PROBE_FALLBACK:" "$log"; then
+              alert "model-probe-$(date -u +%Y%m%d)" "The donated key does not serve a configured tier model; it was swapped for its fallback (MODEL_PROBE_FALLBACK in the console above). Check the OpenRouter key's model access or update llm_configs."
+            fi
+            if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+              bot_failures=$(( bot_failures + 1 ))
+              alert "killed-${mode}-${ids}" "Bot run for ${mode} posts ${ids} hit the loop's time cap (${cap}s) and was killed."
+            elif [ "$rc" -ne 0 ]; then
+              # nostream exits 1 on any degradation counter; the per-post retry ledger handles
+              # real failures, so this is logged here and summarised once at the end.
+              bot_failures=$(( bot_failures + 1 ))
+              echo "::warning title=bot run exit ${rc}::${mode} posts ${ids} (details in the private cache log)"
+            fi
+          }
+
+          modes=()
+          [ "$SEASONAL_ENABLED" = "true" ] && modes+=(--mode "tournament=${SEASONAL_SLUG}")
+          [ "$MINIBENCH_ENABLED" = "true" ] && modes+=(--mode "minibench=${MINIBENCH_SLUG}")
+          if [ "${#modes[@]}" -eq 0 ]; then
+            echo "No tournament enabled (vars.SEASONAL_ENABLED / vars.MINIBENCH_ENABLED); not looping, not chaining."
+            echo "healthy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # QA1-02 / QA3-M2 (chair decisions 14 and 16): an expired, unset or mismatched seasonal slug or end
+          # date polls an empty tournament forever (main.py, whose TournamentExpiredError is the only other
+          # stale-slug check, is then never started) and makes the governor misprice every question. The
+          # governor fails safe on its own (full assumed season, tier capped at LEAN); the loop says so.
+          if [ "$SEASONAL_ENABLED" = "true" ] && [ -z "${SEASONAL_SLUG_VAR}" ]; then
+            alert "seasonal-slug-unset" "vars.SEASONAL_SLUG is unset, so the loop polls the code default '${SEASONAL_SLUG}'. Set it to the current season's slug."
+          fi
+          if [ -z "${SEASON_END_DATE_VAR}" ]; then
+            alert "season-end-unset" "vars.SEASON_END_DATE is unset, so the code default '${SEASON_END_RESOLVED}' drives the hard stop and the cost governor. Set it to the season's last forecasting day."
+          fi
+          if [ "${SEASON_STATUS}" != "ok" ]; then
+            alert "season-end-${SEASON_STATUS}-${SEASON_END_RESOLVED}" "Season end '${SEASON_END_RESOLVED}' for slug '${SEASONAL_SLUG}' is ${SEASON_STATUS} (missing, passed, or not in the slug's season). The cost governor is pacing over an assumed 120-day season with the tier capped at LEAN. Update vars.SEASONAL_SLUG and vars.SEASON_END_DATE."
+          fi
+          # QA1-07: without the bot's user id the comment-repair pass never runs and an uncommented
+          # forecast raises no alert at all.
+          if [ -z "${METACULUS_BOT_USER_ID}" ]; then
+            alert "bot-user-id-unset" "vars.METACULUS_BOT_USER_ID is unset: queued comments are never re-posted and a forecast left without its required comment is never reported."
+          fi
+
+          while [ "$(date +%s)" -lt "$SOFT_END" ]; do
+            iter_start=$(date +%s)
+            if [ "$dispatched" = false ] && [ $(( iter_start - START )) -ge "$CHAIN_AFTER_SECONDS" ]; then
+              dispatch_successor
+            fi
+
+            if python3 .github/scripts/poll_open_questions.py poll "${modes[@]}" --ledger "$LEDGER" --out "$PLAN" \
+                --explanations-dir "$CACHE_DIR/explanations"; then
+              poll_failures=0
+            else
+              poll_failures=$(( poll_failures + 1 ))
+              echo "::warning::poll failed (${poll_failures} in a row)"
+              if [ "$poll_failures" -ge 3 ]; then
+                alert "poll-down-$(date -u +%Y%m%d%H)" "Polling Metaculus failed ${poll_failures} times in a row (token revoked, API down or slug wrong)."
+              fi
+            fi
+
+            if [ -s "$PLAN" ]; then
+              for mode in tournament minibench; do
+                jq -e --arg m "$mode" '.modes[$m] and (.modes[$m].error | not)' "$PLAN" >/dev/null 2>&1 || continue
+                normal=$(jq -r --arg m "$mode" '.modes[$m].normal | map(tostring) | join(",")' "$PLAN")
+                safe=$(jq -r --arg m "$mode" '.modes[$m].safe_mode | map(tostring) | join(",")' "$PLAN")
+                for pid in $(jq -r --arg m "$mode" '.modes[$m].abandoned[]' "$PLAN"); do
+                  alert "abandoned-${pid}" "Post ${pid} (${mode}) failed 4 forecast attempts; the loop stopped spending on it. It will score 0 unless fixed by hand before close."
+                done
+                for pid in $(jq -r --arg m "$mode" '(.modes[$m].unknown_alert // [])[]' "$PLAN"); do
+                  alert "unknown-${pid}" "Post ${pid} (${mode}): the API did not return the bot's forecast state (my_forecasts), so the loop will not forecast it (fail-shut). Check the token and the API."
+                done
+                for pid in $(jq -r --arg m "$mode" '.modes[$m].closing_soon_unforecast[]' "$PLAN"); do
+                  alert "closing-${pid}" "Post ${pid} (${mode}) closes within 30 minutes and has no forecast from the bot."
+                done
+                [ -n "$normal" ] && run_bot "$mode" "$normal" 0
+                [ -n "$safe" ] && run_bot "$mode" "$safe" 1
+              done
+              if [ -n "${METACULUS_BOT_USER_ID}" ]; then
+                # Every forecast needs its private comment. Re-post a queued comment the publish wrapper
+                # could not confirm; alert on a forecast with no comment and no saved text.
+                python3 .github/scripts/poll_open_questions.py repair-comments --plan "$PLAN" \
+                  --explanations-dir "$CACHE_DIR/explanations" --bot-user-id "$METACULUS_BOT_USER_ID" \
+                  | tee -a "$CACHE_DIR/logs/comment_audit_${GITHUB_RUN_ID}.log"
+                case "${PIPESTATUS[0]}" in
+                  0) ;;
+                  5) alert "comment-orphan-$(date -u +%Y%m%d%H)" "A published forecast has no bot comment and no saved explanation to repair it with (see COMMENT_MISSING_NO_TEXT in this run's log). Re-forecast those posts by hand: python main.py --mode tournament --force-posts <ids>" ;;
+                  *) alert "comment-repair-$(date -u +%Y%m%d%H)" "A forecast is published without its required comment and the repair POST failed; see the run log." ;;
+                esac
+              fi
+            fi
+
+            next=$(( iter_start + POLL_SECONDS ))
+            now=$(date +%s)
+            if [ "$next" -gt "$SOFT_END" ]; then next=$SOFT_END; fi
+            if [ "$next" -gt "$now" ]; then sleep $(( next - now )); fi
+          done
+
+          [ "$dispatched" = false ] && dispatch_successor
+          echo "healthy=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "### forecast-loop generation ${GEN}"
+            echo "- loop minutes: $(( ($(date +%s) - START) / 60 ))"
+            echo "- bot runs: ${bot_runs}, non-zero exits: ${bot_failures}"
+            echo "- successor dispatched: ${dispatched}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prune old private files
+        if: always()
+        timeout-minutes: 2
+        run: |
+          if [ -d "$CACHE_DIR" ]; then
+            # Shadow forecasts (quant SHADOW, shadow arms) are kept until their questions can resolve and be scored.
+            find "$CACHE_DIR" -type f -mtime "+${CACHE_KEEP_DAYS}" \
+              -not -path "$CACHE_DIR/quant_shadow/*" -not -path "$CACHE_DIR/shadow_arms/*" -delete
+            find "$CACHE_DIR/quant_shadow" "$CACHE_DIR/shadow_arms" -type f -mtime "+${SHADOW_KEEP_DAYS}" -delete 2>/dev/null || true
+          fi
+
+      - name: Encrypt the private cache
+        id: encrypt
+        if: always()
+        timeout-minutes: 5
+        env:
+          FORECAST_CACHE_KEY: ${{ secrets.FORECAST_CACHE_KEY }}
+        run: |
+          rm -f .forecast_cache.tar.enc
+          if [ -z "$FORECAST_CACHE_KEY" ] || [ ! -d "$CACHE_DIR" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tar -czf - "$CACHE_DIR" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -pass env:FORECAST_CACHE_KEY -out .forecast_cache.tar.enc
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Save the private cache (encrypted blob only)
+        if: always() && steps.encrypt.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        timeout-minutes: 10
+        with:
+          path: .forecast_cache.tar.enc
+          key: forecast-cache-enc-${{ github.run_id }}
+
+  chain:
+    # Backstop hand-over: the loop step normally dispatches the successor 30 minutes in. If it never
+    # did but the run was healthy (e.g. the dispatch API failed every time), try once more here.
+    needs: loop
+    if: always() && vars.FORECAST_LOOP_ENABLED == 'true' && needs.loop.outputs.dispatched != 'true' && needs.loop.outputs.healthy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GEN: ${{ github.event.inputs.generation || '0' }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Dispatch successor
+        timeout-minutes: 3
+        run: |
+          gh workflow run forecast-loop.yml --repo "$GITHUB_REPOSITORY" \
+            --ref "$DEFAULT_BRANCH" -f generation=$(( GEN + 1 ))
+
+  alert:
+    # A failed loop job emails the owner: runs started by GITHUB_TOKEN have github-actions[bot] as
+    # actor, so GitHub's own "workflow failed" mail (sent to the triggering user) never reaches him.
+    # An issue assigned to the repo owner does (chair decision 11).
+    needs: [loop, chain]
+    if: always() && (needs.loop.result == 'failure' || needs.chain.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LOOP_RESULT: ${{ needs.loop.result }}
+      CHAIN_RESULT: ${{ needs.chain.result }}
+    steps:
+      - name: Open or update the alert issue
+        timeout-minutes: 3
+        run: |
+          body="forecast-loop run failed: loop=${LOOP_RESULT}, chain=${CHAIN_RESULT}.
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          If the chain broke, the :07/:27/:47 crons restart it; to restart now: gh workflow run forecast-loop.yml"
+          gh label create "$ALERT_LABEL" --repo "$GITHUB_REPOSITORY" --color B60205 --force >/dev/null 2>&1 || true
+          num=$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$ALERT_LABEL" --state open --limit 1 --json number --jq '.[0].number')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "forecast-loop alert" --label "$ALERT_LABEL" \
+              --assignee "$GITHUB_REPOSITORY_OWNER" --body "$body"
+          fi

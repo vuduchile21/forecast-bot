@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Cheap poll for the forecast-loop workflow. Stdlib only, so it runs before (and without) ``uv sync``.
+
+Lives at ``scripts/poll_open_questions.py`` in the fork. Three subcommands:
+
+``poll``            List each tournament's OPEN posts with ``with_cp=true`` under the bot's token and
+                    classify every question by the token's own ``my_forecasts`` block, exactly as
+                    nostream's ``bot_forecast_state`` does (present / absent / unknown; unknown is
+                    never forecast, mirroring the fail-shut skip guard). Writes a JSON plan:
+                    per mode, which posts to run normally, which in safe mode (after repeated
+                    failed attempts), which are abandoned, and which are about to close unforecast.
+``mark-attempted``  Increment the per-post attempt ledger after the loop launched a bot run on them.
+``repair-comments`` For posts the bot HAS forecast, post any explanation the publish wrapper saved
+                    to ``<dir>/<post_id>.md`` but could not confirm as posted (comment POST failed
+                    after the prediction POST succeeded). Checks the bot's own private comments
+                    first so a comment is never posted twice.
+
+Read-only except ``repair-comments`` (one comment POST per missing comment) and the local ledger.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+API_BASE = os.environ.get("METACULUS_API_BASE", "https://www.metaculus.com/api")
+PAGE_SIZE = 100
+MAX_PAGES = 5
+REQUEST_SPACING_S = 1.0
+HTTP_TIMEOUT_S = 30
+RETRIES = 3
+
+FORECAST_PRESENT, FORECAST_ABSENT, FORECAST_UNKNOWN = "present", "absent", "unknown"
+SAFE_MODE_AFTER_ATTEMPTS = 2  # attempts 1-2 normal; 3-4 safe mode
+ABANDON_AFTER_ATTEMPTS = 4  # after 4 failed attempts, stop spending and alert
+CLOSING_ALERT_S = 30 * 60
+VISIBILITY_HOLD_S = 20 * 60  # a post published here this recently is not re-forecast on an API lag
+
+
+# ---------------------------------------------------------------------------
+# pure functions (unit-tested)
+# ---------------------------------------------------------------------------
+
+
+def bot_forecast_state(question: Mapping[str, Any]) -> str:
+    """Mirror of nostream ``scripts.supply_probe_platforms.bot_forecast_state``; keep the two in step."""
+    if "my_forecasts" not in question:
+        return FORECAST_UNKNOWN
+    my_forecasts = question.get("my_forecasts")
+    if not isinstance(my_forecasts, Mapping):
+        return FORECAST_UNKNOWN
+    if my_forecasts.get("history") or my_forecasts.get("latest"):
+        return FORECAST_PRESENT
+    return FORECAST_ABSENT
+
+
+def questions_on_post(post: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    group = post.get("group_of_questions")
+    if group is not None:
+        return list(group.get("questions") or [])
+    question = post.get("question")
+    return [question] if isinstance(question, Mapping) else []
+
+
+def _parse_ts(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def post_state(post: Mapping[str, Any]) -> str:
+    """A post is ABSENT if any of its questions is absent, UNKNOWN if any is unknown and none absent."""
+    states = [bot_forecast_state(q) for q in questions_on_post(post)]
+    if not states:
+        return FORECAST_UNKNOWN
+    if FORECAST_ABSENT in states:
+        return FORECAST_ABSENT
+    if FORECAST_UNKNOWN in states:
+        return FORECAST_UNKNOWN
+    return FORECAST_PRESENT
+
+
+def post_close_time(post: Mapping[str, Any]) -> datetime | None:
+    times = [_parse_ts(q.get("scheduled_close_time")) for q in questions_on_post(post)]
+    times = [t for t in times if t is not None]
+    if times:
+        return min(times)
+    return _parse_ts(post.get("scheduled_close_time"))
+
+
+def plan_mode(
+    posts: Sequence[Mapping[str, Any]],
+    ledger: Mapping[str, int],
+    now: datetime,
+    recently_published: set[int] | None = None,
+) -> dict[str, list[int]]:
+    """Split a mode's open posts into run lists. Pure: the tests drive it directly.
+
+    ``recently_published``: posts this runner published within VISIBILITY_HOLD_S. If the API does
+    not show them as forecast yet, they are held one poll instead of being forecast again.
+    """
+    recently_published = recently_published or set()
+    plan: dict[str, list[int]] = {
+        "awaiting_visibility": [],
+        "normal": [],
+        "safe_mode": [],
+        "abandoned": [],
+        "unknown": [],
+        "forecast_present": [],
+        "closing_soon_unforecast": [],
+        "unknown_alert": [],
+    }
+    for post in posts:
+        pid = int(post["id"])
+        state = post_state(post)
+        if state == FORECAST_PRESENT:
+            plan["forecast_present"].append(pid)
+            continue
+        if state == FORECAST_UNKNOWN:
+            # QA1-08: never forecast (fail-shut), but never silent either: the loop alerts on these.
+            plan["unknown"].append(pid)
+            plan["unknown_alert"].append(pid)
+            continue
+        close = post_close_time(post)
+        if close is not None and close <= now:
+            continue  # closed between list and read; nothing to do
+        closing_soon = close is not None and (close - now).total_seconds() <= CLOSING_ALERT_S
+        if closing_soon:
+            # QA1-09: decided BEFORE the visibility hold, so a failed publish near close still alerts
+            plan["closing_soon_unforecast"].append(pid)
+        if pid in recently_published and not closing_soon:
+            plan["awaiting_visibility"].append(pid)
+            continue
+        attempts = int(ledger.get(str(pid), 0))
+        if attempts >= ABANDON_AFTER_ATTEMPTS:
+            plan["abandoned"].append(pid)
+        elif attempts >= SAFE_MODE_AFTER_ATTEMPTS:
+            plan["safe_mode"].append(pid)
+        else:
+            plan["normal"].append(pid)
+    for key in plan:
+        plan[key].sort()
+    return plan
+
+
+def recently_published_posts(directory: Path | None, now_epoch: float) -> set[int]:
+    """Posts with an explanation file (any state) written within VISIBILITY_HOLD_S."""
+    if directory is None or not directory.is_dir():
+        return set()
+    out: set[int] = set()
+    for path in directory.iterdir():
+        stem = path.name.split(".", 1)[0]
+        if stem.isdigit() and now_epoch - path.stat().st_mtime <= VISIBILITY_HOLD_S:
+            out.add(int(stem))
+    return out
+
+
+def forecast_without_comment(
+    forecast_present: Sequence[int], own_comment_posts: set[int], saved: set[int]
+) -> list[int]:
+    """Posts the bot forecast that carry no bot comment and for which no saved text exists to repair with."""
+    return sorted(p for p in set(forecast_present) if p not in own_comment_posts and p not in saved)
+
+
+def missing_comment_posts(
+    forecast_present: Sequence[int], saved_explanations: Sequence[int], own_comment_posts: set[int]
+) -> list[int]:
+    """Posts we forecast, hold an unconfirmed explanation for, and have no own comment on."""
+    present = set(forecast_present)
+    return sorted(p for p in saved_explanations if p in present and p not in own_comment_posts)
+
+
+# ---------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------
+
+
+def _request(method: str, path: str, token: str, params: Mapping[str, Any] | None = None, body: Any = None) -> Any:
+    url = f"{API_BASE}{path}"
+    if params:
+        url = f"{url}?{urllib.parse.urlencode(params)}"
+    data = json.dumps(body).encode() if body is not None else None
+    headers = {"Authorization": f"Token {token}", "Accept": "application/json", "User-Agent": "forecast-loop-poll"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    last_error: Exception | None = None
+    for attempt in range(RETRIES):
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
+                raw = resp.read()
+                return json.loads(raw) if raw else None
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code in (401, 403, 404):
+                raise
+            time.sleep(min(30, 5 * (attempt + 1)) if exc.code == 429 else 2 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError) as exc:
+            last_error = exc
+            time.sleep(2 * (attempt + 1))
+    assert last_error is not None
+    raise last_error
+
+
+def fetch_open_posts(slug: str, token: str) -> list[dict[str, Any]]:
+    posts: list[dict[str, Any]] = []
+    for page in range(MAX_PAGES):
+        data = _request(
+            "GET",
+            "/posts/",
+            token,
+            {
+                "tournaments": slug,
+                "statuses": "open",
+                "with_cp": "true",
+                "limit": PAGE_SIZE,
+                "offset": page * PAGE_SIZE,
+            },
+        )
+        results = (data or {}).get("results") or []
+        posts.extend(results)
+        if len(results) < PAGE_SIZE:
+            break
+        time.sleep(REQUEST_SPACING_S)
+    return posts
+
+
+MAX_COMMENT_PAGES = 100  # 10,000 comments per listing; a bound, not an expected size
+
+
+def fetch_own_comment_posts(token: str, bot_user_id: int) -> set[int]:
+    """Post ids carrying a comment by the bot, private listing first (where fresh bot comments live)."""
+    out: set[int] = set()
+    for params in ({"author": bot_user_id, "is_private": "true"}, {"author": bot_user_id}):
+        # QA1-10: page through every comment; one page of 100 let an older comment fall off the end, so a
+        # confirmed comment could be re-posted as a duplicate and orphan alerts went false.
+        for page in range(MAX_COMMENT_PAGES):
+            data = _request("GET", "/comments/", token, {**params, "limit": PAGE_SIZE, "offset": page * PAGE_SIZE})
+            results = (data or {}).get("results") or []
+            for c in results:
+                if c.get("on_post") is not None:
+                    out.add(int(c["on_post"]))
+            time.sleep(REQUEST_SPACING_S)
+            if len(results) < PAGE_SIZE or not (data or {}).get("next"):
+                break
+    return out
+
+
+# ---------------------------------------------------------------------------
+# subcommands
+# ---------------------------------------------------------------------------
+
+
+def _load_ledger(path: Path) -> dict[str, int]:
+    if path.exists():
+        try:
+            return {str(k): int(v) for k, v in json.loads(path.read_text()).items()}
+        except (ValueError, json.JSONDecodeError):
+            return {}
+    return {}
+
+
+def cmd_poll(args: argparse.Namespace) -> int:
+    token = os.environ.get(args.token_env, "")
+    if not token:
+        print(f"POLL_ERROR: {args.token_env} is empty", file=sys.stderr)
+        return 2
+    ledger = _load_ledger(Path(args.ledger))
+    now = datetime.now(UTC)
+    out: dict[str, Any] = {"polled_at": now.isoformat(), "modes": {}}
+    errors = 0
+    for spec in args.mode:
+        mode, slug = spec.split("=", 1)
+        try:
+            posts = fetch_open_posts(slug, token)
+        except Exception as exc:  # noqa: BLE001 - one dead slug must not hide the others
+            errors += 1
+            out["modes"][mode] = {"slug": slug, "error": f"{type(exc).__name__}: {exc}"}
+            print(f"POLL_ERROR: mode={mode} slug={slug} error={type(exc).__name__}: {exc}", file=sys.stderr)
+            continue
+        recent = recently_published_posts(Path(args.explanations_dir) if args.explanations_dir else None, time.time())
+        plan = plan_mode(posts, ledger, now, recent)
+        out["modes"][mode] = {"slug": slug, "open_posts": len(posts), **plan}
+        print(
+            f"POLL: mode={mode} slug={slug} open={len(posts)} normal={len(plan['normal'])} "
+            f"safe={len(plan['safe_mode'])} held={len(plan['awaiting_visibility'])} abandoned={len(plan['abandoned'])} unknown={len(plan['unknown'])} "
+            f"closing_soon_unforecast={','.join(map(str, plan['closing_soon_unforecast'])) or '-'}"
+        )
+    Path(args.out).write_text(json.dumps(out, indent=2))
+    return 3 if errors and errors == len(args.mode) else 0
+
+
+def cmd_mark_attempted(args: argparse.Namespace) -> int:
+    path = Path(args.ledger)
+    ledger = _load_ledger(path)
+    for raw in args.ids.split(","):
+        raw = raw.strip()
+        if raw:
+            ledger[raw] = ledger.get(raw, 0) + 1
+    path.write_text(json.dumps(ledger, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_repair_comments(args: argparse.Namespace) -> int:
+    token = os.environ.get(args.token_env, "")
+    directory = Path(args.explanations_dir)
+    if not token:
+        return 0
+    directory.mkdir(parents=True, exist_ok=True)
+    saved = {int(p.stem): p for p in directory.glob("*.md") if p.stem.isdigit()}
+    any_text = {int(p.name.split(".", 1)[0]) for p in directory.iterdir() if p.name.split(".", 1)[0].isdigit()}
+    plan = json.loads(Path(args.plan).read_text())
+    present: list[int] = []
+    for mode in plan.get("modes", {}).values():
+        present.extend(mode.get("forecast_present", []))
+    if not present:
+        return 0
+    own = fetch_own_comment_posts(token, args.bot_user_id)
+    orphans = forecast_without_comment(present, own, any_text)
+    for pid in orphans:
+        print(f"COMMENT_MISSING_NO_TEXT: post={pid}")
+    # anything already commented is confirmed: retire its file so it is never re-posted
+    for pid, path in saved.items():
+        if pid in own:
+            path.rename(path.with_suffix(".confirmed"))
+    todo = missing_comment_posts(present, list(saved), own)
+    posted = 0
+    for pid in todo:
+        text = saved[pid].read_text()
+        try:
+            _request(
+                "POST",
+                "/comments/create/",
+                token,
+                body={"on_post": pid, "text": text, "is_private": True, "included_forecast": True},
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"COMMENT_REPAIR_FAILED: post={pid} error={type(exc).__name__}: {exc}", file=sys.stderr)
+            continue
+        saved[pid].rename(saved[pid].with_suffix(".repaired"))
+        posted += 1
+        print(f"COMMENT_REPAIRED: post={pid}")
+        time.sleep(REQUEST_SPACING_S)
+    if posted != len(todo):
+        return 4
+    return 5 if orphans else 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("poll")
+    p.add_argument("--mode", action="append", required=True, help="mode=slug, e.g. tournament=spring-futureeval-2027")
+    p.add_argument("--ledger", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--token-env", default="METACULUS_TOKEN")
+    p.add_argument("--explanations-dir", default=None)
+    p.set_defaults(func=cmd_poll)
+    m = sub.add_parser("mark-attempted")
+    m.add_argument("--ledger", required=True)
+    m.add_argument("--ids", required=True)
+    m.set_defaults(func=cmd_mark_attempted)
+    r = sub.add_parser("repair-comments")
+    r.add_argument("--plan", required=True)
+    r.add_argument("--explanations-dir", required=True)
+    r.add_argument("--bot-user-id", type=int, required=True)
+    r.add_argument("--token-env", default="METACULUS_TOKEN")
+    r.set_defaults(func=cmd_repair_comments)
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,323 @@
+"""Pull RESOLVED questions from the Metaculus API for the G2 backtest, and cache them as JSON.
+
+Endpoints and fields mirror nostream (branch tony-bot):
+
+* ``GET /api/posts/?tournaments=<slug>&statuses=resolved&with_cp=true&limit=100&offset=<k>``
+  with ``Authorization: Token <METACULUS_TOKEN>``; paging stops on an empty page or a null
+  ``next``. Same call as ``metaculus_bot/performance_analysis/collector.fetch_resolved_questions``.
+* ``GET /api/projects/tournaments/<slug>/``: existence probe for a candidate slug, a 404 meaning
+  "no such project". Same call as ``scripts/probe_slugs.py``.
+* A post holds one ``question`` or a ``group_of_questions.questions`` list
+  (``collector.questions_on_post``). ``[PRACTICE]`` posts and ``date`` / multiple-choice /
+  ``multi_resolution`` questions are skipped, as the collector does.
+
+Question fields read (all from ``collector._process_single_question`` unless marked):
+  id, title, type, resolution, scaling{range_min, range_max, zero_point, continuous_range},
+  open_lower_bound, open_upper_bound, open_time, actual_resolve_time, scheduled_resolve_time,
+  inbound_outcome_count (03b 1.1), resolution_criteria / fine_print / description (present in
+  nostream's recorded payload tests/data/mantic_series1_discrete_post_643_2026_09_08.json),
+  actual_close_time / scheduled_close_time / spot_scoring_time / cp_reveal_time (same recording),
+  status (post level, same recording).
+
+Aggregates:
+  * Community prediction at close: ``question.aggregations.recency_weighted.latest`` with
+    ``forecast_values`` (the full CDF, or [p_no, p_yes] for a binary) and ``start_time``. Key names
+    confirmed on nostream's recorded Mantic payloads (a Metaculus fork, same API).
+    UNVERIFIED on metaculus.com: that ``latest`` is populated for a resolved MiniBench question
+    and that it is the CP in force at close (checked here: ``start_time <= actual_close_time``).
+    UNVERIFIED: binary ``forecast_values == [p_no, p_yes]`` (nostream reads ``my_forecasts`` that way;
+    for the aggregate, ``centers[0]`` is used as a fallback).
+    ``history`` entries on the list page carry no ``forecast_values`` (recorded payload), so only
+    ``latest`` gives a scorable CP.
+  * Individual bot forecasts: ``aggregations.recency_weighted.score_data.disagreement_forecasts.forecasts[]``
+    with ``author_id``, ``author_username``, ``start_time``, ``end_time``, ``values``. Read by nostream
+    (``scripts/supply_probe_platforms._public_snapshot_authors``) and verified on Mantic only.
+    UNVERIFIED on metaculus.com. When present, the Metac template bots are the entries whose
+    username starts with ``metac-`` (UNVERIFIED naming for 2026).
+  * Template-bot comments (``/api/comments/?post=<id>``, 03b 6(c)) are NOT read: per-post comment
+    listing for other authors is UNVERIFIED and nostream only lists comments by author.
+
+Privacy (chair decision 3): only ``statuses=resolved`` is requested, and any question whose own
+``status`` is not ``resolved`` or whose ``resolution`` is null is dropped before anything is written.
+
+Usage:
+  METACULUS_TOKEN=... python -m backtest.pull_questions --out backtest/cache/questions.json
+  python -m backtest.pull_questions --slugs minibench-2026-11-30,fall-futureeval-2026
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    __package__ = "backtest"
+
+from .net import Http, HttpError, requests_transport
+
+logger = logging.getLogger("pull_questions")
+
+BASE_URL = "https://www.metaculus.com/api"
+PAGE_SIZE = 100
+TOKEN_ENV = "METACULUS_TOKEN"
+SEASONAL_SLUGS = ("fall-futureeval-2026",)
+SUPPORTED_TYPES = ("binary", "numeric", "discrete")
+TEMPLATE_PREFIX = "metac-"
+
+
+def minibench_candidates(
+    latest: date = date(2026, 11, 30), earliest: date = date(2026, 6, 1), jitter_days: int = 1
+) -> list[str]:
+    """MiniBench slugs ``minibench-YYYY-MM-DD`` (format UNVERIFIED, 03b section 6), every 14 days back from
+    ``latest`` to ``earliest``, each with +-``jitter_days`` in case a round started a day off-grid."""
+    out: list[str] = []
+    d = latest
+    while d >= earliest:
+        for j in [0] + [s * k for k in range(1, jitter_days + 1) for s in (-1, 1)]:
+            out.append(f"minibench-{(d + timedelta(days=j)).isoformat()}")
+        d -= timedelta(days=14)
+    return out
+
+
+class MetaculusClient:
+    def __init__(self, http: Http, token: str | None, base_url: str = BASE_URL):
+        self.http = http
+        self.base_url = base_url
+        self.headers = {"Authorization": f"Token {token}"} if token else {}
+
+    def get(
+        self, path: str, params: dict[str, Any] | None = None, *, cache: bool = True, cache_extra: str = ""
+    ) -> dict:
+        # cache key excludes the token (it is a header, not part of the URL)
+        return self.http.get(
+            f"{self.base_url}{path}", params, headers=self.headers, cache=cache, cache_key_extra=cache_extra
+        ).json()
+
+    def project_exists(self, slug: str) -> bool | None:
+        try:
+            self.get(f"/projects/tournaments/{slug}/", cache=False)
+            return True
+        except HttpError as e:
+            if e.status == 404:
+                return False
+            logger.warning("probe %s: %s", slug, e)
+            return None
+
+    def resolved_posts(self, slug: str) -> list[dict]:
+        posts: list[dict] = []
+        offset = 0
+        while True:
+            data = self.get(
+                "/posts/",
+                {"tournaments": slug, "statuses": "resolved", "with_cp": "true", "limit": PAGE_SIZE, "offset": offset},
+                cache_extra=f"#day={datetime.now(UTC).date().isoformat()}",
+            )  # re-pulled once a day
+            results = data.get("results", [])
+            posts.extend(results)
+            logger.info("%s: offset=%d got %d posts", slug, offset, len(results))
+            if not results or data.get("next") is None:
+                break
+            offset += PAGE_SIZE
+        return posts
+
+
+def questions_on_post(post: dict) -> list[dict]:
+    """nostream collector.questions_on_post."""
+    group = post.get("group_of_questions")
+    if group is not None:
+        return list(group.get("questions") or [])
+    q = post.get("question")
+    return [q] if isinstance(q, dict) else []
+
+
+def _binary_p(values: list[float] | None, centers: list[float] | None = None) -> float | None:
+    if values and len(values) == 2:
+        return float(values[1])  # [p_no, p_yes]  (UNVERIFIED for aggregates)
+    if values and len(values) == 1:
+        return float(values[0])
+    if centers:
+        return float(centers[0])
+    return None
+
+
+def _ts(x) -> str | None:
+    if x is None:
+        return None
+    if isinstance(x, (int, float)):
+        return datetime.fromtimestamp(float(x), UTC).isoformat().replace("+00:00", "Z")
+    return str(x)
+
+
+def extract_question(post: dict, q: dict, slug: str, template_prefix: str = TEMPLATE_PREFIX) -> dict | None:
+    """One normalized record, or None if the question is not usable (or not resolved)."""
+    qtype = q.get("type")
+    status = q.get("status") or post.get("status")
+    if status != "resolved" or q.get("resolution") is None:
+        return None
+    if qtype not in SUPPORTED_TYPES or q.get("multi_resolution") is True:
+        return None
+    if str(post.get("title", "")).startswith("[PRACTICE]"):
+        return None
+    if str(q["resolution"]) in ("annulled", "ambiguous"):
+        return None
+    sc = q.get("scaling") or {}
+    agg = (q.get("aggregations") or {}).get("recency_weighted") or {}
+    latest = agg.get("latest") or None
+    close = q.get("actual_close_time") or q.get("scheduled_close_time")
+    cp = None
+    if latest and latest.get("forecast_values") is not None:
+        cp = {
+            "forecast_values": latest.get("forecast_values"),
+            "centers": latest.get("centers"),
+            "start_time": _ts(latest.get("start_time")),
+            "end_time": _ts(latest.get("end_time")),
+            "forecaster_count": latest.get("forecaster_count"),
+        }
+        if qtype == "binary":
+            cp["p_yes"] = _binary_p(latest.get("forecast_values"), latest.get("centers"))
+        if close and cp["start_time"] and _dt(cp["start_time"]) > _dt(close):
+            cp["after_close"] = True  # should not happen for a closed question; flagged, not used
+    bots = []
+    dis = ((agg.get("score_data") or {}).get("disagreement_forecasts") or {}).get("forecasts") or []
+    for f in dis:
+        b = {
+            "author_id": f.get("author_id"),
+            "author_username": f.get("author_username"),
+            "start_time": _ts(f.get("start_time")),
+            "end_time": _ts(f.get("end_time")),
+            "values": f.get("values"),
+        }
+        if qtype == "binary":
+            b["p_yes"] = _binary_p(f.get("values"))
+        bots.append(b)
+    return {
+        "post_id": post.get("id"),
+        "question_id": q.get("id"),
+        "tournament": slug,
+        "title": q.get("title") or post.get("title"),
+        "type": qtype,
+        "resolution_criteria": q.get("resolution_criteria") or "",
+        "fine_print": q.get("fine_print") or "",
+        "description": q.get("description") or "",
+        "unit": q.get("unit") or "",
+        "scaling": {
+            k: sc.get(k)
+            for k in ("range_min", "range_max", "zero_point", "nominal_min", "nominal_max", "continuous_range")
+        }
+        if sc
+        else None,
+        "open_lower_bound": q.get("open_lower_bound", sc.get("open_lower_bound")),
+        "open_upper_bound": q.get("open_upper_bound", sc.get("open_upper_bound")),
+        "inbound_outcome_count": q.get("inbound_outcome_count", sc.get("inbound_outcome_count")),
+        "open_time": q.get("open_time") or post.get("open_time"),
+        "actual_close_time": q.get("actual_close_time"),
+        "scheduled_close_time": q.get("scheduled_close_time"),
+        "spot_scoring_time": q.get("spot_scoring_time"),
+        "scheduled_resolve_time": q.get("scheduled_resolve_time"),
+        "actual_resolve_time": q.get("actual_resolve_time"),
+        "resolution": str(q["resolution"]),
+        "status": status,
+        "cp": cp,
+        "bot_forecasts": bots,
+        "template_bots": [
+            b["author_username"] for b in bots if str(b.get("author_username") or "").startswith(template_prefix)
+        ],
+    }
+
+
+def _dt(s: str) -> datetime:
+    return datetime.fromisoformat(str(s).replace("Z", "+00:00")).astimezone(UTC)
+
+
+def pull(
+    client: MetaculusClient, slugs: list[str], *, probe: bool = True, template_prefix: str = TEMPLATE_PREFIX
+) -> dict:
+    found, absent, unknown = [], [], []
+    records: list[dict] = []
+    seen: set[int] = set()
+    for slug in slugs:
+        if probe:
+            ex = client.project_exists(slug)
+            if ex is False:
+                absent.append(slug)
+                continue
+            if ex is None:
+                unknown.append(slug)
+        try:
+            posts = client.resolved_posts(slug)
+        except HttpError as e:
+            logger.warning("%s: %s", slug, e)
+            unknown.append(slug)
+            continue
+        found.append(slug)
+        for post in posts:
+            for q in questions_on_post(post):
+                rec = extract_question(post, q, slug, template_prefix)
+                if rec and rec["question_id"] not in seen:
+                    seen.add(rec["question_id"])
+                    records.append(rec)
+    return {
+        "pulled_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "slugs_found": found,
+        "slugs_absent": absent,
+        "slugs_unknown": unknown,
+        "n_questions": len(records),
+        "questions": records,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--slugs", default="", help="comma-separated; default = MiniBench candidates + seasonal")
+    ap.add_argument("--latest-minibench", default="2026-11-30")
+    ap.add_argument("--earliest-minibench", default="2026-06-01")
+    ap.add_argument("--jitter-days", type=int, default=1)
+    ap.add_argument("--no-probe", action="store_true", help="skip the /projects/tournaments/<slug>/ existence probe")
+    ap.add_argument("--cache-dir", default=str(Path(__file__).parent / "cache" / "metaculus"))
+    ap.add_argument("--out", default=str(Path(__file__).parent / "cache" / "questions.json"))
+    ap.add_argument("--min-interval", type=float, default=1.0, help="seconds between requests (default 1 req/s)")
+    ap.add_argument("--template-prefix", default=TEMPLATE_PREFIX)
+    a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    token = os.environ.get(TOKEN_ENV)
+    if not token:
+        logger.error("%s is not set", TOKEN_ENV)
+        return 2
+    slugs = [s.strip() for s in a.slugs.split(",") if s.strip()] or (
+        minibench_candidates(
+            date.fromisoformat(a.latest_minibench), date.fromisoformat(a.earliest_minibench), a.jitter_days
+        )
+        + list(SEASONAL_SLUGS)
+    )
+    http = Http(requests_transport(), cache_dir=Path(a.cache_dir), min_interval=a.min_interval)
+    res = pull(MetaculusClient(http, token), slugs, probe=not a.no_probe, template_prefix=a.template_prefix)
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(res, indent=1))
+    n_cp = sum(1 for q in res["questions"] if q["cp"])
+    n_t = sum(1 for q in res["questions"] if q["template_bots"])
+    logger.info(
+        "wrote %s: %d resolved questions from %d slugs (%d with CP, %d with template-bot forecasts); "
+        "absent=%d unknown=%d; %d requests, %d cache hits",
+        out,
+        res["n_questions"],
+        len(res["slugs_found"]),
+        n_cp,
+        n_t,
+        len(res["slugs_absent"]),
+        len(res["slugs_unknown"]),
+        http.n_requests,
+        http.n_cache_hits,
+    )
+    return 0 if res["n_questions"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

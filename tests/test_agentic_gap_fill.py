@@ -1,0 +1,751 @@
+"""Integration tests for the gap-fill v2 seam (research/agentic_gap_fill.py).
+
+Covers the seam contract (flag-gating, benchmarking hard-off, soft-fail) plus
+the orchestrator-level wiring (v1+v2 concurrent sections, archive payload).
+Everything is mocked — zero LLM/network calls.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from forecasting_tools import GeneralLlm
+
+from metaculus_bot.constants import (
+    GAP_FILL_V2_DEFAULT_CONFIG,
+    GAP_FILL_V2_FALLBACK_CONFIG,
+    GAP_FILL_V2_RESEARCH_MARGIN_S,
+)
+from metaculus_bot.numeric.pmf_grid import pmf_grid
+from metaculus_bot.research.agentic import run_agentic_loop as _real_run_agentic_loop
+from metaculus_bot.research.agentic.types import LoopTelemetry, ToolOutcome, ToolSpec
+from metaculus_bot.research.agentic_gap_fill import GapFillResult, run_gap_fill_v2, selected_loop_config
+from metaculus_bot.research.orchestrator import ResearchOrchestrator
+from metaculus_bot.research.persistence import ResearchPersistenceWriter
+from tests.agentic_fakes import FakeLlm
+from tests.agentic_fakes import response as _response
+from tests.agentic_fakes import tool_call as _tool_call
+from tests.pipeline_test_helpers import (
+    make_count_question,
+    make_real_binary_question,
+    make_real_date_question,
+    make_real_mc_question,
+    make_real_numeric_question,
+)
+
+BUNDLE = "## News Articles (AskNews)\nSome first-pass research prose about unemployment."
+
+
+_SOURCE_URL = "https://www.bls.gov/news.release/empsit.nr0.htm"
+
+
+class _GapFillInvocationFailure(Exception):
+    pass
+
+
+def _happy_path_llm() -> FakeLlm:
+    """Record a private initial estimate, fetch the source, and finish with a prose report."""
+    return FakeLlm(
+        [
+            _response(
+                tool_calls=[
+                    _tool_call(
+                        "forecast1",
+                        "private_forecast",
+                        {"question_type": "binary", "posterior_prob": 0.12},
+                    )
+                ]
+            ),
+            _response(tool_calls=[_tool_call("c1", "fetch", {"url": _SOURCE_URL})]),
+            _response(
+                content=(
+                    f"The BLS release reports the unemployment rate at 4.1% for June 2026. "
+                    f"Source: {_SOURCE_URL} Evidence: The unemployment rate was 4.1 percent in June."
+                )
+            ),
+        ]
+    )
+
+
+def _fake_tools() -> list[ToolSpec]:
+    async def _search(**_: Any) -> ToolOutcome:
+        """Surfaces the report's source URL like a real search result."""
+        return ToolOutcome(
+            content_markdown="result: BLS release found",
+            links=[_SOURCE_URL],
+            status="ok",
+        )
+
+    async def _fetch(**_: Any) -> ToolOutcome:
+        """A rendered fetch delivers the exact source passage cited by the report."""
+        return ToolOutcome(
+            content_markdown="BLS release: The unemployment rate was 4.1 percent in June.",
+            method="rendered",
+            status="ok",
+        )
+
+    return [
+        ToolSpec(
+            name="search_web",
+            description="fake exa",
+            parameters={"type": "object", "properties": {}, "additionalProperties": True},
+            handler=_search,
+            timeout_s=1.0,
+        ),
+        ToolSpec(
+            name="fetch",
+            description="fake fetch",
+            parameters={"type": "object", "properties": {}, "additionalProperties": True},
+            handler=_fetch,
+            timeout_s=1.0,
+        ),
+    ]
+
+
+def _patch_loop_internals(fake_llm: FakeLlm):
+    """Patch the seam's LLM binding and tool construction (no network, no keys)."""
+    return (
+        patch("metaculus_bot.research.agentic.loop.build_default_llm_call", return_value=fake_llm),
+        patch("metaculus_bot.research.agentic_gap_fill.build_gap_fill_tools", return_value=_fake_tools()),
+    )
+
+
+class TestRunGapFillV2Seam:
+    @pytest.mark.asyncio
+    async def test_per_bin_dry_run_marker_contains_grid_order(self, monkeypatch, caplog) -> None:
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        caplog.set_level(logging.INFO, logger="metaculus_bot.research.agentic.loop")
+        question = make_count_question(12).model_copy(
+            update={
+                "open_time": datetime(2026, 1, 1, tzinfo=UTC),
+                "close_time": datetime(2026, 12, 31, tzinfo=UTC),
+                "scheduled_resolution_time": datetime(2026, 12, 31, tzinfo=UTC),
+            }
+        )
+        grid = pmf_grid(question)
+        probabilities = dict.fromkeys(grid.keys, 1 / len(grid.keys))
+        fake_llm = FakeLlm(
+            [
+                _response(
+                    tool_calls=[
+                        _tool_call(
+                            "forecast1",
+                            "private_forecast",
+                            {"question_type": "pmf", "bin_probs": probabilities},
+                        )
+                    ]
+                ),
+                _response(content="The initial estimate is complete."),
+            ]
+        )
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with llm_patch, tools_patch:
+            await run_gap_fill_v2(question, BUNDLE, is_benchmarking=False)
+        payloads = [
+            json.loads(record.getMessage().split("GHOST_PRE_JSON: ", 1)[1])
+            for record in caplog.records
+            if "GHOST_PRE_JSON: " in record.getMessage()
+        ]
+        assert len(payloads) == 1
+        assert payloads[0]["bin_labels"] == list(grid.labels)
+        assert payloads[0]["bin_probs"] == probabilities
+
+    @pytest.mark.asyncio
+    async def test_flag_off_returns_empty_with_zero_llm_calls(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("GAP_FILL_V2_ENABLED", raising=False)
+        fake_llm = _happy_path_llm()
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with llm_patch, tools_patch:
+            result = await run_gap_fill_v2(make_real_binary_question(), BUNDLE, is_benchmarking=False)
+        assert result.findings == ""
+        assert result.archive_payload is None
+        assert result.research_loop_result is None
+        assert fake_llm.calls == []
+
+    @pytest.mark.asyncio
+    async def test_benchmarking_returns_empty_with_zero_llm_calls(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        fake_llm = _happy_path_llm()
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with llm_patch, tools_patch:
+            result = await run_gap_fill_v2(
+                make_real_binary_question(),
+                BUNDLE,
+                is_benchmarking=True,
+                resolution_source_urls=["https://example.com/data.csv"],
+            )
+        assert result.findings == ""
+        assert result.archive_payload is None
+        assert result.research_loop_result is None
+        assert fake_llm.calls == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "question_factory",
+        [make_real_binary_question, make_real_mc_question, make_real_numeric_question, make_real_date_question],
+        ids=["binary", "mc", "numeric", "date"],
+    )
+    async def test_happy_path_returns_findings_and_emits_markers(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        question_factory,
+    ) -> None:
+        """Every type the bot forecasts passes the ``_SupportedQuestion`` gate: with the Mantic workflow
+        running v2 and date questions about 40% of that pool, a date type dropped from the union would
+        forecast them with no agentic pass and no test would notice."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        caplog.set_level(logging.INFO, logger="metaculus_bot.research.agentic.loop")
+        question = question_factory()
+        fake_llm = _happy_path_llm()
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with llm_patch, tools_patch:
+            result = await run_gap_fill_v2(question, BUNDLE, is_benchmarking=False)
+
+        assert result.findings
+        messages = [record.getMessage() for record in caplog.records]
+        assert any("RESEARCH_SESSION:" in message for message in messages)
+        assert any(f"question={question.page_url}" in message for message in messages if "RESEARCH_SESSION:" in message)
+
+    @pytest.mark.asyncio
+    async def test_user_brief_embeds_question_and_bundle(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The frozen prefix must carry resolution criteria, the real template, and the bundle."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        question = make_real_numeric_question()
+        fake_llm = _happy_path_llm()
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with llm_patch, tools_patch:
+            await run_gap_fill_v2(question, BUNDLE, is_benchmarking=False)
+
+        first_messages = fake_llm.calls[0]["messages"]
+        assert first_messages[0]["role"] == "system"
+        brief = first_messages[1]["content"]
+        assert question.resolution_criteria in brief
+        assert BUNDLE in brief
+        # Real numeric bounds/units render in the skeleton (OPEN_BOUND_PILING lesson).
+        assert "Units: %" in brief
+        assert "The upper bound is open" in brief
+
+    @pytest.mark.asyncio
+    async def test_driver_config_carries_the_question_ref_the_log_prefix_uses(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The transport stamps ``LoopConfig.question_ref`` on each call's ledger metadata so a
+        PROMPT_SIZE_ALERT names its question in the same ref space as the ghost markers."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        question = make_real_binary_question()
+        fake_llm = _happy_path_llm()
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with llm_patch as build_llm_call, tools_patch:
+            await run_gap_fill_v2(question, BUNDLE, is_benchmarking=False)
+
+        (config,) = build_llm_call.call_args.args
+        assert config.question_ref == question.page_url
+
+    @pytest.mark.asyncio
+    async def test_seam_exception_soft_fails_to_empty(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        caplog.set_level(logging.ERROR, logger="metaculus_bot.research.agentic_gap_fill")
+        errors: list[BaseException] = []
+        with patch(
+            "metaculus_bot.research.agentic_gap_fill.build_gap_fill_tools",
+            side_effect=RuntimeError("tool construction exploded"),
+        ):
+            result = await run_gap_fill_v2(
+                make_real_binary_question(), BUNDLE, is_benchmarking=False, on_error=errors.append
+            )
+        assert result.findings == ""
+        assert any("Gap-fill v2 seam failed" in record.getMessage() for record in caplog.records)
+        # on_error is the orchestrator's only crash signal for this path (no marker, no payload): counter path (b).
+        assert len(errors) == 1
+        assert isinstance(errors[0], RuntimeError)
+
+    @pytest.mark.asyncio
+    async def test_on_error_not_called_on_flag_off_skip(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """on_error is a CRASH signal, not a skip signal: a clean flag-off early
+        return must never fire it (else every non-v2 run would falsely alert)."""
+        monkeypatch.delenv("GAP_FILL_V2_ENABLED", raising=False)
+        errors: list[BaseException] = []
+        result = await run_gap_fill_v2(
+            make_real_binary_question(), BUNDLE, is_benchmarking=False, on_error=errors.append
+        )
+        assert result.findings == ""
+        assert errors == []
+
+    @pytest.mark.asyncio
+    async def test_archive_sink_receives_transcript_and_telemetry(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        fake_llm = _happy_path_llm()
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with llm_patch, tools_patch:
+            result = await run_gap_fill_v2(
+                make_real_binary_question(),
+                BUNDLE,
+                is_benchmarking=False,
+            )
+        assert result.archive_payload is not None
+        assert result.research_loop_result is not None
+        payload = result.archive_payload
+        assert result.research_loop_result.findings == result.findings
+        assert payload["telemetry"]["tool_calls"] == 1
+        roles = [message["role"] for message in payload["transcript"]]
+        assert roles[0] == "system"
+        assert "tool" in roles
+        tool_names = [
+            call["function"]["name"]
+            for message in payload["transcript"]
+            if message["role"] == "assistant"
+            for call in message.get("tool_calls", [])
+        ]
+        assert tool_names == ["private_forecast", "fetch"]
+        assert payload["transcript"][-1]["role"] == "assistant"
+        assert payload["transcript"][-1]["content"]
+
+
+@pytest.fixture
+def mock_llm() -> GeneralLlm:
+    return GeneralLlm(model="test/model", temperature=0.0)
+
+
+class TestOrchestratorAgenticResearch:
+    """The agentic pass appends findings and preserves research on failure."""
+
+    @pytest.mark.asyncio
+    async def test_agentic_findings_are_appended(self, mock_llm, monkeypatch):
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="First-pass research")
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch(
+                "metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2",
+                new_callable=AsyncMock,
+                return_value=GapFillResult("## Agentic Research Findings\n\nEvidence"),
+            ) as agentic,
+        ):
+            research = await orch.run_research(make_real_binary_question())
+        agentic.assert_awaited_once()
+        assert "First-pass research" in research
+        assert "## Agentic Research Findings" in research
+
+    @pytest.mark.asyncio
+    async def test_disabled_agentic_pass_keeps_first_pass(self, mock_llm, monkeypatch):
+        monkeypatch.delenv("GAP_FILL_V2_ENABLED", raising=False)
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="First-pass research")
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch("metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2", new_callable=AsyncMock) as agentic,
+        ):
+            research = await orch.run_research(make_real_binary_question())
+        agentic.assert_not_awaited()
+        assert "First-pass research" in research
+
+    @pytest.mark.asyncio
+    async def test_agentic_unanticipated_invocation_failure_keeps_first_pass(self, mock_llm, monkeypatch):
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="First-pass research")
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch(
+                "metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2",
+                new_callable=AsyncMock,
+                side_effect=_GapFillInvocationFailure("research invocation failed"),
+            ),
+        ):
+            research = await orch.run_research(make_real_binary_question())
+        assert "First-pass research" in research
+        assert orch.gap_fill_v2_error_count == 1
+
+    @pytest.mark.asyncio
+    async def test_agentic_runtime_failure_keeps_first_pass(self, mock_llm, monkeypatch):
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="First-pass research")
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch(
+                "metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2",
+                new_callable=AsyncMock,
+                side_effect=RuntimeError("agentic research failed"),
+            ),
+        ):
+            research = await orch.run_research(make_real_binary_question())
+        assert "First-pass research" in research
+        assert orch.gap_fill_v2_error_count == 1
+
+    @pytest.mark.asyncio
+    async def test_archive_payload_carries_gap_fill_v2_key(
+        self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+
+        captured: dict = {}
+
+        def sink(**kwargs) -> None:
+            captured.update(kwargs)
+
+        orch = ResearchOrchestrator(
+            default_llm=mock_llm,
+            summarizer_llm=mock_llm,
+            research_sink=sink,
+        )
+        provider = AsyncMock(return_value="research prose")
+        trace = {"transcript": [{"role": "system", "content": "x"}], "telemetry": {"steps": 2}}
+
+        async def _fake_v2(
+            question,
+            bundle,
+            *,
+            is_benchmarking,
+            on_error=None,
+            remaining_research_s=None,
+            resolution_image_urls=None,
+            resolution_source_urls=None,
+        ):
+            return GapFillResult("## Agentic Research Findings\n\nClaim: something.", trace)
+
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch("metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2", side_effect=_fake_v2),
+        ):
+            await orch.run_research(make_real_binary_question())
+
+        assert captured["gap_fill_v2"] == trace
+
+    @pytest.mark.asyncio
+    async def test_archive_payload_omits_key_when_v2_off(
+        self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("GAP_FILL_V2_ENABLED", raising=False)
+
+        captured: dict = {}
+
+        def sink(**kwargs) -> None:
+            captured.update(kwargs)
+
+        orch = ResearchOrchestrator(
+            default_llm=mock_llm,
+            summarizer_llm=mock_llm,
+            research_sink=sink,
+        )
+        provider = AsyncMock(return_value="research prose")
+        with patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]):
+            await orch.run_research(make_real_binary_question())
+
+        assert captured["gap_fill_v2"] is None
+
+    def test_persistence_writer_serializes_gap_fill_v2(self, tmp_path) -> None:
+        """Writer round-trips the v2 trace and omits the key when absent."""
+        writer = ResearchPersistenceWriter(run_mode="tournament", platform="metaculus", tournament_id="t", run_id="r")
+        trace = {"transcript": [{"role": "system", "content": "x"}], "telemetry": {"steps": 3}}
+        writer.record(
+            qid=1,
+            page_url="https://www.metaculus.com/questions/1/",
+            question_text="Q?",
+            research_text="research",
+            providers_used=["asknews"],
+            gap_fill_used=False,
+            gap_fill_v2=trace,
+        )
+        writer.record(
+            qid=2,
+            page_url="https://www.metaculus.com/questions/2/",
+            question_text="Q2?",
+            research_text="research",
+            providers_used=["asknews"],
+            gap_fill_used=False,
+        )
+        out = writer.flush(output_dir=str(tmp_path))
+        assert out is not None
+        records = [json.loads(line) for line in out.read_text().strip().splitlines()]
+        assert records[0]["gap_fill_v2"] == trace
+        assert "gap_fill_v2" not in records[1]
+
+
+async def _run_v2_through_orchestrator_with_driver(orch: ResearchOrchestrator, driver: Any) -> LoopTelemetry:
+    """Run the REAL agentic loop end-to-end through the orchestrator with a stub
+    ``driver``, returning the loop's telemetry.
+
+    ``run_agentic_loop`` is wrapped (patched only in the seam's namespace, so the
+    wrapper still calls the genuine loop) to capture the ``LoopResult.telemetry``
+    for assertions the orchestrator counter alone can't make — ``deadline_hit`` and
+    ``error``. ``build_default_llm_call`` is stubbed to ``driver`` (the loop's first
+    ``llm_call``), tools are faked, and a single ``AsyncMock`` stands in for the
+    research providers — mirroring the other crash-counter tests. The REAL loop's
+    ``except asyncio.TimeoutError`` classification runs, which is the point.
+    """
+    captured: dict[str, Any] = {}
+
+    async def _capturing_loop(*args: Any, **kwargs: Any) -> Any:
+        result = await _real_run_agentic_loop(*args, **kwargs)
+        captured["telemetry"] = result.telemetry
+        return result
+
+    provider = AsyncMock(return_value="research prose")
+    with (
+        patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+        patch("metaculus_bot.research.agentic_gap_fill.run_agentic_loop", _capturing_loop),
+        patch("metaculus_bot.research.agentic.loop.build_default_llm_call", return_value=driver),
+        patch("metaculus_bot.research.agentic_gap_fill.build_gap_fill_tools", return_value=_fake_tools()),
+    ):
+        await orch.run_research(make_real_binary_question())
+    return captured["telemetry"]
+
+
+class TestGapFillV2CrashCounter:
+    """The alertable crash counter (orchestrator.gap_fill_v2_error_count).
+
+    Detection backstop for the CLASS of bug the fastapi eager-import defect
+    exposed: v2 crashed on step 0, soft-failed to "", and emitted a marker
+    byte-identical to a legitimate idle run — nothing reddened CI. A genuine
+    crash must now bump an alertable counter; an idle "found nothing" run and a
+    deadline hit must NOT. Three mutually-exclusive crash paths, one bump each
+    (see gap_fill_stages._run_gap_fill_v2). A dead-on-arrival bug bumps it
+    on every question; a rare transient bumps it once (accepted false alarm).
+    """
+
+    @pytest.mark.asyncio
+    async def test_seam_construction_crash_bumps_counter_once(
+        self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Path (b) end-to-end: the REAL run_gap_fill_v2 seam crashes in tool
+        construction, soft-fails to "", and its on_error callback bumps the
+        orchestrator counter exactly once (no payload -> post-gather check is a no-op)."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="research prose")
+
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch(
+                "metaculus_bot.research.agentic_gap_fill.build_gap_fill_tools",
+                side_effect=RuntimeError("tool construction exploded"),
+            ),
+        ):
+            research = await orch.run_research(make_real_binary_question())
+
+        assert "## Agentic Research Findings" not in research  # soft-failed, still published
+        assert orch.gap_fill_v2_error_count == 1
+
+    @pytest.mark.asyncio
+    async def test_loop_internal_soft_fail_bumps_counter_via_telemetry_error(
+        self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Path (a): the loop ran but hit its catch-all soft-fail, stamping
+        telemetry.error and returning normally. The orchestrator's post-gather
+        check reads the archived telemetry error and bumps the counter."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="research prose")
+
+        async def _fake_v2(
+            question,
+            bundle,
+            *,
+            is_benchmarking,
+            on_error=None,
+            remaining_research_s=None,
+            resolution_image_urls=None,
+            resolution_source_urls=None,
+        ):
+            """Mirrors the loop's soft-fail: swallows the crash, stamps telemetry.error, archives the payload, returns ""."""
+            return GapFillResult(
+                archive_payload={
+                    "transcript": [],
+                    "telemetry": {"steps": 0, "error": "APIConnectionError('boom')"},
+                    "ghost": None,
+                }
+            )
+
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch("metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2", side_effect=_fake_v2),
+        ):
+            await orch.run_research(make_real_binary_question())
+
+        assert orch.gap_fill_v2_error_count == 1
+
+    @pytest.mark.asyncio
+    async def test_import_escape_error_bumps_counter(
+        self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Path (c): an error escaping the seam entirely (e.g. a broken import)
+        is caught by _run_v2's own except, which counts it directly."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="research prose")
+
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch(
+                "metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2",
+                new_callable=AsyncMock,
+                side_effect=RuntimeError("v2 escaped its own soft-fail"),
+            ),
+        ):
+            await orch.run_research(make_real_binary_question())
+
+        assert orch.gap_fill_v2_error_count == 1
+
+    @pytest.mark.asyncio
+    async def test_idle_run_does_not_bump_counter(self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Negative control: a clean run that legitimately found nothing (telemetry
+        error is None) must NOT bump the counter — otherwise every empty-findings
+        question would falsely redden CI. This is the byte-identical-marker case."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        provider = AsyncMock(return_value="research prose")
+
+        async def _fake_v2(
+            question,
+            bundle,
+            *,
+            is_benchmarking,
+            on_error=None,
+            remaining_research_s=None,
+            resolution_image_urls=None,
+            resolution_source_urls=None,
+        ):
+            return GapFillResult(
+                archive_payload={"transcript": [], "telemetry": {"steps": 0, "error": None}, "ghost": None}
+            )
+
+        with (
+            patch.object(orch, "_select_research_providers", return_value=[(provider, "native_search")]),
+            patch("metaculus_bot.research.agentic_gap_fill.run_gap_fill_v2", side_effect=_fake_v2),
+        ):
+            await orch.run_research(make_real_binary_question())
+
+        assert orch.gap_fill_v2_error_count == 0
+
+    @pytest.mark.asyncio
+    async def test_genuine_deadline_through_real_loop_does_not_bump_counter(
+        self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Negative control through the REAL loop: a driver that runs past the wall
+        deadline is a genuine deadline hit, not a crash — deadline_hit=True, no
+        stamped error, counter stays 0. An expected-degradation deadline must not
+        redden CI (the class's 'a deadline hit must NOT [bump]' contract)."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        monkeypatch.setenv("GAP_FILL_V2_REVERT_TO_TERRA", "true")
+        monkeypatch.setattr(
+            "metaculus_bot.research.agentic_gap_fill.GAP_FILL_V2_FALLBACK_CONFIG",
+            GAP_FILL_V2_FALLBACK_CONFIG._replace(wall_deadline_s=1.0),
+        )
+        # A tiny wall deadline, kept above _DEADLINE_SLOP_S so the elapsed time still classifies as a real deadline.
+        monkeypatch.setattr(
+            "metaculus_bot.research.agentic_gap_fill.GAP_FILL_V2_DEFAULT_CONFIG",
+            GAP_FILL_V2_DEFAULT_CONFIG._replace(wall_deadline_s=1.0),
+        )
+
+        async def _sleeping_driver(_messages: Any, _tools: Any) -> Any:
+            await asyncio.sleep(30)  # cancelled by the outer wait_for deadline
+            raise AssertionError("driver should have been cancelled by the deadline")
+
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        telemetry = await _run_v2_through_orchestrator_with_driver(orch, _sleeping_driver)
+
+        assert telemetry.deadline_hit is True
+        assert telemetry.error is None
+        assert orch.gap_fill_v2_error_count == 0
+        assert orch.research_budget_cut_count == 0
+
+    @pytest.mark.asyncio
+    async def test_spurious_inner_timeout_bumps_counter_and_is_not_a_deadline(
+        self, mock_llm: GeneralLlm, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Regression for the TimeoutError misclassification: a bare (builtin)
+        TimeoutError raised INSIDE the driver — well before the wall deadline — is a
+        crash, not a deadline. On Python 3.11+ asyncio.TimeoutError IS builtin
+        TimeoutError, so pre-fix code stamped deadline_hit=True and never counted it.
+        Post-fix: error is stamped, deadline_hit=False, and the counter bumps once
+        via the orchestrator's post-gather archive-telemetry path."""
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        monkeypatch.setenv("GAP_FILL_V2_REVERT_TO_TERRA", "true")
+        # Default wall deadline: the driver raises at once, so elapsed ~0 forces the crash classification.
+
+        async def _timeout_driver(_messages: Any, _tools: Any) -> Any:
+            raise TimeoutError("simulated connection-level timeout")
+
+        orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+        telemetry = await _run_v2_through_orchestrator_with_driver(orch, _timeout_driver)
+
+        assert telemetry.deadline_hit is False
+        assert telemetry.error is not None
+        assert "TimeoutError" in telemetry.error
+        assert orch.gap_fill_v2_error_count == 1
+
+
+class TestLoopConfiguration:
+    def test_default_and_revert_configuration(self, monkeypatch):
+        monkeypatch.delenv("GAP_FILL_V2_REVERT_TO_TERRA", raising=False)
+        assert selected_loop_config() == GAP_FILL_V2_DEFAULT_CONFIG
+        monkeypatch.setenv("GAP_FILL_V2_REVERT_TO_TERRA", "true")
+        assert selected_loop_config() == GAP_FILL_V2_FALLBACK_CONFIG
+
+    @pytest.mark.parametrize("revert", [False, True])
+    async def test_seam_passes_selected_configuration_to_loop(self, monkeypatch, revert):
+        monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+        if revert:
+            monkeypatch.setenv("GAP_FILL_V2_REVERT_TO_TERRA", "true")
+        else:
+            monkeypatch.delenv("GAP_FILL_V2_REVERT_TO_TERRA", raising=False)
+        fake_llm = _happy_path_llm()
+        llm_patch, tools_patch = _patch_loop_internals(fake_llm)
+        with (
+            llm_patch,
+            tools_patch,
+            patch("metaculus_bot.research.agentic_gap_fill.run_agentic_loop", wraps=_real_run_agentic_loop) as loop,
+        ):
+            await run_gap_fill_v2(make_real_binary_question(), BUNDLE, is_benchmarking=False)
+        config = loop.call_args.args[3]
+        expected = GAP_FILL_V2_FALLBACK_CONFIG if revert else GAP_FILL_V2_DEFAULT_CONFIG
+        assert (config.model, config.reasoning_effort, config.max_tool_calls, config.wall_deadline_s) == expected
+
+
+@pytest.mark.parametrize("mode", ["exhausted", "shortened", "cancelled"])
+async def test_phase_limits_count_one_cut_through_orchestrator(mode, monkeypatch, mock_llm):
+    monkeypatch.setenv("GAP_FILL_V2_ENABLED", "true")
+    monkeypatch.delenv("GAP_FILL_V2_REVERT_TO_TERRA", raising=False)
+    orch = ResearchOrchestrator(default_llm=mock_llm, summarizer_llm=mock_llm)
+    budget = MagicMock()
+    remaining = {
+        "shortened": GAP_FILL_V2_RESEARCH_MARGIN_S + 0.05,
+        "exhausted": 0,
+        "cancelled": GAP_FILL_V2_DEFAULT_CONFIG.wall_deadline_s + GAP_FILL_V2_RESEARCH_MARGIN_S + 1,
+    }
+    budget.research_phase_deadline_s.return_value = remaining[mode]
+
+    async def driver(messages, tools):
+        if mode == "cancelled":
+            budget.research_phase_deadline_s.return_value = 0
+            raise asyncio.CancelledError
+        await asyncio.Event().wait()
+
+    with patch("metaculus_bot.research.agentic.loop.build_default_llm_call", return_value=driver) as create:
+        _, _, result = await orch._run_gap_fill_passes(
+            make_real_binary_question(), "brief", fast_path=False, time_budget=budget
+        )
+    assert orch.research_budget_cut_count == 1
+    assert orch.gap_fill_v2_error_count == 0
+    if mode == "exhausted":
+        create.assert_not_called()
+        assert result is None
+    else:
+        assert result is not None
+        assert result.exit_cause == "deadline"
+        assert result.phase_interrupted

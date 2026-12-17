@@ -1,0 +1,26 @@
+# Match CI and the minimum supported Python version.
+[environment]
+python-version = "3.12"
+
+[rules]
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"
+redundant-cast = "error"
+blanket-ignore-comment = "error"
+invalid-ignore-comment = "error"
+ignore-comment-unknown-rule = "error"
+division-by-zero = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+unused-awaitable = "error"
+
+# tony-bot: the panel's own test files, moved in unchanged (tests/m3/test_checker.py,
+# tests/quant/test_quant_core.py, tests/test_poll_open_questions.py). They exercise Optional returns
+# and list-for-array arguments on purpose; the package code they test is fully checked.
+[[overrides]]
+include = ["tests/m3/test_checker.py", "tests/quant/test_quant_core.py", "tests/test_poll_open_questions.py"]
+
+[overrides.rules]
+unresolved-attribute = "ignore"
+invalid-argument-type = "ignore"
+unresolved-import = "ignore"
