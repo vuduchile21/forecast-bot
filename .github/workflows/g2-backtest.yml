@@ -4,7 +4,9 @@
 # repo root and the math core at metaculus_bot/quant/core.py (backtest/_core.py finds it there, or
 # set QUANT_CORE_PATH).
 #
-# Manual runs only. Reads RESOLVED questions only (statuses=resolved, re-checked per question), so the
+# Manual runs only. Reads RESOLVED questions only (statuses=resolved, re-checked per question; bot-tournament
+# posts, which the API leaves unresolved, are kept only if backtest/data/scraped_resolutions.csv resolves them
+# and their scheduled resolve time has passed), so the
 # report and artifact carry no forecast for an open question (chair decision 3) and may be public.
 # Secrets: METACULUS_TOKEN (required), FRED_API_KEY (optional, UST fallback only).
 
@@ -14,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       slugs:
-        description: "Comma-separated tournament slugs (empty = MiniBench rounds Jun-Nov 2026 + fall-futureeval-2026)"
+        description: "Comma-separated tournament slugs (empty = MiniBench rounds Jun-Nov 2026 + summer- and fall-futureeval-2026)"
         required: false
         default: ""
       earliest_minibench:

@@ -11,6 +11,14 @@ Baselines (chair decision 8): the Metac template bots' forecasts where the API e
 else the recency-weighted community prediction at close. 03b's pass rule checks the mean
 difference against every baseline that is retrievable, so both are scored when present.
 
+Proxy baselines, for bot-tournament questions where the API exposes neither (their resolutions come
+from scraped cards, see ``scraped.py``), one per question and labelled as a proxy in the report:
+  * ``cp_median``: numeric/discrete with a scraped CP median: the quant distribution moved
+    (additively) so that its median is the CP median, put on the grid as ``to_posted`` does. Same spread, CP's location, so the delta
+    measures location skill only.
+  * ``uniform``: everything else (binaries: P(yes) = 0.5; numeric: uniform over the buckets). Its
+    log score is 0, so the delta is the quant score itself. A weak baseline.
+
 Per class it writes n, the mean log-score difference with paired bootstrap 90% and 95% CIs,
 PIT deciles, coverage, the G2a synthetic calibration run, and the verdict per the 03b pass rule
 (the task brief's fallback rule is reported next to it). Output: ``out/g2_report.md`` and
@@ -43,10 +51,20 @@ if __package__ in (None, ""):
 from ._core import core
 from .classifier import Parse, classify
 from .leakguard import LeakGuard
-from .models import Defer, build_forecast, count_dist, daily_counts, grid_zero_point, interval, to_posted
+from .models import (
+    Defer,
+    build_forecast,
+    cdf_size,
+    count_dist,
+    daily_counts,
+    grid_zero_point,
+    interval,
+    to_posted,
+)
 from .net import Http, requests_transport
 from .scoring import (
     OUTLIER_POINTS,
+    PROXY_NOTE,
     bootstrap_ci,
     coverage_flags,
     decide,
@@ -64,6 +82,7 @@ logger = logging.getLogger("run_g2")
 ModelOverride = Callable[[Any, Parse], Any]
 TEMPLATE_PREFIX = "metac-"
 CLASSES_WITHOUT_G2A = {"ipca"}  # monthly series: 500 pseudo-questions do not exist (03b G2a is for daily data)
+BASELINES = ("template", "cp", "cp_median", "uniform")  # order of preference for the primary baseline
 
 
 # =============================================================================================
@@ -95,6 +114,34 @@ def _baselines(q: dict, template_prefix: str) -> dict[str, list]:
     return out
 
 
+def uniform_posted(q: dict) -> float | list[float]:
+    """The flat forecast: P(yes)=0.5, or a CDF linear in the bucket index (5% in each open tail)."""
+    if q["type"] == "binary":
+        return 0.5
+    n = cdf_size(q)
+    a = 0.05 if q.get("open_lower_bound") else 0.0
+    b = 0.95 if q.get("open_upper_bound") else 1.0
+    return [a + (b - a) * i / (n - 1) for i in range(n)]
+
+
+def proxy_baseline(q: dict, dist) -> tuple[str, float | list[float]]:
+    """(name, posted forecast) for a question with no CP and no template-bot forecast."""
+    cpm = q.get("cp_median")
+    if q["type"] != "binary" and cpm is not None and math.isfinite(float(cpm)):
+        sc = q.get("scaling") or {}
+        lo, hi = float(sc["range_min"]), float(sc["range_max"])
+        shift = float(cpm) - float(dist.ppf(np.array([0.5]))[0])
+        edges = core.build_value_grid(lo, hi, cdf_size(q), grid_zero_point(sc.get("zero_point"), lo))
+        cdf = core.legalize_cdf(
+            dist.cdf(np.asarray(edges, dtype=float) - shift),
+            open_lower=bool(q.get("open_lower_bound")),
+            open_upper=bool(q.get("open_upper_bound")),
+            tail_floor=core.METACULUS_TAIL_FLOOR,
+        )
+        return "cp_median", [float(v) for v in cdf]
+    return "uniform", uniform_posted(q)
+
+
 def replay_question(
     q: dict,
     http: Http,
@@ -109,6 +156,7 @@ def replay_question(
     rec: dict[str, Any] = {
         k: q.get(k) for k in ("post_id", "question_id", "tournament", "title", "type", "open_time", "resolution")
     }
+    rec["resolution_source"] = q.get("resolution_source") or "api"
     if q.get("status") not in (None, "resolved") or resolution_value(q) is None:
         rec["skip"] = "not_resolved"
         return rec, None
@@ -147,7 +195,12 @@ def replay_question(
         u = pit(fc.dist, q, rng)
         rec["pit"] = u
         rec["in50"], rec["in90"] = coverage_flags(u)
-    for name, fs in _baselines(q, template_prefix).items():
+    bl = _baselines(q, template_prefix)
+    if not bl:  # bot tournaments: no CP and no template bots from the API
+        name, f = proxy_baseline(q, fc.dist)
+        bl = {name: [f]}
+        rec["baseline_proxy"] = name
+    for name, fs in bl.items():
         scores = [score(q, f, zp) for f in fs]
         s = float(np.median(scores))  # template: the median template bot's score
         rec[f"score_{name}"] = s
@@ -357,7 +410,7 @@ def run_g2a(
 def summarize(recs: list[dict]) -> dict:
     scored = [r for r in recs if "score_quant" in r]
     s: dict[str, Any] = {"n": len(scored), "n_binary": sum(r["type"] == "binary" for r in scored), "vs": {}}
-    for b in ("cp", "template"):
+    for b in BASELINES:
         d = np.array([r[f"delta_{b}_nats"] for r in scored if f"delta_{b}_nats" in r])
         dp = np.array([r[f"delta_{b}_points"] for r in scored if f"delta_{b}_points" in r])
         if d.size:
@@ -369,7 +422,11 @@ def summarize(recs: list[dict]) -> dict:
             }
     # chair decision 8: template bots if exposed (enough of them to judge), else the CP
     t = s["vs"].get("template")
-    s["primary"] = "template" if t and t["n"] >= max(1, int(0.8 * s["n"])) else ("cp" if "cp" in s["vs"] else None)
+    if t and t["n"] >= max(1, int(0.8 * s["n"])):
+        s["primary"] = "template"
+    else:
+        s["primary"] = next((b for b in BASELINES[1:] if b in s["vs"]), "template" if t else None)
+    s["n_scraped"] = sum(r.get("resolution_source", "api") != "api" for r in scored)
     u = np.array([r["pit"] for r in scored if "pit" in r])
     s["n_cal"] = int(u.size)
     s["pit_deciles"] = pit_deciles(u)
@@ -483,12 +540,32 @@ def render_markdown(res: dict) -> str:
         f"Generated {res['generated_at']}. Questions read: {res['n_questions']}. Only RESOLVED questions are used."
     )
     L.append(f"Outcome counts: {', '.join(f'{k}={v}' for k, v in sorted(res['skips'].items()))}.")
+    n_scr = sum(r.get("resolution_source", "api") != "api" for r in res["records"])
+    L.append(
+        f"Resolutions from scraped tournament cards (the API returns none for bot tournaments): "
+        f"{n_scr} of {res['n_questions']} questions read; every such record carries resolution_source=scraped:<source>."
+    )
+    pl = res.get("pull") or {}
+    if pl:
+        L.append(
+            f"Pull: {pl.get('n_scraped_resolutions', 0)} questions resolved from the scraped file "
+            f"{pl.get('scraped_by_tournament') or {}}; not used: {pl.get('dropped') or {}} "
+            f"({len(pl.get('scraped_unmatched') or [])} not in the scraped file, skipped)."
+        )
     L.append("")
     L.append(
         "Units: Δ is quant minus baseline, in nats per question (ln p_quant(outcome) − ln p_base(outcome)); "
         "points = platform log-score points (numeric 50·ln, binary 100·log2). Baseline per chair decision 8: "
         "Metac template bots if exposed, else the community prediction (CP) at close. Pass rule: 03b section 6 "
         "(the task brief's fallback rule is shown as 'alt')."
+    )
+    L.append("")
+    L.append(
+        "Missing baseline: where the API gives neither template bots nor a CP (all bot-tournament questions), "
+        "each question is scored against ONE proxy, marked * in the table: "
+        + "; ".join(f"{k} = {v}" for k, v in PROXY_NOTE.items())
+        + ". Binaries have no scraped CP, so they always fall to uniform. A verdict whose baselines are all "
+        "proxies is not a pass against the bots."
     )
     L.append("")
     L.append(
@@ -502,7 +579,7 @@ def render_markdown(res: dict) -> str:
         ci90 = ps.get("ci", {}).get("90", (None, None))
         ci95 = ps.get("ci", {}).get("95", (None, None))
         L.append(
-            f"| {fam} | {s['n']} | {s['n_binary']} | {prim or '-'} | {_f(ps.get('mean_nats'), 4)} | "
+            f"| {fam} | {s['n']} | {s['n_binary']} | {(prim + ('*' if prim in PROXY_NOTE else '')) if prim else '-'} | {_f(ps.get('mean_nats'), 4)} | "
             f"[{_f(ci90[0], 4)}, {_f(ci90[1], 4)}] | [{_f(ci95[0], 4)}, {_f(ci95[1], 4)}] | {_f(ps.get('mean_points'), 2)} | "
             f"{_f(s['cov50'])} | {_f(s['cov90'])} | {_f(g.get('cov90'))} | **{v['status']}** | "
             f"{'pass' if v['alt_passes'] else ('fail' if v['alt_passes'] is False else '-')} |"
@@ -514,9 +591,10 @@ def render_markdown(res: dict) -> str:
         L.append("")
         for k, (ok, why) in v["checks"].items():
             L.append(f"- {'✅' if ok else '❌'} {k}: {why}")
+        L.append(f"- resolutions from scraped cards: {s.get('n_scraped', 0)} of {s['n']} scored")
         for b, bs in s["vs"].items():
             L.append(
-                f"- vs {b}: n={bs['n']}, mean {bs['mean_nats']:+.4f} nats ({bs['mean_points']:+.2f} pts), "
+                f"- vs {b}{' (PROXY)' if b in PROXY_NOTE else ''}: n={bs['n']}, mean {bs['mean_nats']:+.4f} nats ({bs['mean_points']:+.2f} pts), "
                 f"90% CI [{bs['ci']['90'][0]:+.4f}, {bs['ci']['90'][1]:+.4f}], 95% CI [{bs['ci']['95'][0]:+.4f}, {bs['ci']['95'][1]:+.4f}]"
             )
         if s["n_cal"]:
@@ -583,6 +661,10 @@ def main(argv: list[str] | None = None) -> int:
     qs = [q for q in qs if q.get("status", "resolved") == "resolved" and q.get("resolution") is not None]
     http = Http(None if a.offline else requests_transport(), cache_dir=Path(a.cache_dir), offline=a.offline)
     res = run(qs, http, strict=a.strict_leak, g2a=not a.no_g2a, g2a_n=a.g2a_n, template_prefix=a.template_prefix)
+    if isinstance(data, dict):
+        res["pull"] = {
+            k: data.get(k) for k in ("n_scraped_resolutions", "scraped_by_tournament", "dropped", "scraped_unmatched")
+        }
     if a.classes:
         keep = set(a.classes.split(","))
         res["classes"] = {k: v for k, v in res["classes"].items() if k in keep}

@@ -40,6 +40,14 @@ Aggregates:
 Privacy (chair decision 3): only ``statuses=resolved`` is requested, and any question whose own
 ``status`` is not ``resolved`` or whose ``resolution`` is null is dropped before anything is written.
 
+Scraped resolutions: for bot-tournament posts the API returns ``resolution: null`` and no
+``aggregations`` even with the bot's token. Such a question is kept only if it appears in
+``backtest/data/scraped_resolutions.csv`` (``scraped.py``; matched by post id, then question id),
+its status is ``resolved`` or ``closed``, and its scheduled resolve time is in the past. The
+resolution and the CP median then come from the scraped row, and the record carries
+``resolution_source = "scraped:<source>"``. Unmatched questions are counted and skipped; the pull
+summary lists them by id only.
+
 Usage:
   METACULUS_TOKEN=... python -m backtest.pull_questions --out backtest/cache/questions.json
   python -m backtest.pull_questions --slugs minibench-2026-11-30,fall-futureeval-2026
@@ -52,6 +60,7 @@ import json
 import logging
 import os
 import sys
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -61,13 +70,15 @@ if __package__ in (None, ""):
     __package__ = "backtest"
 
 from .net import Http, HttpError, requests_transport
+from .scraped import DEFAULT_PATH as SCRAPED_PATH
+from .scraped import ScrapedIndex
 
 logger = logging.getLogger("pull_questions")
 
 BASE_URL = "https://www.metaculus.com/api"
 PAGE_SIZE = 100
 TOKEN_ENV = "METACULUS_TOKEN"
-SEASONAL_SLUGS = ("fall-futureeval-2026",)
+SEASONAL_SLUGS = ("summer-futureeval-2026", "fall-futureeval-2026")
 SUPPORTED_TYPES = ("binary", "numeric", "discrete")
 TEMPLATE_PREFIX = "metac-"
 
@@ -155,18 +166,72 @@ def _ts(x) -> str | None:
     return str(x)
 
 
-def extract_question(post: dict, q: dict, slug: str, template_prefix: str = TEMPLATE_PREFIX) -> dict | None:
-    """One normalized record, or None if the question is not usable (or not resolved)."""
+def _scraped_resolution(
+    post: dict, q: dict, status: str | None, scraped: ScrapedIndex | None, now: datetime
+) -> tuple[dict | None, str]:
+    """Fill-in for a question the API leaves unresolved: ({resolution, ...}, '') or (None, skip reason)."""
+    if scraped is None:
+        return None, "api_unresolved"
+    row, by = scraped.match(post.get("id"), q.get("id"), group=post.get("group_of_questions") is not None)
+    if row is None:
+        return None, "scraped_unmatched"
+    if status not in ("resolved", "closed"):
+        return None, f"scraped_status_{status}"
+    if row.qtype != q.get("type"):
+        return None, "scraped_type_mismatch"
+    sched = q.get("scheduled_resolve_time") or row.scheduled_resolve_time
+    if not sched or _dt(_ts(sched) or "") > now:
+        return None, "scraped_resolve_time_not_past"
+    res = row.resolution
+    sc = q.get("scaling") or {}
+    if row.qtype in ("numeric", "discrete") and res not in ("above_upper_bound", "below_lower_bound"):
+        lo, hi = sc.get("range_min"), sc.get("range_max")
+        v = float(res)
+        if hi is not None and v > float(hi):
+            res = "above_upper_bound"  # the scrape's range and the API's disagree: the API's governs
+        elif lo is not None and v < float(lo):
+            res = "below_lower_bound"
+    return {
+        "resolution": res,
+        "source": f"scraped:{row.source}",
+        "matched_by": by,
+        "cp_median": row.cp_median,
+        "scrape_date": row.scrape_date,
+    }, ""
+
+
+def extract_question(
+    post: dict,
+    q: dict,
+    slug: str,
+    template_prefix: str = TEMPLATE_PREFIX,
+    *,
+    scraped: ScrapedIndex | None = None,
+    now: datetime | None = None,
+    reasons: Counter | None = None,
+) -> dict | None:
+    """One normalized record, or None if the question is not usable (or not resolved).
+
+    ``reasons`` (optional) counts why a question was dropped."""
     qtype = q.get("type")
     status = q.get("status") or post.get("status")
-    if status != "resolved" or q.get("resolution") is None:
-        return None
+
+    def drop(why: str) -> None:
+        if reasons is not None:
+            reasons[why] += 1
+
     if qtype not in SUPPORTED_TYPES or q.get("multi_resolution") is True:
-        return None
+        return drop("unsupported_type")
     if str(post.get("title", "")).startswith("[PRACTICE]"):
-        return None
-    if str(q["resolution"]) in ("annulled", "ambiguous"):
-        return None
+        return drop("practice")
+    fill = None
+    if status != "resolved" or q.get("resolution") is None:
+        fill, why = _scraped_resolution(post, q, status, scraped, now or datetime.now(UTC))
+        if fill is None:
+            return drop(why)
+    resolution = fill["resolution"] if fill else str(q["resolution"])
+    if resolution in ("annulled", "ambiguous"):
+        return drop("annulled")
     sc = q.get("scaling") or {}
     agg = (q.get("aggregations") or {}).get("recency_weighted") or {}
     latest = agg.get("latest") or None
@@ -222,9 +287,13 @@ def extract_question(post: dict, q: dict, slug: str, template_prefix: str = TEMP
         "spot_scoring_time": q.get("spot_scoring_time"),
         "scheduled_resolve_time": q.get("scheduled_resolve_time"),
         "actual_resolve_time": q.get("actual_resolve_time"),
-        "resolution": str(q["resolution"]),
-        "status": status,
+        "resolution": resolution,
+        "status": "resolved" if fill else status,
+        "api_status": status,
+        "resolution_source": fill["source"] if fill else "api",
+        "scraped_matched_by": fill["matched_by"] if fill else None,
         "cp": cp,
+        "cp_median": fill["cp_median"] if fill and qtype != "binary" else None,
         "bot_forecasts": bots,
         "template_bots": [
             b["author_username"] for b in bots if str(b.get("author_username") or "").startswith(template_prefix)
@@ -237,11 +306,20 @@ def _dt(s: str) -> datetime:
 
 
 def pull(
-    client: MetaculusClient, slugs: list[str], *, probe: bool = True, template_prefix: str = TEMPLATE_PREFIX
+    client: MetaculusClient,
+    slugs: list[str],
+    *,
+    probe: bool = True,
+    template_prefix: str = TEMPLATE_PREFIX,
+    scraped: ScrapedIndex | None = None,
+    now: datetime | None = None,
 ) -> dict:
     found, absent, unknown = [], [], []
     records: list[dict] = []
     seen: set[int] = set()
+    now = now or datetime.now(UTC)
+    reasons: Counter = Counter()
+    unmatched: list[dict] = []
     for slug in slugs:
         if probe:
             ex = client.project_exists(slug)
@@ -259,7 +337,11 @@ def pull(
         found.append(slug)
         for post in posts:
             for q in questions_on_post(post):
-                rec = extract_question(post, q, slug, template_prefix)
+                before = reasons["scraped_unmatched"]
+                rec = extract_question(post, q, slug, template_prefix, scraped=scraped, now=now, reasons=reasons)
+                if reasons["scraped_unmatched"] > before:
+                    # ids only: an unmatched question may still be open, and nothing about it is written
+                    unmatched.append({"tournament": slug, "post_id": post.get("id"), "question_id": q.get("id")})
                 if rec and rec["question_id"] not in seen:
                     seen.add(rec["question_id"])
                     records.append(rec)
@@ -269,6 +351,10 @@ def pull(
         "slugs_absent": absent,
         "slugs_unknown": unknown,
         "n_questions": len(records),
+        "n_scraped_resolutions": sum(r["resolution_source"] != "api" for r in records),
+        "scraped_by_tournament": dict(Counter(r["tournament"] for r in records if r["resolution_source"] != "api")),
+        "dropped": dict(reasons),
+        "scraped_unmatched": unmatched,
         "questions": records,
     }
 
@@ -284,6 +370,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=str(Path(__file__).parent / "cache" / "questions.json"))
     ap.add_argument("--min-interval", type=float, default=1.0, help="seconds between requests (default 1 req/s)")
     ap.add_argument("--template-prefix", default=TEMPLATE_PREFIX)
+    ap.add_argument(
+        "--scraped",
+        default=str(SCRAPED_PATH),
+        help="card-scraped resolutions for posts the API leaves unresolved ('' to disable)",
+    )
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     token = os.environ.get(TOKEN_ENV)
@@ -297,7 +388,14 @@ def main(argv: list[str] | None = None) -> int:
         + list(SEASONAL_SLUGS)
     )
     http = Http(requests_transport(), cache_dir=Path(a.cache_dir), min_interval=a.min_interval)
-    res = pull(MetaculusClient(http, token), slugs, probe=not a.no_probe, template_prefix=a.template_prefix)
+    scraped = ScrapedIndex.load(Path(a.scraped)) if a.scraped else None
+    res = pull(
+        MetaculusClient(http, token),
+        slugs,
+        probe=not a.no_probe,
+        template_prefix=a.template_prefix,
+        scraped=scraped,
+    )
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1))
@@ -315,6 +413,13 @@ def main(argv: list[str] | None = None) -> int:
         len(res["slugs_unknown"]),
         http.n_requests,
         http.n_cache_hits,
+    )
+    logger.info(
+        "resolutions from scraped cards: %d %s; dropped %s; %d unmatched in the scraped file (skipped)",
+        res["n_scraped_resolutions"],
+        res["scraped_by_tournament"],
+        res["dropped"],
+        len(res["scraped_unmatched"]),
     )
     return 0 if res["n_questions"] else 1
 

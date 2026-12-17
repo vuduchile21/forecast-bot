@@ -1,0 +1,744 @@
+post_id,question_id,tournament,round,qtype,resolution,cp_median,range_min,range_max,scheduled_resolve_time,source,scrape_date,raw_resolution,title
+46609,,minibench-2026-11-16,2026-11-16,numeric,above_upper_bound,5907,5300,6800,,minibench_cards,2026-12-16,>6800 (above upper),"How many confirmed U.S. measles cases for 2026 will CDC report in its November 27, 2026 update?"
+46617,,minibench-2026-11-16,2026-11-16,numeric,110488,108000,97000,111000,,minibench_cards,2026-12-16,110488,What 2026 cumulative dengue case count will Colombia's INS report in the latest weekly bulletin on or before 27 November 2026?
+46619,,minibench-2026-11-16,2026-11-16,numeric,7.868,7.97,6.5,8.8,,minibench_cards,2026-12-16,7.868,Highest observed water level (ft MLLW) La Jolla 9410230 Nov 26-27 2026
+46618,,minibench-2026-11-16,2026-11-16,discrete,2,2.38,1.5,6.5,,minibench_cards,2026-12-16,2,How many storms will UK-Ireland-Netherlands group have named by end of 28 November 2026?
+46613,,minibench-2026-11-16,2026-11-16,multiple_choice,SUPP,,,,,minibench_cards,2026-12-16,SUPP,Which party's member will GPS name as candidate for Bawang Assan
+46614,,minibench-2026-11-16,2026-11-16,multiple_choice,Nov25orEarlier,,,,,minibench_cards,2026-12-16,Nov25orEarlier,Last date for filing claims and objections in Delhi's SIR as of Nov 27
+46615,,minibench-2026-11-16,2026-11-16,discrete,70,65.7,37.5,92.5,,minibench_cards,2026-12-16,70,Black Friday deepest pct-off on childrensplace.com homepage
+46616,,minibench-2026-11-16,2026-11-16,numeric,920,945,500,1500,,minibench_cards,2026-12-16,920,Wisconsin DHS confirmed measles cases 2026 as of Nov 27
+46612,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Dan S. Sullivan publicly concede Alaska's 2026 U.S. Senate race by November 27, 2026?"
+46608,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will at least one of the two Ir-192 sources stolen from Rivers State be confirmed recovered by 28 November 2026?
+46601,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will front-month ICE Brent (Jan 2027) settle above $100.00 on 27 November 2026?
+46611,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will Ituri report at least 10 more new confirmed Ebola cases than Nord-Kivu for 26 November 2026?
+46427,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,"Will SRS or DOE have publicly stated a cause for the Oct 28 SRNL fire by November 13, 2026?"
+46425,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the operating rooms of Hospital Privado de Mendoza be open for new surgeries on November 13, 2026?"
+46426,,minibench-2026-11-02,2026-11-02,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will James Comey have at least two federal criminal cases pending against him on November 13, 2026?"
+46414,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,Will AST publish the practical-driving-test calendar or candidate convocation by 12 November 2026?
+46413,,minibench-2026-11-02,2026-11-02,discrete,4,4.22,-0.5,10.5,,minibench_cards,2026-12-16,4,How many of Brazil's 27 state capitals InfoGripe 12 Nov alert+rising
+46420,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,Will a DC federal grand jury have returned and disclosed an indictment against Comey over 2016 NYT disclosure by Nov 13?
+46415,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Alpoge and Sussman post a manuscript proving 4D Yang-Mills existence by November 13, 2026?"
+46423,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,"Will a second televised Taipei mayoral debate Chiang vs Shen be scheduled by November 13, 2026?"
+46422,,minibench-2026-11-02,2026-11-02,numeric,-9.21,-3.64,-25,25,,minibench_cards,2026-12-16,-9.21,OKTA minus IGV pp Oct30-Nov13
+46419,,minibench-2026-11-02,2026-11-02,discrete,1,0.838,-0.5,5.5,,minibench_cards,2026-12-16,1,Fifth Circuit announcements re Judge Ada Brown dated Nov 1-12
+46421,,minibench-2026-11-02,2026-11-02,discrete,1.14,1.18,1.095,1.305,,minibench_cards,2026-12-16,1.14,IEA Nov OMR Venezuela crude supply Oct 2026 mb/d
+46416,,minibench-2026-11-02,2026-11-02,discrete,3.5,3.69,2.35,4.85,,minibench_cards,2026-12-16,3.5,Poland Q3 2026 flash GDP growth
+46417,,minibench-2026-11-02,2026-11-02,numeric,-2.7,-2.67,-4,-1,,minibench_cards,2026-12-16,-2.7,IEA Nov OMR change in world oil demand 2026 y/y mb/d
+46424,,minibench-2026-11-02,2026-11-02,discrete,73,40,-0.5,150.5,,minibench_cards,2026-12-16,73,USDA AMS national wholesale white Large eggs Nov 13 cents/doz
+46404,,minibench-2026-11-02,2026-11-02,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will the winner of the 2026 American League MVP Award be a unanimous selection?
+46411,,minibench-2026-11-02,2026-11-02,numeric,1271,1262,700,1800,,minibench_cards,2026-12-16,1271,Bangladesh DGHS new suspected measles cases 24h to Nov 13
+46418,,minibench-2026-11-02,2026-11-02,discrete,0.5,0.384,-0.35,1.05,,minibench_cards,2026-12-16,0.5,US PPI ex food energy trade services MoM Oct 2026
+46368,,minibench-2026-11-02,2026-11-02,numeric,980.8,919,700,1150,,minibench_cards,2026-12-16,980.8,Nebius Q3 2026 revenue $M
+46370,,minibench-2026-11-02,2026-11-02,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will Germany beat Serbia in their UEFA Nations League match on 13 November 2026?
+46412,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the Detroit Red Wings beat the Florida Panthers in their November 12, 2026 game?"
+46403,,minibench-2026-11-02,2026-11-02,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will Applied Materials' Q1 FY2027 revenue guidance midpoint be at or above $11.0 billion?
+46406,,minibench-2026-11-02,2026-11-02,numeric,4660,-518,-15000,15000,,minibench_cards,2026-12-16,4660,EIA weekly change US commercial crude inventories week ending Nov 6 (kbbl)
+46409,,minibench-2026-11-02,2026-11-02,numeric,62.33,59,30,95,,minibench_cards,2026-12-16,62.33,Samolet BO-P16 bond close Nov 13 pct of par
+46402,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Judge McFadden have granted Comey's motion to dismiss the D.C. criminal information by November 13, 2026?"
+46395,,minibench-2026-11-02,2026-11-02,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the AAA national average regular gasoline be below $4.05 per gallon on November 13, 2026?"
+46377,,minibench-2026-11-02,2026-11-02,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Pete Hegseth still be serving as U.S. Secretary of Defense on November 12, 2026?"
+46405,,minibench-2026-11-02,2026-11-02,discrete,-1.2,0.144,-2.55,2.55,,minibench_cards,2026-12-16,-1.2,NZ electronic card transactions SA MoM Oct 2026
+46376,,minibench-2026-11-02,2026-11-02,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will Spain's Congress convalidate RDL 29/2026 on social function of housing before 13 November 2026?
+46407,,minibench-2026-11-02,2026-11-02,multiple_choice,Peltola,,,,,minibench_cards,2026-12-16,Peltola,Which candidate will lead Alaska Senate first-choice votes Nov 13
+46408,,minibench-2026-11-02,2026-11-02,discrete,2.2,1.88,0.95,3.05,,minibench_cards,2026-12-16,2.2,Argentina INDEC MoM CPI Oct 2026
+46372,,minibench-2026-11-02,2026-11-02,numeric,77.52,77.7,60,95,,minibench_cards,2026-12-16,77.52,Hon Hai Q3 2026 net profit NT$B
+46410,,minibench-2026-11-02,2026-11-02,discrete,0,4.48,-0.5,27.5,,minibench_cards,2026-12-16,0,InfoGripe SE44 federal units alert+rising
+46371,,minibench-2026-11-02,2026-11-02,numeric,71,72.3,68,77,,minibench_cards,2026-12-16,71,EU gas storage filling level gas day Nov 12
+46389,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,Will rhinovirus account for more than 53.5% of SRAG positive cases last 4 weeks in InfoGripe SE44 bulletin?
+46399,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,Will Russia's State Duma adopt in first reading before 13 Nov a bill moving pre-bankruptcy rehabilitation launch to 1 Jan 2027?
+46381,,minibench-2026-11-02,2026-11-02,numeric,117,159,0,1000,,minibench_cards,2026-12-16,117,Drones Russia launched night 12-13 Nov per Ukraine AF
+46373,,minibench-2026-11-02,2026-11-02,multiple_choice,granted,,,,,minibench_cards,2026-12-16,granted,Dail Second Stage Spiking Bill Nov 12 outcome
+46385,,minibench-2026-11-02,2026-11-02,numeric,6.09,6.13,4,8,,minibench_cards,2026-12-16,6.09,India CPI YoY Oct 2026
+46369,,minibench-2026-11-02,2026-11-02,discrete,11,19.9,-0.5,80.5,,minibench_cards,2026-12-16,11,Kyrgyzstan CEC presidential applicants by Nov 13
+46379,,minibench-2026-11-02,2026-11-02,discrete,4.4,4.14,3.15,5.25,,minibench_cards,2026-12-16,4.4,Serbia CPI YoY Oct 2026
+46380,,minibench-2026-11-02,2026-11-02,discrete,1,0.771,-1.55,2.55,,minibench_cards,2026-12-16,1,Rosstat prelim Russia Q3 2026 GDP YoY
+46391,,minibench-2026-11-02,2026-11-02,multiple_choice,PAR,,,,,minibench_cards,2026-12-16,PAR,Singapore vs Paraguay result Nov 13
+46375,,minibench-2026-11-02,2026-11-02,multiple_choice,ITA,,,,,minibench_cards,2026-12-16,ITA,Italy vs France UNL Nov 12
+46400,,minibench-2026-11-02,2026-11-02,numeric,4.407,4.41,4.2,4.6,,minibench_cards,2026-12-16,4.407,NBP EUR/PLN Nov 13
+46378,,minibench-2026-11-02,2026-11-02,discrete,0.3,0.536,-1.05,2.55,,minibench_cards,2026-12-16,0.3,US PPI final demand MoM Oct 2026
+46388,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,Will Czechia reach the semi-finals of the 2026 IIHF Women's World Championship?
+46393,,minibench-2026-11-02,2026-11-02,binary,no,,,,,minibench_cards,2026-12-16,No,Will at least 450 MEPs vote in favour of the EP resolution on further sanctions against Russia on 12 November 2026?
+46374,,minibench-2026-11-02,2026-11-02,discrete,0.7,0.643,-0.05,1.25,,minibench_cards,2026-12-16,0.7,ONS UK GDP Q3 2026 QoQ first estimate
+46387,,minibench-2026-11-02,2026-11-02,discrete,7.1,6.5,4.45,8.55,,minibench_cards,2026-12-16,7.1,Japan CGPI YoY Oct 2026
+46401,,minibench-2026-11-02,2026-11-02,discrete,43,49.7,29.5,95.5,,minibench_cards,2026-12-16,43,WSDA H5N1 dairy herds as of Nov 12
+46384,,minibench-2026-11-02,2026-11-02,discrete,5,2.86,-0.5,8.5,,minibench_cards,2026-12-16,5,Total goals Singapore vs Paraguay
+46394,,minibench-2026-11-02,2026-11-02,discrete,5,5.97,-0.5,20.5,,minibench_cards,2026-12-16,5,Mendoza Serratia confirmed patients Nov 13
+46382,,minibench-2026-11-02,2026-11-02,discrete,30,29.1,-0.5,30.5,,minibench_cards,2026-12-16,30,NL MVP winner first-place votes
+46386,,minibench-2026-11-02,2026-11-02,discrete,6,9.09,-0.5,150.5,,minibench_cards,2026-12-16,6,Hormuz commercial crossings Nov 12
+46396,,minibench-2026-11-02,2026-11-02,numeric,20823,21300,17000,25000,,minibench_cards,2026-12-16,20823,USDA NASS turkey poults placed Oct 2026 (thousand)
+46397,,minibench-2026-11-02,2026-11-02,numeric,10409,10300,9000,11500,,minibench_cards,2026-12-16,10409,Applied Materials Q4 FY26 revenue $M
+46390,,minibench-2026-11-02,2026-11-02,discrete,1299,1302,1219.5,1420.5,,minibench_cards,2026-12-16,1299,Bangladesh cumulative measles deaths Nov 12
+46392,,minibench-2026-11-02,2026-11-02,multiple_choice,Decline,,,,,minibench_cards,2026-12-16,Decline,InfoGripe SE44 national long-term SRAG trend
+46398,,minibench-2026-11-02,2026-11-02,discrete,11.3,11,4.95,20.05,,minibench_cards,2026-12-16,11.3,CDC FluView wk44 pct flu positive clinical labs
+46603,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will the European Council's 26-27 Nov 2026 conclusions explicitly reference the EU's 22nd sanctions package?
+46607,,minibench-2026-11-16,2026-11-16,numeric,91.9,92.3,40,170,,minibench_cards,2026-12-16,91.9,Anthropic ANT close Nov 27
+46610,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will the CBRT's Nov 2026 FSR devote a dedicated box to the 2026 fund liquidations?
+46605,,minibench-2026-11-16,2026-11-16,numeric,6870,7189,5500,10000,,minibench_cards,2026-12-16,6870,Dabom 30-egg special grade price Nov 27 KRW
+46604,,minibench-2026-11-16,2026-11-16,numeric,155,183,0,600,,minibench_cards,2026-12-16,155,Russia drones overnight 26-27 Nov
+46602,,minibench-2026-11-16,2026-11-16,numeric,150.5,158,100,260,,minibench_cards,2026-12-16,150.5,NVDA close Nov 27
+46600,,minibench-2026-11-16,2026-11-16,discrete,6.6,6.59,6.545,6.675,,minibench_cards,2026-12-16,6.6,Russell Brand YouTube subscribers Nov 27 (M)
+46592,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Strategy (MSTR) close below $100 on Friday, November 27, 2026?"
+46593,,minibench-2026-11-16,2026-11-16,discrete,11.8,12.3,8.95,16.05,,minibench_cards,2026-12-16,11.8,MasterChef Celebrity Telefe rating Nov 26
+46596,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the FDA approve BridgeBio's BBP-418 for LGMD2I/R9 by November 27, 2026?"
+46606,,minibench-2026-11-16,2026-11-16,discrete,12,18.2,2.5,80.5,,minibench_cards,2026-12-16,12,Crypto Fear & Greed Nov 27
+46589,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the UCC in The Children's Place Chapter 11 have seven or more members as of November 27, 2026?"
+46561,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will Zelenskyy attend the Special European Council in Brussels in person on 26-27 November 2026?
+46590,,minibench-2026-11-16,2026-11-16,discrete,41,39.2,31.5,46.5,,minibench_cards,2026-12-16,41,Lee Jae-myung Gallup Korea approval Nov 27
+46595,,minibench-2026-11-16,2026-11-16,numeric,133.59,137,95,190,,minibench_cards,2026-12-16,133.59,SpaceX SPCX close Nov 27
+46594,,minibench-2026-11-16,2026-11-16,numeric,7.29,7.69,1,16,,minibench_cards,2026-12-16,7.29,Northern Sierra 8-station index Nov 26 WYTD in
+46598,,minibench-2026-11-16,2026-11-16,discrete,below_lower_bound,3.48,2.95,4.55,,minibench_cards,2026-12-16,<2.95 (below lower),France provisional CPI YoY Nov 2026
+46597,,minibench-2026-11-16,2026-11-16,discrete,5.7,3.21,0.95,7.05,,minibench_cards,2026-12-16,5.7,Max significant wave height NDBC 46026 Nov 26 m
+46599,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will Plus Ultra operate a scheduled Madrid-Lima passenger flight on 26 November 2026?
+46563,,minibench-2026-11-16,2026-11-16,numeric,10.59,7.58,4,13,,minibench_cards,2026-12-16,10.59,MGLU3 close Nov 27
+46571,,minibench-2026-11-16,2026-11-16,multiple_choice,NVDA,,,,,minibench_cards,2026-12-16,NVDA,Which of NVDA AMD AVGO MU highest pct change Nov13-27
+46575,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will Mexican authorities have confirmed recovery of all nine radioactive packages stolen Nov 7 Tlaxcala by Nov 27?
+46574,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Lebanon's cabinet refer the Dahr al-Baidar explosives case to the Judicial Council before November 28, 2026?"
+46588,,minibench-2026-11-16,2026-11-16,discrete,0,0.22,-0.5,2.5,,minibench_cards,2026-12-16,0,Bundibugyo vaccine candidates administered in Tumaini by Nov 27 (0-2)
+46569,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will the InfoGripe SE46 bulletin report a national growth trend in COVID-19 SRAG hospitalisations?
+46562,,minibench-2026-11-16,2026-11-16,discrete,14,22.7,-0.5,150.5,,minibench_cards,2026-12-16,14,Trump Truth Social posts Nov 26 ET
+46573,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will Argentina's Senate give media sancion to a bill suspending/eliminating PASO in its 26 Nov 2026 session?
+46565,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will a televised debate featuring at least three of Sanchez, Feijoo, Abascal, Colau air on 26 November 2026?"
+46568,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the Detroit Lions beat the Chicago Bears on November 26, 2026?"
+46576,,minibench-2026-11-16,2026-11-16,numeric,24130,25000,21000,29000,,minibench_cards,2026-12-16,24130,Nasdaq Composite close Nov 27
+46570,,minibench-2026-11-16,2026-11-16,multiple_choice,notwin,,,,,minibench_cards,2026-12-16,notwin,Eagles at Cowboys margin
+46564,,minibench-2026-11-16,2026-11-16,discrete,0.72,0.676,0.395,1.205,,minibench_cards,2026-12-16,0.72,BHIA3 close Nov 27
+46572,,minibench-2026-11-16,2026-11-16,discrete,2.9,2.64,1.75,3.25,,minibench_cards,2026-12-16,2.9,Tokyo core CPI YoY Nov 2026
+46566,,minibench-2026-11-16,2026-11-16,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Alibaba make a non-preview Qwen4 model available pay-as-you-go API before November 28, 2026?"
+46567,,minibench-2026-11-16,2026-11-16,numeric,176800,173000,150000,195000,,minibench_cards,2026-12-16,176800,Ibovespa close Nov 26
+46578,,minibench-2026-11-16,2026-11-16,multiple_choice,none,,,,,minibench_cards,2026-12-16,none,BCP stage disposing Ueno Bank assets before Nov 28
+46587,,minibench-2026-11-16,2026-11-16,multiple_choice,0.00,,,,,minibench_cards,2026-12-16,0.00,SFO precipitation Thanksgiving
+46577,,minibench-2026-11-16,2026-11-16,numeric,20775,20800,20550,21350,,minibench_cards,2026-12-16,20775,Mexico cumulative confirmed measles Nov 26
+46579,,minibench-2026-11-16,2026-11-16,discrete,2,6.18,-0.5,30.5,,minibench_cards,2026-12-16,2,hormuz.now AIS crossings Nov 26
+46581,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,"As of 26 Nov 2026, will Russia be listed in IIHF official field for 2027 U18 Women's WC?"
+46580,,minibench-2026-11-16,2026-11-16,discrete,0.22,0.288,-0.505,0.905,,minibench_cards,2026-12-16,0.22,Brazil IPCA-15 MoM Nov 2026
+46586,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,"By 27 Nov 2026, will Maersk publicly state personal data was accessed/disclosed in the Nov 11 incident?"
+46585,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will a division (bloc vote) be held on Malaysia's Supply Bill 2027 in the Dewan Rakyat on 26 November 2026?
+46584,,minibench-2026-11-16,2026-11-16,binary,no,,,,,minibench_cards,2026-12-16,No,Will EU leaders at the 26-27 Nov Special European Council agree additional Ukraine 2027 financing beyond EUR90bn loan?
+46583,,minibench-2026-11-16,2026-11-16,numeric,above_upper_bound,5.68,2,10,,minibench_cards,2026-12-16,>10 (above upper),Spain 26 Nov leaders debate viewers (M)
+46582,,minibench-2026-11-16,2026-11-16,discrete,9,7.42,3.5,12.5,,minibench_cards,2026-12-16,9,CDC 2026 measles deaths as of Nov 26
+45950,,minibench-2026-10-05,2026-10-05,numeric,2664,2768,2540,3400,,minibench_cards,2026-12-16,2664,Peru CDC-MINSA confirmed measles 2026 mid-Oct
+45948,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Russian and Ukrainian officials hold energy-ceasefire negotiations between October 15 and October 17, 2026?"
+45949,,minibench-2026-10-05,2026-10-05,multiple_choice,tie,,,,,minibench_cards,2026-12-16,tie,Bundesliga MD6 fixture most goals
+45919,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will anyone besides Infantino have publicly declared candidacy for 2027 FIFA presidency as of October 15, 2026?"
+45911,,minibench-2026-10-05,2026-10-05,discrete,62.9,63.7,51.75,80.25,,minibench_cards,2026-12-16,62.9,Rajasthan ZP Phase 1 turnout Oct 13
+45908,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the U.S. naval blockade halting Iran's seaborne crude exports still be in effect on October 15, 2026?"
+45942,,minibench-2026-10-05,2026-10-05,multiple_choice,2-2,,,,,minibench_cards,2026-12-16,2-2,ALCS series score after Game 4
+45946,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will a hurricane be active in the Eastern Pacific at any point between October 15 and October 17, 2026?"
+45947,,minibench-2026-10-05,2026-10-05,numeric,81410,84400,60000,110000,,minibench_cards,2026-12-16,81410,Bitcoin price Oct 17
+45939,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Russian, Ukrainian, and US officials hold a trilateral negotiation meeting between October 15 and 17, 2026?"
+45943,,minibench-2026-10-05,2026-10-05,discrete,1,1.09,-0.5,2.5,,minibench_cards,2026-12-16,1,Days of 2 with US spot BTC ETF net inflow Oct 15-16
+45944,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Zcash (ZEC) reach $2,000 or more between October 15 and October 16, 2026?"
+45945,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Anthropic have publicly released Claude Haiku 5.5 by October 16, 2026?"
+45936,,minibench-2026-10-05,2026-10-05,numeric,-20.7,-21.9,-28,-14,,minibench_cards,2026-12-16,-20.7,Trump RCP net approval Oct 15
+45920,,minibench-2026-10-05,2026-10-05,discrete,64,68.8,55.5,95.5,,minibench_cards,2026-12-16,64,RIVM NL West Nile confirmed cases mid-Oct
+45921,,minibench-2026-10-05,2026-10-05,discrete,31,43,19.5,66.5,,minibench_cards,2026-12-16,31,Seahawks-Broncos total points Oct 15
+45922,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Zcash (ZEC) be ranked top 10 by market cap on CoinGecko on October 15, 2026?"
+45923,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the Seahawks beat the Broncos on Thursday Night Football October 15, 2026?"
+45924,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Piura's cumulative 2026 dengue death toll exceed 8 by October 15, 2026?"
+45925,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Bolivia's Supreme Decree 5716 (diesel subsidy cut) be abrogated or suspended by October 17, 2026?"
+45926,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the S&P 500 set a new record closing high on October 15 or October 16, 2026?"
+45927,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will MSCI's non-operating company consultation results identify MSTR as to be made ineligible?
+45928,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Osaka Metropolitan University's online classes have officially resumed as of October 15, 2026?"
+45929,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Delta Air Lines (DAL) stock close above $85.00 on October 15, 2026?"
+45930,,minibench-2026-10-05,2026-10-05,discrete,15,13.6,-0.5,25.5,,minibench_cards,2026-12-16,15,Peru regions with no gubernatorial ticket at 30%+ Oct 15
+45931,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the Verkhovna Rada vote to extend martial law or general mobilization between October 15 and 17, 2026?"
+45932,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Bo Nix throw for at least 250 passing yards against the Seahawks on October 15, 2026?"
+45933,,minibench-2026-10-05,2026-10-05,numeric,2.12,3.02,1.5,6,,minibench_cards,2026-12-16,2.12,XTND close Oct 15
+45934,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will PJM have announced a new start date for its Reliability Backstop Procurement auction as of October 15, 2026?"
+45935,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the housing-protest encampment at Madrid's Puerta del Sol still be physically present on October 15, 2026?"
+45937,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will Judge McCaslin order the State to produce additional discovery at the Oct 16 Murdaugh retrial hearing?
+45938,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will ZNPP be connected to offsite grid power on October 17, 2026?"
+45940,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Texas have filed a notice of appeal of Judge Pitman's prison AC injunction as of October 16, 2026?"
+45917,,minibench-2026-10-05,2026-10-05,discrete,3.1,3,2.55,3.65,,minibench_cards,2026-12-16,3.1,IMF Oct 2026 WEO global growth 2026
+45918,,minibench-2026-10-05,2026-10-05,numeric,1221,1331,700,2400,,minibench_cards,2026-12-16,1221,ZEC close Oct 15
+45891,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will ISRO launch GSLV-F18 / NVS-03 on October 15 or 16, 2026?"
+45892,,minibench-2026-10-05,2026-10-05,discrete,19,16.6,15.5,20.5,,minibench_cards,2026-12-16,19,ECDC countries with local WNV cases mid-Oct
+45893,,minibench-2026-10-05,2026-10-05,numeric,11722,12200,10500,14000,,minibench_cards,2026-12-16,11722,BIST 100 close Oct 16
+45894,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the Supreme Court of India have at least three sitting women judges by October 17, 2026?"
+45895,,minibench-2026-10-05,2026-10-05,numeric,250,2231,0,25000,,minibench_cards,2026-12-16,250,BTC bought by Strategy week ending Oct 11
+45896,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will OpenAI publicly release or announce a new GPT model on October 15 or 16, 2026?"
+45897,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"As of Oct 15, will TEPCO report the Unit 2 robotic arm operation suspended due to a problem?"
+45898,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will a new federal lawsuit over the Texas DPS voter-registration transmission failure be on file as of October 15, 2026?"
+45899,,minibench-2026-10-05,2026-10-05,numeric,6.7,6.79,5.8,8,,minibench_cards,2026-12-16,6.7,CBOT Dec wheat settle Oct 15
+45900,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the number of ERM 2026 candidate homicides in Peru exceed two by October 15, 2026?"
+45901,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the Belfast Court of Appeal deliver judgment on Garvaghy Road appeal before October 16, 2026?"
+45902,,minibench-2026-10-05,2026-10-05,numeric,56.96,58.3,54,61,,minibench_cards,2026-12-16,56.96,US spot BTC ETF cumulative net inflow Oct 15 $B
+45903,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the National Assembly confirmation hearing for SCIA nominee Kim Ji-yong be held on October 15 or 16, 2026?"
+45904,,minibench-2026-10-05,2026-10-05,multiple_choice,Medium,,,,,minibench_cards,2026-12-16,Medium,WastewaterSCAN national norovirus level Oct 15
+45905,,minibench-2026-10-05,2026-10-05,numeric,4.334,4.3,3.9,4.9,,minibench_cards,2026-12-16,4.334,AAA regular gas Oct 15
+45906,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will in-person school classes be officially suspended in Valencia city on any day October 15-16, 2026?"
+45907,,minibench-2026-10-05,2026-10-05,discrete,63,67.9,39.5,90.5,,minibench_cards,2026-12-16,63,Crypto Fear & Greed Oct 16
+45909,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will La Jolla's tide gauge record observed water level above 6.0 ft MLLW on October 15 or 16, 2026?"
+45910,,minibench-2026-10-05,2026-10-05,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the DFB formally come out against Infantino's FIFA presidency before October 16, 2026?"
+45912,,minibench-2026-10-05,2026-10-05,numeric,109.86,100,75,130,,minibench_cards,2026-12-16,109.86,Front-month Brent settle Oct 16
+45913,,minibench-2026-10-05,2026-10-05,discrete,80.92,80.9,79.495,81.505,,minibench_cards,2026-12-16,80.92,Rosstat AI-95 retail price mid-Oct RUB/l
+45914,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will UODO publish an announcement specifically about the FELG Dent breach by October 16, 2026?"
+45915,,minibench-2026-10-05,2026-10-05,numeric,34.26,33.3,28,40,,minibench_cards,2026-12-16,34.26,FXI close Oct 15
+45916,,minibench-2026-10-05,2026-10-05,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the US conduct a new military strike inside Iranian territory between October 15 and October 16, 2026?"
+45297,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will WHO or Africa CDC report more than 10,000 vaccinated with Ervebo in DRC Bundibugyo response before September 4, 2026?"
+45266,,minibench-2026-08-24,2026-08-24,numeric,3.34,3.55,2.8,4.6,,minibench_cards,2026-12-16,3.34,Bloomberg 4wk avg Russia seaborne crude exports first report on/after Sep 3 mbd
+45280,,minibench-2026-08-24,2026-08-24,numeric,2786,2722,2100,3800,,minibench_cards,2026-12-16,2786,WHO DON cumulative confirmed Ebola deaths DRC as of Sep 4
+45306,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Ethereum's closing price exceed $2,500 on September 4, 2026?"
+45307,,minibench-2026-08-24,2026-08-24,discrete,4,3.61,-0.5,4.5,,minibench_cards,2026-12-16,4,Somali pirate-held vessels still held Sep 5 (of 4)
+45324,,minibench-2026-08-24,2026-08-24,discrete,2.7,2.82,1.95,3.45,,minibench_cards,2026-12-16,2.7,Weekly Nino 3.4 anomaly week centered Sep 2
+45305,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Sony announce a new PlayStation State of Play between September 3 and September 5, 2026?"
+45327,,minibench-2026-08-24,2026-08-24,numeric,0.69,0.409,0.15,1,,minibench_cards,2026-12-16,0.69,BHIA3 close on/before Sep 4
+45290,,minibench-2026-08-24,2026-08-24,numeric,16.68,16.9,16.2,17.6,,minibench_cards,2026-12-16,16.68,ERA5 daily global mean SAT Sep 3
+45291,,minibench-2026-08-24,2026-08-24,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Nikolai Bondarenko still be a registered 2026 Duma candidate as of September 3, 2026?"
+45292,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will an orbital launch occur from Jiuquan on September 3, 2026 (UTC)?"
+45293,,minibench-2026-08-24,2026-08-24,numeric,81260,77500,55000,100000,,minibench_cards,2026-12-16,81260,Bitcoin close Sep 3 CoinGecko
+45294,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the Senate Commerce Committee have a September 2026 markup scheduled as of September 3, 2026?"
+45295,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Eric Swalwell have filed a federal lawsuit over FBI's release of Fang Fang files by September 3, 2026?"
+45296,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will ISW assess Russian forces captured Kostyantynivka by its September 3, 2026 assessment?"
+45298,,minibench-2026-08-24,2026-08-24,numeric,958.2,936,700,1300,,minibench_cards,2026-12-16,958.2,MU close Sep 3
+45299,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will North Korea launch at least one ballistic missile between September 3 and September 5, 2026?"
+45300,,minibench-2026-08-24,2026-08-24,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the M/V LUTUF and its crew be freed from pirate control before September 5, 2026?"
+45301,,minibench-2026-08-24,2026-08-24,numeric,3.0385,3.05,3,3.15,,minibench_cards,2026-12-16,3.0385,Hugging Face public models Sep 3 (M)
+45302,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will SpaceX's Starship Flight 14 reach orbit between September 3 and September 5, 2026?"
+45303,,minibench-2026-08-24,2026-08-24,numeric,162,24.2,-250,300,,minibench_cards,2026-12-16,162,US NFP change Aug 2026 (k)
+45304,,minibench-2026-08-24,2026-08-24,numeric,770,453,-1000,2000,,minibench_cards,2026-12-16,770,US spot BTC ETF net flow Sep 1-4 $M
+45318,,minibench-2026-08-24,2026-08-24,discrete,24,20.9,12.5,34.5,,minibench_cards,2026-12-16,24,EODY Greece cumulative WNV deaths ~Sep 2
+45319,,minibench-2026-08-24,2026-08-24,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will US spot BTC ETFs record a single-day net inflow > $500M on any day Aug 31 - Sep 7, 2026?"
+45320,,minibench-2026-08-24,2026-08-24,discrete,4.1,4.13,3.75,4.65,,minibench_cards,2026-12-16,4.1,US unemployment rate Aug 2026
+45321,,minibench-2026-08-24,2026-08-24,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will a sitting foreign head of state deliver remarks alongside Putin at the 2026 EEF plenary?
+45322,,minibench-2026-08-24,2026-08-24,discrete,40,44.1,32.5,58.5,,minibench_cards,2026-12-16,40,Lee Jae-myung Gallup approval first Sep poll
+45323,,minibench-2026-08-24,2026-08-24,numeric,319.97,311,270,355,,minibench_cards,2026-12-16,319.97,AAPL close Sep 4
+45325,,minibench-2026-08-24,2026-08-24,multiple_choice,IONQ,,,,,minibench_cards,2026-12-16,IONQ,Quantum pure-play highest weekly gain Aug28-Sep4
+45326,,minibench-2026-08-24,2026-08-24,numeric,35,-14,-130,50,,minibench_cards,2026-12-16,35,US govt employment change Aug 2026 (k)
+45287,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will a 7th DRC province be reported as affected by the 2026 Ebola outbreak as of September 3, 2026?"
+45288,,minibench-2026-08-24,2026-08-24,discrete,328,375,319.5,460.5,,minibench_cards,2026-12-16,328,Foro Penal political prisoners closest to Sep 3
+45289,,minibench-2026-08-24,2026-08-24,numeric,79670,76700,55000,100000,,minibench_cards,2026-12-16,79670,Bitcoin price Sep 4
+45317,,minibench-2026-08-24,2026-08-24,multiple_choice,Koh,,,,,minibench_cards,2026-12-16,Koh,MA-6 Dem primary winner
+45267,,minibench-2026-08-24,2026-08-24,numeric,54.07,55,45,70,,minibench_cards,2026-12-16,54.07,DRAMeXchange DDR5 16Gb spot avg Sep 4
+45268,,minibench-2026-08-24,2026-08-24,discrete,44.57,44.1,39.75,52.25,,minibench_cards,2026-12-16,44.57,TrendForce DDR4 8Gb spot avg Sep 3
+45269,,minibench-2026-08-24,2026-08-24,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will SpaceX (SPCX) close at or above $140 on September 3, 2026?"
+45270,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the DDR5 16Gb spot session average be higher on September 4, 2026 than on August 21, 2026?"
+45271,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the County Court in Pula issue a first-instance decision on Zhuravlyov extradition by September 3, 2026?"
+45272,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Eric Swalwell be criminally charged by September 3, 2026?"
+45273,,minibench-2026-08-24,2026-08-24,discrete,0,1.03,-0.5,5.5,,minibench_cards,2026-12-16,0,Falcon-family orbital launches Sep 3-4
+45274,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the FAA authorize SpaceX's Starship reentry trajectory to Starbase before September 4, 2026?"
+45275,,minibench-2026-08-24,2026-08-24,numeric,11093,11100,11000,11350,,minibench_cards,2026-12-16,11093,Starlink sats in orbit Sep 3 McDowell
+45276,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,Will Finland officially confirm the Aug 20 Gulf of Finland incident as Russian airspace violation by 3 September 2026?
+45278,,minibench-2026-08-24,2026-08-24,numeric,2191,2207,2100,2400,,minibench_cards,2026-12-16,2191,OVD-Info political prisoners counter Sep 3
+45279,,minibench-2026-08-24,2026-08-24,numeric,6509,6666,6438,8000,,minibench_cards,2026-12-16,6509,Venezuela June 24 earthquake confirmed deaths as of Sep 3
+45281,,minibench-2026-08-24,2026-08-24,discrete,5,4.75,2.5,9.5,,minibench_cards,2026-12-16,5,Atlantic named storms by Sep 5
+45282,,minibench-2026-08-24,2026-08-24,discrete,7719,7686,7187.5,8212.5,,minibench_cards,2026-12-16,7719,S&P 500 close Sep 4
+45283,,minibench-2026-08-24,2026-08-24,numeric,100.4,92.7,50,180,,minibench_cards,2026-12-16,100.4,SOL price end of Sep 2
+45284,,minibench-2026-08-24,2026-08-24,numeric,54,55.6,44,75,,minibench_cards,2026-12-16,54,TrendForce DDR5 16Gb spot avg Sep 3
+45285,,minibench-2026-08-24,2026-08-24,discrete,38,39.7,14.5,75.5,,minibench_cards,2026-12-16,38,CMC Altcoin Season Index Sep 3
+45286,,minibench-2026-08-24,2026-08-24,discrete,104,105,99.5,116.5,,minibench_cards,2026-12-16,104,Falcon launches 2026 YTD as of Sep 3
+45310,,minibench-2026-08-24,2026-08-24,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will a U.S. ISS spacewalk be completed between August 31 and September 3, 2026?"
+45311,,minibench-2026-08-24,2026-08-24,discrete,30,21.4,-10.5,60.5,,minibench_cards,2026-12-16,30,EIA weekly nat gas storage change wk ending Aug 28 Bcf
+45312,,minibench-2026-08-24,2026-08-24,binary,no,,,,,minibench_cards,2026-12-16,No,"Will a cloudburst be officially reported in Jammu & Kashmir between September 1 and September 3, 2026?"
+45313,,minibench-2026-08-24,2026-08-24,numeric,18440,18800,15716,26000,,minibench_cards,2026-12-16,18440,CDC 2026 domestic cyclosporiasis cases
+45314,,minibench-2026-08-24,2026-08-24,discrete,31,30.6,4.5,45.5,,minibench_cards,2026-12-16,31,MA DPH cyanobacteria advisory waterbodies Sep 4
+45315,,minibench-2026-08-24,2026-08-24,numeric,75.8,61.6,45,85,,minibench_cards,2026-12-16,75.8,Minogue vote share MA GOP gov primary
+45316,,minibench-2026-08-24,2026-08-24,numeric,145.6,141,60,260,,minibench_cards,2026-12-16,145.6,MRNA close Sep 4
+44597,,minibench-2026-07-13,2026-07-13,discrete,1271,949,590,1410,,minibench_cards,2026-12-16,1271,ECDC cumulative Ebola deaths DRC/Uganda late-July CDTR
+44617,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will ZNPP lose all off-site power again between July 23 and July 25, 2026?"
+44561,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Uganda report a 21st confirmed Ebola case between July 11 and July 24, 2026?"
+44580,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the first physical shipment of NVIDIA H200 chips to China be publicly confirmed before July 25, 2026?"
+44613,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will a new round of direct in-person Ukraine-Russia peace talks take place between July 11 and July 24, 2026?"
+44614,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Utah prosecutors file their post-preliminary-hearing brief in the Tyler Robinson case before July 25, 2026?"
+44615,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the EC announce a formal DMA non-compliance decision against Google search self-preferencing before July 25, 2026?"
+44616,,minibench-2026-07-13,2026-07-13,discrete,22,22.4,20.5,25.5,,minibench_cards,2026-12-16,22,IAEA ZNPP total complete off-site power losses as of Jul 25
+44588,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Rajasthan's SEC announce the panchayat general election schedule before July 25, 2026?"
+44589,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will at least 30 organisations be listed as signatories of the EU GPAI Code of Practice as of July 23, 2026?"
+44590,,minibench-2026-07-13,2026-07-13,discrete,78,46.6,-0.5,90.5,,minibench_cards,2026-12-16,78,NIFC large active wildfires Jul 24
+44591,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Iran's Bushehr Unit 1 be publicly reported offline at any point between July 11 and July 23, 2026?"
+44592,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will TAC (TAC Protocol) close at or below $0.0020 on CoinGecko on any day from July 11 to July 23, 2026?"
+44593,,minibench-2026-07-13,2026-07-13,discrete,5,5.31,-0.5,10.5,,minibench_cards,2026-12-16,5,Falcon 9/Heavy launches Jul 12-24
+44594,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the Detroit Tigers trade Tarik Skubal before July 24, 2026?"
+44595,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will TAC token close above $0.0050 on any day between July 11 and July 23, 2026?"
+44596,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the Los Angeles Dodgers have the best win-loss record in MLB at end of play July 23, 2026?"
+44598,,minibench-2026-07-13,2026-07-13,numeric,571,451,90,800,,minibench_cards,2026-12-16,571,Max overnight Ukrainian drones Russia MoD claims destroyed Jul 12-24
+44599,,minibench-2026-07-13,2026-07-13,numeric,7.03,8.06,4,16,,minibench_cards,2026-12-16,7.03,Japan HFMD cases per sentinel wk27
+44600,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the US reinstate a broad general license authorizing Iranian oil exports before July 24, 2026?"
+44601,,minibench-2026-07-13,2026-07-13,discrete,15,8.32,-0.5,60.5,,minibench_cards,2026-12-16,15,IMF PortWatch Hormuz transit calls Jul 19
+44602,,minibench-2026-07-13,2026-07-13,discrete,81,77.5,44.5,110.5,,minibench_cards,2026-12-16,81,OAT-Bund 10y spread Jul 24 bps
+44603,,minibench-2026-07-13,2026-07-13,numeric,401,439,310,620,,minibench_cards,2026-12-16,401,Nan Ya Tech 2408.TW close Jul 24
+44604,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Iran allow IAEA inspectors on-site access to any enrichment facility on or before July 24, 2026?"
+44605,,minibench-2026-07-13,2026-07-13,numeric,96.78,80,58,100,,minibench_cards,2026-12-16,96.78,Front-month Brent settle Jul 24
+44606,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the DDR5 16Gb spot session average exceed $55 on DRAMeXchange around July 24, 2026?"
+44607,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will the EC adopt its final DMA Art 6(11) specification decision on Google Search data sharing before July 25, 2026?"
+44608,,minibench-2026-07-13,2026-07-13,multiple_choice,CWS,,,,,minibench_cards,2026-12-16,CWS,AL Central leader end of Jul 23
+44609,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Russia extend or impose a new gasoline or diesel export ban covering any period after July 31, 2026?"
+44610,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Ukraine and Russia conduct at least one POW exchange between July 12 and July 24, 2026?"
+44611,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Russia's Federation Council approve digital-currency bill 1194918-8 on or before July 24, 2026?"
+44612,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Embark publish an ARC Raiders patch documenting a duplication exploit fix between July 11 and July 24, 2026?"
+44581,,minibench-2026-07-13,2026-07-13,numeric,2124,2318,1792,4000,,minibench_cards,2026-12-16,2124,DRC cumulative confirmed Ebola cases per WHO DON by Jul 23
+44582,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Russia's State Duma pass crypto bill 1194918-8 in third reading before July 24, 2026?"
+44583,,minibench-2026-07-13,2026-07-13,discrete,6,5.54,3.5,9.5,,minibench_cards,2026-12-16,6,EPAC named storms through Jul 23
+44584,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will Marine Le Pen poll at or above 34% in the most recent 2027 first-round poll on Wikipedia before July 25, 2026?"
+44585,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will NIFC raise the National Preparedness Level to 5 at any point between July 11 and July 24, 2026?"
+44586,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will a US-Iran ceasefire be in effect on July 23, 2026?"
+44587,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will Tadej Pogacar hold the yellow jersey after Stage 18 of the 2026 Tour de France?
+44558,,minibench-2026-07-13,2026-07-13,numeric,3.64,3.64,3,4.6,,minibench_cards,2026-12-16,3.64,Solana tokenized RWA value Jul 23 $B
+44559,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will SK Hynix release its Q2 2026 earnings before July 25, 2026?"
+44560,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will Solana (SOL) close above $85 on any day between July 11 and July 23, 2026?"
+44562,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will an enmienda a la totalidad against Spain's AI governance bill be published before July 24, 2026?"
+44563,,minibench-2026-07-13,2026-07-13,numeric,810,672,200,3000,,minibench_cards,2026-12-16,810,TAC chain DeFi TVL Jul 23 $k
+44564,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will NVIDIA (NVDA) close above $225 on any trading day from July 20 to July 24, 2026?"
+44565,,minibench-2026-07-13,2026-07-13,numeric,20,22.1,14.95,35.05,,minibench_cards,2026-12-16,20,Conagua El Palmito dam fill pct Jul 23
+44566,,minibench-2026-07-13,2026-07-13,numeric,123,123,112,132,,minibench_cards,2026-12-16,123,Death Valley max temp Jul 11-23 F
+44567,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the United States and Iran hold direct, in-person talks between July 11 and July 23, 2026?"
+44568,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will SpaceX launch Starship Flight 13 before July 24, 2026?"
+44569,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the NBA announce the conclusion of its Clippers/Aspiration investigation before July 24, 2026?"
+44570,,minibench-2026-07-13,2026-07-13,numeric,1.1392,1.14,1.0975,1.1825,,minibench_cards,2026-12-16,1.1392,ECB EUR/USD reference Jul 23
+44571,,minibench-2026-07-13,2026-07-13,numeric,4.01,4.18,3.475,5.525,,minibench_cards,2026-12-16,4.01,NIFC YTD acres burned Jul 24 (M)
+44572,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,Will Tadej Pogacar win Stage 19 of the 2026 Tour de France?
+44573,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,"Will the U.S. Senate hold a floor vote on the CLARITY Act before July 24, 2026?"
+44574,,minibench-2026-07-13,2026-07-13,numeric,4.71,4.56,3.995,5.105,,minibench_cards,2026-12-16,4.71,DGS10 Jul 23
+44576,,minibench-2026-07-13,2026-07-13,binary,yes,,,,,minibench_cards,2026-12-16,Yes,"Will a second named storm form in the 2026 Atlantic hurricane season before July 24, 2026?"
+44577,,minibench-2026-07-13,2026-07-13,discrete,10,10.8,5.5,20.5,,minibench_cards,2026-12-16,10,SpaceX orbital launches Jul 1-23
+44578,,minibench-2026-07-13,2026-07-13,binary,no,,,,,minibench_cards,2026-12-16,No,Will the ECB raise its deposit facility rate at its July 2026 meeting?
+44579,,minibench-2026-07-13,2026-07-13,discrete,8,4.12,-0.5,12.5,,minibench_cards,2026-12-16,8,UKMTO attack incidents Hormuz/GoO/PG Jul 11-24
+46942,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-26T00:00:00Z,fall_cards,2026-12-17,Yes,Will the UK Maritime Trade Operations recent incidents portal record at least 4 ship attacks in the vicinity of Iran in the second complete week of December 2026?
+46936,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-12-20T00:00:00Z,fall_cards,2026-12-17,No,"Will the 2026 G20 Miami summit result in a leaders' declaration adopted by consensus before December 20, 2026?"
+46938,,fall-futureeval-2026,fall-2026,binary,yes,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,Yes,"Will the EU formally adopt a 22nd package of sanctions against Russia before January 1, 2027?"
+46934,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-15T00:00:00Z,fall_cards,2026-12-17,Yes,Will USCBP report greater than 11 thousand southwest border encounters for November 2026?
+46803,,fall-futureeval-2026,fall-2026,multiple_choice,Boston Celtics,,,,2026-12-12T12:00:00Z,fall_cards,2026-12-17,Boston Celtics,Who will win the 2026 NBA Cup?
+46816,,fall-futureeval-2026,fall-2026,numeric,below_lower_bound,-10900000000,-20000000000,-4000000000,2026-12-15T00:00:00Z,fall_cards,2026-12-17,<-20e9 (below lower),What will be Oracle's free cash flow for the second quarter of fiscal 2027?
+46804,,fall-futureeval-2026,fall-2026,multiple_choice,7,,,,2026-12-11T12:00:00Z,fall_cards,2026-12-17,7,How many awards will Grand Theft Auto VI win at The Game Awards 2026?
+46815,,fall-futureeval-2026,fall-2026,numeric,17.12,17,10,30,2026-12-15T00:00:00Z,fall_cards,2026-12-17,17.12,What will be AI cloud infrastructure provider Oracle's return on incremental invested capital for Q2 2027?
+46814,,fall-futureeval-2026,fall-2026,multiple_choice,Zero,,,,2026-12-10T00:00:00Z,fall_cards,2026-12-17,Zero,"How many FOMC members will vote against the monetary policy action announced on December 9, 2026?"
+46769,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-11T00:00:00Z,fall_cards,2026-12-17,Yes,"Will the Fed raise its median projection for the year-end 2027 federal funds rate above 4.3% before December 10, 2026?"
+46813,,fall-futureeval-2026,fall-2026,multiple_choice,3,,,,2026-12-09T00:00:00Z,fall_cards,2026-12-17,3,"How many by-elections will the Liberal Party of Canada win on December 7, 2026?"
+46751,,fall-futureeval-2026,fall-2026,binary,yes,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,Yes,"Will Donald Trump and Vladimir Putin meet in person or talk on the phone before January 1, 2027?"
+46624,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-12-14T00:00:00Z,fall_cards,2026-12-17,No,"Will the Belgian State and Engie conclude an agreement for Belgium's acquisition of Engie's nuclear activities before December 14, 2026?"
+46770,,fall-futureeval-2026,fall-2026,multiple_choice,Chuck Schumer,,,,2026-12-03T00:00:00Z,fall_cards,2026-12-17,Chuck Schumer,Who will be elected leader of the Senate Democratic Caucus in the 120th Congress?
+46752,,fall-futureeval-2026,fall-2026,discrete,3.22,3.23,1.995,5.005,2026-12-11T00:00:00Z,fall_cards,2026-12-17,3.22,What will fiscal Q4 2026 GAAP diluted EPS be for Broadcom?
+46463,,fall-futureeval-2026,fall-2026,discrete,11,11.8,4.5,20.5,2026-12-01T12:00:00Z,fall_cards,2026-12-17,11,"How many of Taiwan's 22 mayor and county magistrate seats will the KMT win in the November 28, 2026 local elections?"
+46753,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-16T00:00:00Z,fall_cards,2026-12-17,Yes,"Will the fuel loading of the Palisades Nuclear Generating Station's reactor core be completed before December 16, 2026?"
+46473,,fall-futureeval-2026,fall-2026,discrete,4,5.06,-0.5,7.5,2026-12-18T00:00:00Z,fall_cards,2026-12-17,4,"How many Bank of England MPC members will vote to raise Bank Rate at the December 17, 2026 meeting?"
+46347,,fall-futureeval-2026,fall-2026,multiple_choice,Any landmass south of New Jersey,,,,2026-12-15T00:00:00Z,fall_cards,2026-12-17,Any landmass south of New Jersey,"Where will the great white shark Percy be on December 15, 2026?"
+46289,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-12-15T00:00:00Z,fall_cards,2026-12-17,No,"Will the World Health Organization prequalify moxidectin before December 15, 2026?"
+46288,,fall-futureeval-2026,fall-2026,numeric,61.4,58.5,45,70,2026-12-16T00:00:00Z,fall_cards,2026-12-17,61.4,What will be the combined voteshare of PP and PSOE in the 2026 Spanish General Election?
+46222,,fall-futureeval-2026,fall-2026,discrete,184,196,164.5,215.5,2026-12-14T20:00:00Z,fall_cards,2026-12-17,184,How many seats will PP and Vox collectively receive in the 2026 Spanish general election?
+46185,,fall-futureeval-2026,fall-2026,multiple_choice,Dario Amodei,,,,2026-12-15T05:01:00Z,fall_cards,2026-12-17,Dario Amodei,Who will be the 2026 Time Person of the Year?
+46626,,fall-futureeval-2026,fall-2026,multiple_choice,145-148,,,,2026-12-23T00:00:00Z,fall_cards,2026-12-17,145-148,How many votes of no confidence will Thai PM Anutin Charnvirakul receive?
+46065,,fall-futureeval-2026,fall-2026,binary,no,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,No,"Will the U.S. Supreme Court grant certiorari in Nathan v. Alamo Heights Independent School District before January 1, 2027?"
+46061,,fall-futureeval-2026,fall-2026,discrete,11,12.2,-0.5,22.5,2026-11-29T00:00:00Z,fall_cards,2026-12-17,11,How many county magistrates and city mayors will the KMT win in the 2026 Taiwan local elections?
+45968,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-12-14T00:00:00Z,fall_cards,2026-12-17,No,"Will Haiti hold the first round of its presidential election before December 14, 2026?"
+45849,,fall-futureeval-2026,fall-2026,multiple_choice,13,,,,2026-12-13T00:00:00Z,fall_cards,2026-12-17,13,How many games will the 2026 World Chess Championship last?
+46623,,fall-futureeval-2026,fall-2026,discrete,2.47,2.05,1.495,4.505,2026-12-03T00:00:00Z,fall_cards,2026-12-17,2.47,What will Salesforce report for GAAP diluted EPS for Q3 FY2027?
+46622,,fall-futureeval-2026,fall-2026,multiple_choice,">1,725 & <=1,785",,,,2026-12-02T00:00:00Z,fall_cards,2026-12-17,">1,725 & <=1,785",What will the first reported revenues after October 2026 be for Snowflake?
+46621,,fall-futureeval-2026,fall-2026,multiple_choice,House of the Wind,,,,2026-11-29T00:00:00Z,fall_cards,2026-12-17,House of the Wind,Which film will win the Étoile d'Or at the 2026 Marrakech International Film Festival?
+46552,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-12-04T05:01:00Z,fall_cards,2026-12-17,No,"Will Jensen Huang deliver the keynote at Nvidia GTC Washington, D.C. before December 4, 2026?"
+46348,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-18T00:00:00Z,fall_cards,2026-12-17,Yes,"Will the French government invoke Article 49.3 on the 2027 finance bill (PLF 2027) before December 18, 2026?"
+46042,,fall-futureeval-2026,fall-2026,multiple_choice,More than 41,,,,2027-01-01T17:09:00Z,fall_cards,2026-12-17,More than 41,How many executions will be carried out in the US in 2026?
+46472,,fall-futureeval-2026,fall-2026,discrete,above_upper_bound,12.7,1.5,30.5,2026-12-07T00:00:00Z,fall_cards,2026-12-17,>30.5 (above upper),How many world records will be set at the 2026 World Aquatics Swimming Championships?
+46468,,fall-futureeval-2026,fall-2026,multiple_choice,>0 to 10 points,,,,2026-12-06T00:00:00Z,fall_cards,2026-12-17,>0 to 10 points,What will Adama Barrow's margin be over his highest vote-getting opponent in the 2026 Gambian presidential election?
+46496,,fall-futureeval-2026,fall-2026,discrete,-6000,88300,-29500,170500,2026-12-04T13:30:00Z,fall_cards,2026-12-17,-6000,How many jobs will the U.S. economy add in November 2026?
+46471,,fall-futureeval-2026,fall-2026,discrete,2.15,2.26,1.905,3.495,2026-12-06T00:00:00Z,fall_cards,2026-12-17,2.15,What will the September-November 2026 El Niño index be?
+46467,,fall-futureeval-2026,fall-2026,discrete,14,25.3,9.5,75.5,2026-12-04T00:00:00Z,fall_cards,2026-12-17,14,"How many French departments will VigiEau show at the ""Crise"" drought level on December 4, 2026?"
+46469,,fall-futureeval-2026,fall-2026,multiple_choice,Five or Six,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,Five or Six,How many Falcon 9 or Falcon Heavy orbital launches will SpaceX have in the second half of November 2026?
+46465,,fall-futureeval-2026,fall-2026,numeric,6.587,6.93,5,15,2026-12-01T00:00:00Z,fall_cards,2026-12-17,6.587,"How many miles driven autonomously will Tesla Robotaxi have driven as of December 1, 2026?"
+46466,,fall-futureeval-2026,fall-2026,numeric,52983.24,53800,52000,59000,2026-12-01T00:00:00Z,fall_cards,2026-12-17,52983.24,What will the PNC 2026 Christmas Price Index (12 Days of Christmas) be in USD?
+46470,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-17T00:00:00Z,fall_cards,2026-12-17,No,Will Berkshire Hathaway increase its holdings of Alphabet stock in its Q3 2026 13F filing?
+45967,,fall-futureeval-2026,fall-2026,multiple_choice,October 2026,,,,2026-12-11T00:00:00Z,fall_cards,2026-12-17,October 2026,"Which month will have the highest officially reported TSMC consolidated net revenue among September, October, and November 2026?"
+46352,,fall-futureeval-2026,fall-2026,binary,yes,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,Yes,"Will Christie's, Sotheby's, or Phillips report a public auction sale of a painting for at least $100 million before January 1, 2027?"
+46353,,fall-futureeval-2026,fall-2026,binary,yes,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,Yes,"Will EU member states approve the screening results for Ukraine's accession clusters 4 and 5 before January 1, 2027?"
+46346,,fall-futureeval-2026,fall-2026,multiple_choice,Cyan,,,,2026-12-03T00:00:00Z,fall_cards,2026-12-17,Cyan,What color will the 2027 Pantone Color of the Year be?
+46351,,fall-futureeval-2026,fall-2026,binary,yes,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,Yes,Will the Bundestag pass the 2027 German federal budget before 2027?
+46336,,fall-futureeval-2026,fall-2026,numeric,9.474,6.42,-5,15,2026-12-01T12:00:00Z,fall_cards,2026-12-17,9.474,What year-over-year change in US Cyber Monday online spending will Adobe report for 2026?
+46449,,fall-futureeval-2026,fall-2026,discrete,15.6,15.2,11.95,18.05,2026-12-01T18:00:00Z,fall_cards,2026-12-17,15.6,How much US online spending will Adobe report for Cyber Monday 2026? (unit: billion USD)
+46429,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-12-01T17:00:00Z,fall_cards,2026-12-17,No,Will the U.S. and Iran return to war before December 2026?
+46345,,fall-futureeval-2026,fall-2026,numeric,24.7,29.8,10,65,2026-12-01T00:00:00Z,fall_cards,2026-12-17,24.7,"What will be New England's spark spread on December 1, 2026?"
+46335,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-11-23T12:00:00Z,fall_cards,2026-12-17,Yes,Will COP31 in Antalya close more than 24 hours after its scheduled end?
+46342,,fall-futureeval-2026,fall-2026,numeric,3.96,2.52,2.2,4.2,2026-12-01T00:00:00Z,fall_cards,2026-12-17,3.96,"What will be the Paraguay River level at Asunción on December 1, 2026?"
+46343,,fall-futureeval-2026,fall-2026,multiple_choice,Anthropic,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,Anthropic,"Which AI lab will have the top-scoring model on the Arena ""Creative Writing"" leaderboard on December 1, 2026?"
+46341,,fall-futureeval-2026,fall-2026,multiple_choice,>=120,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,>=120,"What will be the highest intraday value of the VVIX for the two-week period through November 27, 2026?"
+46450,,fall-futureeval-2026,fall-2026,multiple_choice,"November 18, 19 or 20",,,,2026-12-01T07:00:00Z,fall_cards,2026-12-17,"November 18, 19 or 20",When will Anthropic be publicly traded?
+46344,,fall-futureeval-2026,fall-2026,multiple_choice,Arabian Sea,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,Arabian Sea,"Where will the USS Theodore Roosevelt be on December 1, 2026?"
+46340,,fall-futureeval-2026,fall-2026,numeric,1041.35,1038,1029,1043,2026-12-01T00:00:00Z,fall_cards,2026-12-17,1041.35,What will be Lake Mead's elevation at the end of November 2026?
+46428,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-16T12:00:00Z,fall_cards,2026-12-17,Yes,"Will Loudoun County pause final approvals for new Data Centers and Substations before December 16, 2026?"
+46338,,fall-futureeval-2026,fall-2026,multiple_choice,Low,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,Low,"What will be the nationwide wastewater detection category of RSV on December 1, 2026?"
+46337,,fall-futureeval-2026,fall-2026,discrete,below_lower_bound,6.08,1.5,25.5,2026-12-01T00:00:00Z,fall_cards,2026-12-17,<1.5 (below lower),"How many Swiss regions will be classified as ""Extremely Dry"" according to the Swiss drought platform on December 1, 2026?"
+46203,,fall-futureeval-2026,fall-2026,discrete,46,33.1,14.5,50.5,2026-12-04T00:00:00Z,fall_cards,2026-12-17,46,How many mass shootings will the U.S. experience in November 2026?
+46295,,fall-futureeval-2026,fall-2026,binary,yes,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,Yes,Will Ekrem İmamoğlu be convicted of a crime during Q4 2026?
+45966,,fall-futureeval-2026,fall-2026,multiple_choice,6,,,,2026-12-07T00:00:00Z,fall_cards,2026-12-17,6,How many different drivers will win a Grand Prix in the 2026 F1 season?
+46285,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,No,"Will any of these AI companies (Lovable, DeepSeek, or Perplexity) have a funding round in November 2026?"
+46286,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,Yes,"Will November 2026 be the warmest November on record, according to Copernicus?"
+46281,,fall-futureeval-2026,fall-2026,multiple_choice,High,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,High,"What will be the nationwide wastewater detection category of enterovirus D68 on December 1, 2026?"
+46287,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,Yes,Will any North American country have a CDC travel advisory issued in November 2026?
+46279,,fall-futureeval-2026,fall-2026,multiple_choice,Kabayel KO r1-3,,,,2026-11-29T00:00:00Z,fall_cards,2026-12-17,Kabayel KO r1-3,"How will the Agit Kabayel vs. Nelson Hysa fight end on November 28, 2026?"
+46282,,fall-futureeval-2026,fall-2026,numeric,119.04,165,100,300,2026-12-01T00:00:00Z,fall_cards,2026-12-17,119.04,What will be the Caldara–Iacoviello Geopolitical Risk Index for November 2026?
+46283,,fall-futureeval-2026,fall-2026,numeric,20.88,19.2,5,30,,fall_cards,2026-12-17,20.88,What will be the 2-party Gallagher disproportionality index for North Carolina's House races in 2026?
+46202,,fall-futureeval-2026,fall-2026,multiple_choice,<=9,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,<=9,"How many EU member states will the AI Act National Implementation tracker classify as having clear market surveillance and notifying authorities on December 1, 2026?"
+46278,,fall-futureeval-2026,fall-2026,multiple_choice,New complete response letter,,,,2026-11-23T00:00:00Z,fall_cards,2026-12-17,New complete response letter,Which will occur next with respect to the FDA's review of deramiocel for muscular dystrophy?
+46284,,fall-futureeval-2026,fall-2026,numeric,above_upper_bound,14.6,0,20,2026-11-10T00:00:00Z,fall_cards,2026-12-17,>20 (above upper),What will be the largest difference in margin among swing seats in the 2026 United States Senate election?
+46201,,fall-futureeval-2026,fall-2026,multiple_choice,2,,,,2026-11-23T00:00:00Z,fall_cards,2026-12-17,2,How many nine-dart finishes will there be in the 2026 Grand Slam of Darts?
+46199,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-24T00:00:00Z,fall_cards,2026-12-17,No,Will the winner of Alaska's 2026 gubernatorial election receive fewer votes in the first round than another candidate?
+46186,,fall-futureeval-2026,fall-2026,numeric,above_upper_bound,53,30,60,2026-11-26T12:00:00Z,fall_cards,2026-12-17,>60 (above upper),What first round vote share will José Maria Neves win in the 2026 Cape Verdean presidential election?
+46064,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,Yes,"Will Rodrigo Duterte's trial at the ICC open before December 1, 2026?"
+46062,,fall-futureeval-2026,fall-2026,discrete,31,23,4.5,45.5,2026-12-01T00:00:00Z,fall_cards,2026-12-17,31,What will be the largest number of Chinese aircraft violating Taiwan's air defense identification zone (ADIZ) in a single day during November 2026?
+46063,,fall-futureeval-2026,fall-2026,discrete,249,253,233.5,294.5,2026-12-01T00:00:00Z,fall_cards,2026-12-17,249,"What will be the total number of people killed in US strikes on alleged drug boats as of December 1, 2026?"
+46200,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-15T00:00:00Z,fall_cards,2026-12-17,No,Will Donald Trump attend UFC 334?
+46196,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-24T00:00:00Z,fall_cards,2026-12-17,No,Will exhausted ballots exceed the winning margin in the 2026 US Senate election in Alaska?
+45847,,fall-futureeval-2026,fall-2026,discrete,-4,-0.686,-15.5,15.5,2026-12-08T00:00:00Z,fall_cards,2026-12-17,-4,What will be the margin of seats won by Labour over National in the 2026 New Zealand general election?
+46228,,fall-futureeval-2026,fall-2026,discrete,56.5,56,49.95,62.05,2026-11-03T22:00:00Z,fall_cards,2026-12-17,56.5,What percent of Americans will oppose the Iran War on the eve of Election Day 2026?
+46198,,fall-futureeval-2026,fall-2026,discrete,24,28.9,19.5,50.5,2026-11-10T00:00:00Z,fall_cards,2026-12-17,24,What percentage of the vote will the Massachusetts initiative to repeal recreational marijuana legalization receive?
+46229,,fall-futureeval-2026,fall-2026,discrete,8.8,9.04,3.95,14.05,2026-11-03T22:00:00Z,fall_cards,2026-12-17,8.8,What will Democrats' lead be in the congressional generic ballot on the eve of Election Day 2026?
+46197,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-11-10T00:00:00Z,fall_cards,2026-12-17,Yes,"Will California avoid the ""highest vote rule"" with its 2026 billionaire's tax referendum?"
+45965,,fall-futureeval-2026,fall-2026,discrete,10,10.3,4.5,20.5,2026-12-01T00:00:00Z,fall_cards,2026-12-17,10,How many named storms will there be in the 2026 Atlantic Hurricane Season?
+45964,,fall-futureeval-2026,fall-2026,multiple_choice,2,,,,2026-12-01T00:00:00Z,fall_cards,2026-12-17,2,How many US circuit court judges will be confirmed during November 2026?
+46194,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-05T00:00:00Z,fall_cards,2026-12-17,No,Will the August-October 2026 El Niño index be 2.10°C or higher?
+46059,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-16T00:00:00Z,fall_cards,2026-12-17,No,"Will the AfD's national polling average in the INSA Sonntagsfrage be at least 30% on November 14, 2026?"
+46192,,fall-futureeval-2026,fall-2026,discrete,77,73.3,-0.5,100.5,2026-11-04T00:00:00Z,fall_cards,2026-12-17,77,"What percentage of voters will support Edgewater, Florida's 2026 referendum to ban data centers?"
+46193,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-04T00:00:00Z,fall_cards,2026-12-17,No,"Will ""None of These Candidates"" receive more votes than the winning margin in the 2026 Nevada gubernatorial election?"
+46195,,fall-futureeval-2026,fall-2026,discrete,below_lower_bound,8.15,1.5,25.5,2026-11-08T00:00:00Z,fall_cards,2026-12-17,<1.5 (below lower),"How many Swiss regions will be classified as ""Extremely Dry"" according to the Swiss drought platform on November 8, 2026?"
+46060,,fall-futureeval-2026,fall-2026,numeric,above_upper_bound,914000,700000,1000000,2026-11-18T00:00:00Z,fall_cards,2026-12-17,>1e6 (above upper),What will be the Port of Los Angeles's total container volume during October 2026?
+46191,,fall-futureeval-2026,fall-2026,multiple_choice,Elon Musk,,,,2026-11-03T00:00:00Z,fall_cards,2026-12-17,Elon Musk,"Who will be the largest Republican donor in the 2026 cycle, as of Election Day?"
+46069,,fall-futureeval-2026,fall-2026,binary,yes,,,,2027-01-01T00:00:00Z,fall_cards,2026-12-17,Yes,Will the FAA type-certify the Boeing 737 MAX 10 before 2027?
+46058,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-11-11T00:00:00Z,fall_cards,2026-12-17,Yes,"Will the United States resume its air campaign against Iran before November 10, 2026?"
+45962,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-15T00:00:00Z,fall_cards,2026-12-17,No,"Will Grok 4.8 appear on SpaceXAI's release notes before November 15, 2026?"
+46057,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-03T00:00:00Z,fall_cards,2026-12-17,No,"Will the price of regular unleaded gas in the U.S. reach $5 a gallon before election day 2026, according to AAA?"
+45963,,fall-futureeval-2026,fall-2026,multiple_choice,5,,,,2026-11-16T00:00:00Z,fall_cards,2026-12-17,5,How many systems on the November 2026 TOP500 list will be exascale?
+46054,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-10-31T00:00:00Z,fall_cards,2026-12-17,No,"Will Ken Paxton lead James Talarico in the Texas Senate race polling on October 31, 2026?"
+46095,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-06T13:00:00Z,fall_cards,2026-12-17,No,Will the Trump administration or a GOP state governor deploy armed officers or troops to a polling or early voting site in 2026?
+46053,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-10-29T00:00:00Z,fall_cards,2026-12-17,Yes,"Will under 58% of the contiguous U.S. be in drought on October 27, 2026?"
+46056,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-11-03T00:00:00Z,fall_cards,2026-12-17,No,Will there be a Florida gubernatorial debate before election day 2026?
+45961,,fall-futureeval-2026,fall-2026,numeric,below_lower_bound,117000000,110000000,125000000,2026-11-05T00:00:00Z,fall_cards,2026-12-17,109.9e6,How much in digital advertising revenues will the New York Times Company report in its Q3 2026 earnings release?
+45960,,fall-futureeval-2026,fall-2026,numeric,4.149,4.31,3.5,6,2026-11-04T00:00:00Z,fall_cards,2026-12-17,4.149,"What will the United States national average gas price be on November 3, 2026?"
+46052,,fall-futureeval-2026,fall-2026,discrete,4.857142858,6.29,0.928571428571,20.0714285714,2026-10-26T00:00:00Z,fall_cards,2026-12-17,4.857142858,"How many daily average PLA incursions into Taiwan's ADIZ will occur for the week of October 19-25, 2026?"
+45958,,fall-futureeval-2026,fall-2026,discrete,39,43.1,29.5,90.5,2026-11-02T00:00:00Z,fall_cards,2026-12-17,39,How many mass shootings will the U.S. experience in October 2026?
+45959,,fall-futureeval-2026,fall-2026,multiple_choice,Five or Six,,,,2026-11-02T00:00:00Z,fall_cards,2026-12-17,Five or Six,How many Falcon 9 or Falcon Heavy orbital launches will SpaceX have in the second half of October 2026?
+45957,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-11-01T00:00:00Z,fall_cards,2026-12-17,Yes,Will any North American country have a CDC travel advisory issued in October 2026?
+46005,,fall-futureeval-2026,fall-2026,discrete,above_upper_bound,42500,-39500,160500,2026-11-06T13:30:00Z,fall_cards,2026-12-17,>160.5e3 (above upper),How many jobs will the U.S. economy add in October 2026?
+45884,,fall-futureeval-2026,fall-2026,discrete,38.3,36.6,30.95,43.05,2026-11-04T22:00:00Z,fall_cards,2026-12-17,38.3,What will be Donald Trump's approval rating on Election Day 2026?
+45883,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-12-01T13:00:00Z,fall_cards,2026-12-17,Yes,"Will Donald Trump and Vladimir Putin meet in person before December 1, 2026?"
+45956,,fall-futureeval-2026,fall-2026,multiple_choice,Massachusetts,,,,2026-11-01T00:00:00Z,fall_cards,2026-12-17,Massachusetts,"Where will the great white shark Percy be on November 1, 2026?"
+45955,,fall-futureeval-2026,fall-2026,discrete,above_upper_bound,85.2,83.55,85.55,2026-11-01T00:00:00Z,fall_cards,2026-12-17,>85.55 (above upper),"What will be the official water level of Panama's Gatun Lake on October 31, 2026?"
+45954,,fall-futureeval-2026,fall-2026,multiple_choice,>4,,,,2026-11-01T00:00:00Z,fall_cards,2026-12-17,>4,"How many clinicaltrials.gov studies with an LLM-based Chatbot as the intervention/treatment will be recruiting on November 1, 2026?"
+45952,,fall-futureeval-2026,fall-2026,numeric,145198,149000,130000,220000,2026-11-01T00:00:00Z,fall_cards,2026-12-17,145198,"How many license plate readers mapped in the USA will be displayed by DeFlock.org on November 1, 2026?"
+46000,,fall-futureeval-2026,fall-2026,multiple_choice,Luiz Inacio Lula da Silva,,,,2026-10-26T14:00:00Z,fall_cards,2026-12-17,Luiz Inacio Lula da Silva,Who will win the 2026 Brazilian Presidential election?
+45953,,fall-futureeval-2026,fall-2026,binary,yes,,,,2026-11-01T00:00:00Z,fall_cards,2026-12-17,Yes,Will Donald Trump's approval rating reach a new low in the second half of October 2026?
+46001,,fall-futureeval-2026,fall-2026,numeric,3.57,3.22,0,8,2026-10-27T23:59:00Z,fall_cards,2026-12-17,3.57,What will be the winning margin in Brazil's 2026 presidential election runoff?
+45951,,fall-futureeval-2026,fall-2026,binary,no,,,,2026-10-18T00:00:00Z,fall_cards,2026-12-17,No,"Will the winning pumpkin at the 2026 Terminator weigh-off be greater than or equal to 2,000 pounds?"
+43666,43670,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,No,"Will Luigi Mangione enter a guilty plea in his New York state murder case before September 10, 2026?"
+43658,43662,summer-futureeval-2026,summer-2026,numeric,1239,1415,800,2200,2026-08-18T00:00:00Z,summer_cards,2026-12-17,1239,"What will the U.S. seasonally adjusted annual rate (SAAR) of total privately-owned housing starts be for July 2026, in thousands of units?"
+44556,44710,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,"Will Mitch McConnell cast a roll-call vote in the U.S. Senate before September 1, 2026?"
+45180,45373,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-11T00:00:00Z,summer_cards,2026-12-17,No,"Will Suge Knight testify in the Duane ""Keffe D"" Davis murder trial on or before September 11, 2026?"
+45183,45376,summer-futureeval-2026,summer-2026,multiple_choice,Guilty first-degree,,,,2026-09-11T00:00:00Z,summer_cards,2026-12-17,Guilty first-degree,"What will be the outcome of Duane ""Keffe D"" Davis's Tupac Shakur murder trial by September 11, 2026?"
+45181,45374,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,No,"Will the U.S. and Argentina have signed a new 123 civil nuclear cooperation agreement as of September 10, 2026?"
+45182,45375,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,No,"Will Israel have formally accepted the Board of Peace's 15-point second-phase Gaza plan as of September 10, 2026?"
+45178,45371,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-11T00:00:00Z,summer_cards,2026-12-17,No,"Will Argentina's Senate pass the 'Super RIGI' bill on or before September 10, 2026?"
+45054,45203,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,No,"Will the Lindsey O. Graham Sanctioning Russia Act of 2026 become law before September 10, 2026?"
+45179,45372,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,Yes,"Will Brazil's Chamber of Deputies have approved PL 3481/2026 in a plenary floor vote as of September 10, 2026?"
+45177,45370,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,Yes,"Will United Airlines operate a nonstop Newark-Tel Aviv flight on September 8 or 9, 2026?"
+45049,45198,summer-futureeval-2026,summer-2026,discrete,15,16.9,4.5,25.5,2026-09-02T00:00:00Z,summer_cards,2026-12-17,15,"How many Swiss cantons will be classified as ""Extremely Dry"" according to the Swiss drought platform on September 2, 2026?"
+45048,45197,summer-futureeval-2026,summer-2026,discrete,7.5,7.52,5.95,9.05,2026-09-02T00:00:00Z,summer_cards,2026-12-17,7.5,"What percentage of all startup or tech company job openings will be with Amazon on September 2, 2026?"
+45206,45401,summer-futureeval-2026,summer-2026,discrete,above_upper_bound,34900,-49500,150500,2026-09-04T13:30:00Z,summer_cards,2026-12-17,>150.5k (above upper),How many jobs will the U.S. economy add in August 2026?
+45045,45194,summer-futureeval-2026,summer-2026,discrete,69,38.8,9.5,209.5,2026-09-01T00:00:00Z,summer_cards,2026-12-17,69,"What will be the water level of the Rhine river, according to the Kaub gauging station, on September 1, 2026?"
+45175,45365,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will the WHO report that the 2026 Ebola outbreak has spread to a 7th Congo province before September 7, 2026?"
+45203,45395,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-03T02:59:00Z,summer_cards,2026-12-17,No,"Will a U.S. federal agency announce new or expanded model evaluation agreements with both OpenAI and Anthropic before September 3, 2026?"
+44944,45087,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will either Mpox clade 1b or West Nile Virus be detected in U.S. wastewater on September 1, 2026?"
+45009,45162,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-05T16:00:00Z,summer_cards,2026-12-17,Yes,"Will August 2026 be the warmest August on record, according to Copernicus?"
+44940,45083,summer-futureeval-2026,summer-2026,discrete,25,25.9,17.5,34.5,2026-08-19T00:00:00Z,summer_cards,2026-12-17,25,What will be the voter turnout for Florida's 2026 primary election?
+45051,45200,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-03T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the Swiss Canton of Valais have a general ban on open fires in effect on September 2, 2026?"
+44938,45081,summer-futureeval-2026,summer-2026,discrete,below_lower_bound,30.2,26.95,35.05,2026-08-18T00:00:00Z,summer_cards,2026-12-17,<26.95M (below lower),How many viewers will Newsmax report having in the second quarter of 2026?
+44939,45082,summer-futureeval-2026,summer-2026,numeric,4.049,4.07,3.7,4.3,2026-08-18T00:00:00Z,summer_cards,2026-12-17,4.049,"What will be the average gas price in the U.S. on August 17, 2026?"
+45046,45195,summer-futureeval-2026,summer-2026,discrete,49.8,53,44.95,64.05,2026-09-02T00:00:00Z,summer_cards,2026-12-17,49.8,"What percentage of the total requirements of the 2026 Lebanon Flash Appeal will be funded on September 2, 2026?"
+45047,45196,summer-futureeval-2026,summer-2026,discrete,39.7,43.3,37.55,57.05,2026-09-02T00:00:00Z,summer_cards,2026-12-17,39.7,"What percentage of the total requirements of the 2026 Escalation of Hostilities in the Occupied Palestinian Territory Flash Appeal 2026 will be funded on September 2, 2026?"
+45010,45163,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-25T12:00:00Z,summer_cards,2026-12-17,No,"Will any personnel of the International Stabilization Force be deployed into Gaza before August 25, 2026?"
+45043,45192,summer-futureeval-2026,summer-2026,multiple_choice,Alaska,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Alaska,"What state will have the lowest temperature on August 31, 2026?"
+44731,44880,summer-futureeval-2026,summer-2026,multiple_choice,Five,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Five,How many parties will obtain representation in the 2026 Kazakh legislative election?
+44728,44877,summer-futureeval-2026,summer-2026,multiple_choice,Somewhere else,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Somewhere else,"Where will be the great white shark Percy on September 1, 2026?"
+44727,44876,summer-futureeval-2026,summer-2026,discrete,54,49.5,9.5,100.5,2026-09-01T00:00:00Z,summer_cards,2026-12-17,54,How many cases will Damien Charlotin's AI Hallucination Cases database record for the second half of August 2026?
+45052,45201,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-06T00:00:00Z,summer_cards,2026-12-17,Yes,Will 21 year-old Jackson Koivun be named to the United States team for the 2026 Presidents Cup?
+45053,45202,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-06T00:00:00Z,summer_cards,2026-12-17,No,"Will Grok 4.7 appear on SpaceXAI's release notes before September 5, 2026?"
+45091,45241,summer-futureeval-2026,summer-2026,numeric,891821029,883000000,750000000,1050000000,2026-09-03T12:00:00Z,summer_cards,2026-12-17,891.821029M,"How much will Spider-Man: Brand New Day gross domestically before August 31, 2026?"
+45041,45190,summer-futureeval-2026,summer-2026,numeric,5204719,5110000,4000000,6000000,2026-09-01T00:00:00Z,summer_cards,2026-12-17,5.204719M,How many foreign visitors will fly to the United States in August 2026?
+44948,45091,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will the fastest women's time in the 2026 World Bogsnorkelling Championships be under 1:30.00?
+44949,45092,summer-futureeval-2026,summer-2026,multiple_choice,2 or 3,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,2 or 3,"How many clinicaltrials.gov studies with an LLM-based Chatbot as the intervention/treatment will be recruiting on September 1, 2026?"
+44946,45089,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will Donald Trump's approval rating reach a new low in the second half of August 2026?
+45038,45187,summer-futureeval-2026,summer-2026,multiple_choice,Yass,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,Yass,"Who will be the largest Republican donor in the 2026 cycle, as of September 1, 2026?"
+45099,45245,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will the officially targeted launch month of the Nuri rocket be something other than October 2026, as of August 31, 2026?"
+45050,45199,summer-futureeval-2026,summer-2026,numeric,181284,196000,175000,225000,2026-09-02T00:00:00Z,summer_cards,2026-12-17,181.284k,"As of September 2, 2026, how many people will be impacted by tech layoffs according to TrueUp?"
+45039,45188,summer-futureeval-2026,summer-2026,multiple_choice,Soros,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,Soros,"Who will be the largest Democratic donor in the 2026 cycle, as of September 1, 2026?"
+44643,44796,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-27T00:00:00Z,summer_cards,2026-12-17,Yes,Will the 2026 World Humanoid Robot Games 100-meter dash be won by a robot finishing in under 20.00 seconds?
+45174,45363,summer-futureeval-2026,summer-2026,numeric,11.92,11.6,7,20,2026-09-01T00:00:00Z,summer_cards,2026-12-17,11.92,"What will be the Boliviano-USD exchange rate on August 31, 2026?"
+45019,45172,summer-futureeval-2026,summer-2026,numeric,18.43,20.7,15,25,2026-09-01T11:00:00Z,summer_cards,2026-12-17,18.43,What will be the highest intraday value of the VIX in August 2026?
+45014,45167,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T10:00:00Z,summer_cards,2026-12-17,Yes,"Will the U.S. government's 30-year treasury bond remain in the ≥5% ""danger zone"" for the entire month of August 2026?"
+45044,45193,summer-futureeval-2026,summer-2026,numeric,5.276,5.14,4.5,5.6,2026-09-01T00:00:00Z,summer_cards,2026-12-17,5.276,"What will be the average price of diesel in the lower Atlantic U.S. on August 31, 2026?"
+44951,45094,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-05T00:00:00Z,summer_cards,2026-12-17,Yes,"Will any of these AI companies (Lovable, DeepSeek, or Perplexity) have a funding round in August 2026?"
+45173,45362,summer-futureeval-2026,summer-2026,numeric,0.28,0.271,-2,5,2026-08-31T13:30:00Z,summer_cards,2026-12-17,0.28,"What will be the percentage change in the S&P 500 from close of Aug 26, 2026 to open of Aug 31, 2026?"
+44464,44562,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will Vladimir Putin visit Kyrgyzstan in August 2026?
+44652,44805,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the 2026 World Humanoid Robot Games 1,500-meter run be won by a robot finishing in under 6 minutes?"
+44655,44808,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will the USDA-posted recall by Power Plate Meals, LLC, of its frozen meatloaf issued June 18, 2026 be closed before September 1, 2026?"
+44808,44955,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-03T16:00:00Z,summer_cards,2026-12-17,No,"Will transit calls in the Bab el-Mandeb Strait be cut by half or more on August 31, 2026 compared to July 2026?"
+45069,45218,summer-futureeval-2026,summer-2026,discrete,588,589,559.5,630.5,2026-08-29T16:00:00Z,summer_cards,2026-12-17,588,"How many active US drilling rigs will there be for the week ending August 28, 2026?"
+45098,45244,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,Yes,"Will South Korea announce a specific date for the 5th Nuri rocket launch before September 1, 2026?"
+44650,44803,summer-futureeval-2026,summer-2026,numeric,104.83,107,50,250,2026-09-01T00:00:00Z,summer_cards,2026-12-17,104.83,What will be the lowest stock price of SpaceX in August 2026?
+44649,44802,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the USDA-posted recall by Synear Foods USA, LLC, of its frozen pork and crab soup dumpling products issued May 31, 2026 be closed before September 1, 2026?"
+45042,45191,summer-futureeval-2026,summer-2026,multiple_choice,Arizona,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Arizona,"What state will have the hottest temperature on August 31, 2026?"
+44462,44560,summer-futureeval-2026,summer-2026,numeric,36.5,35.2,20,60,2026-09-01T00:00:00Z,summer_cards,2026-12-17,36.5,"What will be Elon Musk's favorability rating on August 31, 2026?"
+44461,44559,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will Donald Trump visit any of these southern states with close Senate races in August 2026?
+44376,44386,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will Apple or Meta sign the European Commission's AI Pact before September 1, 2026?"
+44378,44388,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will any of these gubernatorial or gubernatorial primary debates be held before September 1, 2026?"
+44804,44951,summer-futureeval-2026,summer-2026,discrete,above_upper_bound,465,340.5,500.5,2026-09-01T14:00:00Z,summer_cards,2026-12-17,>500.5 (above upper),"What will be the total number of global cyclosporiasis hospitalizations before September 2026, according to the CDC?"
+44950,45093,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-05T00:00:00Z,summer_cards,2026-12-17,No,"Will any of these AI companies (OpenAI, Anthropic, or Mistral AI) have a funding round in August 2026?"
+44732,44881,summer-futureeval-2026,summer-2026,numeric,8578000,8280000,7000000,10000000,2026-09-01T00:00:00Z,summer_cards,2026-12-17,8.578M,"What will be Waymo's population served on September 1, 2026?"
+44810,44957,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-06T12:00:00Z,summer_cards,2026-12-17,No,"Will gas prices in the U.S. reach a new all-time high before September 6, 2026?"
+44809,44956,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-05T16:00:00Z,summer_cards,2026-12-17,Yes,Will a bot finish in the top 5 of the Summer 2026 Metaculus Cup?
+44465,44563,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will Donald Trump visit any of these midwestern states with close Senate races in August 2026?
+44653,44806,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the Official Loch Ness Monster Sightings Register report at least 7 sightings for 2026, before September 1, 2026?"
+44656,44809,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will the USDA-posted recall by Reser's Fine Foods, Inc. of its Ready-To-Eat Pasta Salad Product issued June 25, 2026 be closed before September 1, 2026?"
+44618,44772,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-02T09:00:00Z,summer_cards,2026-12-17,No,Will the Government of Albania or Prime Minister Edi Rama resign before September 2026?
+45068,45217,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T01:00:00Z,summer_cards,2026-12-17,Yes,Will Uber's takeover of Delivery Hero be approved by BaFin before September 2026?
+44705,44857,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T16:00:00Z,summer_cards,2026-12-17,Yes,Will the desktop market share of Linux exceed 8% in August 2026?
+44454,44552,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-10T00:00:00Z,summer_cards,2026-12-17,No,Will Donald Trump fail to attend Liv Golf New York 2026?
+44431,44511,summer-futureeval-2026,summer-2026,numeric,6.75,6.31,5.6,6.8,2026-09-01T14:00:00Z,summer_cards,2026-12-17,6.75,What will be the highest price of copper futures in August 2026?
+44943,45086,summer-futureeval-2026,summer-2026,discrete,50,51.9,24.5,75.5,2026-09-03T00:00:00Z,summer_cards,2026-12-17,50,"What will be the NOB spread on August 31, 2026?"
+44947,45090,summer-futureeval-2026,summer-2026,multiple_choice,Europe,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Europe,The winner of the 2026 Air Guitar World Championships will be from where?
+45037,45186,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,Will the United States launch an attack against JNIM in Mali during August 2026?
+45066,45215,summer-futureeval-2026,summer-2026,discrete,110,105,49.5,145.5,2026-08-27T00:00:00Z,summer_cards,2026-12-17,110,How many seats will the Ädilet party win in the 2026 Kazakh legislative election?
+44796,44943,summer-futureeval-2026,summer-2026,numeric,4.141,4.26,3.9,4.5,2026-09-04T12:30:00Z,summer_cards,2026-12-17,4.141,What will the seasonally adjusted U-3 unemployment rate be in the United States in August 2026?
+43656,43660,summer-futureeval-2026,summer-2026,multiple_choice,KO r1-3,,,,2026-07-26T00:00:00Z,summer_cards,2026-12-17,KO r1-3,"How will the Anthony Joshua vs. Kristian Prenga fight on July 25, 2026 end?"
+44729,44878,summer-futureeval-2026,summer-2026,multiple_choice,56-65,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,56-65,How many mass shootings will the U.S. experience in August 2026?
+44212,44224,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will any of these U.S. government officials visit Cuba before September 1, 2026?"
+44945,45088,summer-futureeval-2026,summer-2026,multiple_choice,Low,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Low,"What will be the nationwide wastewater detection category of Norovirus on September 1, 2026?"
+44720,44869,summer-futureeval-2026,summer-2026,numeric,12730,10600,5000,19000,2026-08-15T00:00:00Z,summer_cards,2026-12-17,12.73k,How many southwest land border encounters will be reported by US Customs and Border Protection for July 2026?
+45020,45173,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-25T12:00:00Z,summer_cards,2026-12-17,No,"Will a human be #1 on the leaderboard of MarketPulse on August 25, 2026?"
+44942,45085,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,No,Will an OpenAI model be ranked #1 overall on the Chatbot Text Arena Leaderboard at the end of August 2026?
+44807,44954,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T10:00:00Z,summer_cards,2026-12-17,No,Will Death Valley hit 125 degrees in August 2026?
+44730,44879,summer-futureeval-2026,summer-2026,multiple_choice,28-32,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,28-32,How many known vulnerabilities will the U.S. Cybersecurity & Infrastructure Security Agency add to its catalog in August 2026?
+44129,44151,summer-futureeval-2026,summer-2026,multiple_choice,44-46,,,,2026-08-15T00:00:00Z,summer_cards,2026-12-17,44-46,What will the Japan Economy Watchers Current Index be in the August release?
+44379,44389,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will Anthropic or Mistral AI sign the European Commission's AI Pact before September 1, 2026?"
+44499,44620,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will Anthropic file an initial registration statement (S-1) with the SEC to launch an IPO, before September 1, 2026?"
+44549,44703,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,Will Donald Trump and Vladimir Putin speak on the phone with each other in August 2026?
+44557,44711,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,Will the fastest official time at the 2026 World Bog Snorkelling Championships be under 1:15.00?
+44127,44149,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-10T00:00:00Z,summer_cards,2026-12-17,Yes,Will Ukraine's inflation rate decrease to below 8.0% for July 2026?
+44126,44148,summer-futureeval-2026,summer-2026,numeric,113961000,114000000,110000000,120000000,2026-08-05T00:00:00Z,summer_cards,2026-12-17,113.961M,How much in digital advertising revenues will the New York Times Company report in its Q2 2026 earnings release?
+44373,44383,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will France have more than one confirmed case of Ebola on September 1, 2026?"
+44916,45065,summer-futureeval-2026,summer-2026,discrete,14,15.9,9.5,209.5,2026-08-31T05:00:00Z,summer_cards,2026-12-17,14,"How many deaths from Operation Epic Fury will the U.S. government officially report on August 31, 2026?"
+45021,45174,summer-futureeval-2026,summer-2026,multiple_choice,Barlow,,,,2026-08-19T12:00:00Z,summer_cards,2026-12-17,Barlow,Who will win the Republican primary for Wyoming's 2026 gubernatorial election?
+43919,43945,summer-futureeval-2026,summer-2026,discrete,0.02,0.116,-0.005,1.005,2026-08-10T00:00:00Z,summer_cards,2026-12-17,0.02,What will be the rise in average hourly earnings for all employees on U.S. private nonfarm payrolls from June 2026 to July 2026?
+44797,44944,summer-futureeval-2026,summer-2026,numeric,331.893,330,328,332,2026-08-25T13:00:00Z,summer_cards,2026-12-17,331.893,What will be the seasonally adjusted S&P/Case-Shiller US National Home Price Index for June 2026?
+44726,44875,summer-futureeval-2026,summer-2026,numeric,below_lower_bound,1030000,1000000,1100000,2026-08-31T00:00:00Z,summer_cards,2026-12-17,993.728k,"How many daily likers will there be on Bluesky on August 31, 2026?"
+44253,44264,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will the IAEA conduct an on-site inspection at any of Iran's Natanz, Fordow, or Isfahan nuclear sites before September 1, 2026?"
+44128,44150,summer-futureeval-2026,summer-2026,numeric,4394782,4720000,4000000,6000000,2026-08-15T00:00:00Z,summer_cards,2026-12-17,4.394782M,How many foreign visitors will fly to the United States in June 2026?
+43925,43951,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will a new U.S. Ukraine aid or defense-loan bill authorizing at least $5 billion become law before September 1, 2026?"
+43927,43953,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will FDA approve veligrotug for thyroid eye disease before September 1, 2026?"
+44426,44455,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,Will a Tucker Carlson-founded political party file FEC Form 1 before September 2026?
+44724,44873,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,Yes,"Will 44 or more states report cases of cyclosporiasis to the CDC as of August 31, 2026?"
+44725,44874,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,Yes,"Will any deaths from cyclosporiasis occur before September 1, 2026, according to the CDC?"
+44368,44378,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-05T00:00:00Z,summer_cards,2026-12-17,No,"Will any of these AI companies (Lovable, DeepSeek, or Perplexity) have a funding round in July 2026?"
+44704,44856,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,Will the total number of hospitalizations from cyclosporiasis in Michigan remain under 300 through the end of August 2026?
+44765,44912,summer-futureeval-2026,summer-2026,multiple_choice,15,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,15,"How many trillion dollar companies will there be on August 31, 2026?"
+44722,44871,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,Yes,Will an Anthropic model be ranked #1 overall on the Chatbot Text Arena Leaderboard at the end of August 2026?
+44723,44872,summer-futureeval-2026,summer-2026,multiple_choice,398,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,398,"How many sharks will be tracked by Ocearch on August 31, 2026?"
+44407,44416,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,"Will any U.S. Supreme Court justice announce their retirement before September 1, 2026?"
+43926,43952,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will FDA approve Orca-T for hematologic malignancies before September 1, 2026?"
+45040,45189,summer-futureeval-2026,summer-2026,multiple_choice,Fine<=60,,,,2026-08-19T00:00:00Z,summer_cards,2026-12-17,Fine<=60,What will be the result of the 2026 Florida Republican primary for the 6th Congressional District?
+44686,44840,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T05:00:00Z,summer_cards,2026-12-17,Yes,"Will Ocearch successfully ping Contender, the Atlantic's largest great white shark, before September 1, 2026?"
+44687,44841,summer-futureeval-2026,summer-2026,discrete,38.3,39.4,33.95,46.05,2026-08-15T12:00:00Z,summer_cards,2026-12-17,38.3,"What will be Donald Trump's approval rating on August 14, 2026?"
+43921,43947,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will the New START nuclear arms control agreement be renewed until at least February 5, 2027, before September 1, 2026?"
+44764,44911,summer-futureeval-2026,summer-2026,discrete,above_upper_bound,21.4,17.45,23.55,2026-08-31T12:00:00Z,summer_cards,2026-12-17,>23.55 (above upper),"What will UK Labour Party's 7-poll moving average percent be on August 31, 2026?"
+43806,43836,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will OpenAI publicly release or announce a model named GPT-6 before September 1, 2026?"
+43808,43838,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will Metaculus publish a new GitHub release for Metaculus/metaculus before September 1, 2026?"
+43809,43839,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,No,"Will a US spot Cardano (ADA) exchange-traded fund begin trading on a US national securities exchange before September 10, 2026?"
+43810,43840,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-15T00:00:00Z,summer_cards,2026-12-17,Yes,"Will NASA's Nancy Grace Roman Space Telescope launch before September 15, 2026?"
+44654,44807,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will Democrats' lead in the generic congressional ballot fail to reach 7.0 points before September 1, 2026?"
+43801,43831,summer-futureeval-2026,summer-2026,numeric,-8.982,-8.4,-20,10,2026-09-01T00:00:00Z,summer_cards,2026-12-17,-8.982,What will be the change in 12-month violent-crime trend for the period ending May 2026 according to the F.B.I.?
+44131,44153,summer-futureeval-2026,summer-2026,multiple_choice,4-5,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,4-5,"How many countries will be classified as having an outbreak of foot-and-mouth disease on September 1, 2026?"
+44651,44804,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the Strait of Hormuz Monitor show the strait continuously closed through August 31, 2026?"
+44256,44267,summer-futureeval-2026,summer-2026,discrete,26,36.8,-0.5,60.5,2026-09-01T12:00:00Z,summer_cards,2026-12-17,26,What will be the highest daily number of PLA aircraft tracked by Taiwan's Ministry of National Defense in Taiwan's ADIZ in July-August 2026?
+44648,44801,summer-futureeval-2026,summer-2026,numeric,149.8,157,130,250,2026-09-01T00:00:00Z,summer_cards,2026-12-17,149.8,What will be the highest stock price of SpaceX in August 2026?
+44252,44263,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will North Korea conduct a nuclear test before September 1, 2026?"
+43664,43668,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,No,"Will Russia and Ukraine sign a formal written peace or ceasefire agreement before September 10, 2026?"
+44803,44950,summer-futureeval-2026,summer-2026,numeric,632169,606000,450000,750000,2026-08-26T14:00:00Z,summer_cards,2026-12-17,632.169k,"What will be the weekly cumulative burnt areas (ha) from forest fires in the EU on August 26, 2026?"
+44397,44408,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T06:59:00Z,summer_cards,2026-12-17,No,Will the United States provide written notices of withdrawal from the USMCA before September 2026?
+43803,43833,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will Tesla obtain a California DMV driverless-testing or deployment permit before September 1, 2026?"
+44646,44799,summer-futureeval-2026,summer-2026,multiple_choice,>=7,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,>=7,"How many U.S. metropolitan areas will have Tesla robotaxi service on August 31, 2026?"
+44647,44800,summer-futureeval-2026,summer-2026,discrete,51,54.4,9.5,100.5,2026-08-31T00:00:00Z,summer_cards,2026-12-17,51,How many cases will Damien Charlotin's AI Hallucination Cases database record for the first half of August 2026?
+44396,44407,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T04:00:00Z,summer_cards,2026-12-17,No,Will the Lincoln Memorial Reflecting Pool be fully repaired before September 2026?
+44200,44212,summer-futureeval-2026,summer-2026,multiple_choice,23-27,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,23-27,How many known vulnerabilities will the U.S. Cybersecurity & Infrastructure Security Agency add to its catalog in July 2026?
+44645,44798,summer-futureeval-2026,summer-2026,discrete,82,82.6,0.5,100.5,2026-08-31T00:00:00Z,summer_cards,2026-12-17,82,"What will be the Metacritic Metascore of Halo: Campaign Evolved on August 31, 2026?"
+44688,44842,summer-futureeval-2026,summer-2026,numeric,above_upper_bound,10600,7000,14000,2026-08-31T16:00:00Z,summer_cards,2026-12-17,>14k (above upper),"How many U.S. cases of cyclosporiasis will occur in the 2026 season before September 1, 2026, according to the CDC?"
+43665,43669,summer-futureeval-2026,summer-2026,multiple_choice,2.0-2.5T,,,,2026-09-10T00:00:00Z,summer_cards,2026-12-17,2.0-2.5T,What will SpaceX's closing market capitalization be on its first day of trading as a public company?
+44112,44137,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-15T12:00:00Z,summer_cards,2026-12-17,No,"Will July 2026 be the warmest July on record, according to Copernicus?"
+43663,43667,summer-futureeval-2026,summer-2026,numeric,above_upper_bound,648,10,1500,2026-09-05T00:00:00Z,summer_cards,2026-12-17,>1500 (above upper),"How many laboratory-confirmed Ebola (Bundibugyo virus) cases will WHO report in the Democratic Republic of the Congo by September 1, 2026?"
+44644,44797,summer-futureeval-2026,summer-2026,numeric,16.13,16.4,16.1,16.5,2026-08-31T00:00:00Z,summer_cards,2026-12-17,16.13,"What will be the US dollar's spot exchange rate with the Swazi Lilangeni on August 31, 2026?"
+44132,44154,summer-futureeval-2026,summer-2026,multiple_choice,Le Pen,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Le Pen,"Who will be publicly designated as the National Rally candidate for the 2027 French presidential election on September 1, 2026?"
+44941,45084,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-19T00:00:00Z,summer_cards,2026-12-17,Yes,Will Annette Taddeo win the 2026 Florida Democratic primary for Chief Financial Officer?
+44466,44564,summer-futureeval-2026,summer-2026,discrete,951,975,899.5,1099.5,2026-09-01T00:00:00Z,summer_cards,2026-12-17,951,"How many lawsuits will have been filed against the Trump Administration according to the JustSecurity tracker on August 31, 2026?"
+44210,44222,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,Will the CPSC publish any computer-related recalls in July or August 2026?
+44197,44209,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-02T00:00:00Z,summer_cards,2026-12-17,Yes,Will a bot beat all humans in the Summer 2026 Metaculus Cup?
+44209,44221,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will any of these 7 companies file for bankruptcy before September 1, 2026?"
+44463,44561,summer-futureeval-2026,summer-2026,multiple_choice,1,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,1,How many U.S. banks will fail in August 2026?
+44968,45114,summer-futureeval-2026,summer-2026,numeric,4.469,4.41,4.2,4.8,2026-08-20T01:30:00Z,summer_cards,2026-12-17,4.469,What will the seasonally adjusted unemployment rate be in Australia for July 2026?
+44969,45115,summer-futureeval-2026,summer-2026,numeric,below_lower_bound,498000,450000,550000,2026-08-17T12:00:00Z,summer_cards,2026-12-17,448.166k,How many vehicles will enter Sturgis for the 86th Annual Sturgis Motorcycle Rally?
+43802,43832,summer-futureeval-2026,summer-2026,numeric,4273585,4220000,4000000,4500000,2026-09-01T00:00:00Z,summer_cards,2026-12-17,4.273585M,"How many public predictions will Metaculus have on September 1, 2026?"
+44374,44384,summer-futureeval-2026,summer-2026,multiple_choice,116,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,116,"How many ETFs will Vanguard have on September 1, 2026?"
+44460,44558,summer-futureeval-2026,summer-2026,multiple_choice,>=4,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,>=4,"How many ""Level 4 – Do Not Travel"" travel advisories will the US State Department issue in August 2026?"
+43604,43601,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T11:00:00Z,summer_cards,2026-12-17,Yes,Will Pope Leo XIV visit another country other than Spain before September 2026?
+43608,43605,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-12T18:00:00Z,summer_cards,2026-12-17,No,Will the July 2026 U.S. CPI-U 12-month inflation rate be at least 4.0%?
+44733,44882,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the price of Ethereum exceed $2,200 at any point in August 2026?"
+44937,45080,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-18T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the price of Brent crude oil futures close below $100 on August 17, 2026?"
+43922,43948,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will the English Wikipedia have at least 7,235,000 articles before September 1, 2026?"
+44619,44773,summer-futureeval-2026,summer-2026,numeric,89.31,83.3,60,100,2026-08-28T21:00:00Z,summer_cards,2026-12-17,89.31,"What will be the price of Brent crude on August 28, 2026?"
+44459,44557,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will China launch Chang'e 7 before September 1, 2026?"
+44456,44554,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,Yes,"Will Pete Ricketts lead Dan Osborn in the Nebraska Senate race polling on August 31, 2026?"
+44457,44555,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,No,"Will Susan Collins lead the Democratic candidate in the Maine Senate race polling on August 31, 2026?"
+44458,44556,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,No,"Will Ken Paxton lead James Talarico in the Texas Senate race polling on August 31, 2026?"
+44029,44054,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Before September 1, 2026, will Turkish President Recep Tayyip Erdoğan be legally permitted to run for another term?"
+44500,44621,summer-futureeval-2026,summer-2026,discrete,76,69.1,49.5,90.5,2026-09-02T12:00:00Z,summer_cards,2026-12-17,76,What will be the approval rating of Vladimir Putin in August 2026?
+44415,44424,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will Vladimir Putin visit Iran before September 1, 2026?"
+44255,44266,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,Will another company get dropped from the Dow Jones Industrial Average in July or August 2026?
+44498,44619,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T20:55:00Z,summer_cards,2026-12-17,Yes,Will the Lebanese Armed Forces deploy to the initial two pilot zones in southern Lebanon before September 2026?
+44805,44952,summer-futureeval-2026,summer-2026,multiple_choice,Mir Kim,,,,2026-08-17T00:00:00Z,summer_cards,2026-12-17,Mir Kim,Who will win Division 1A in the 2026 World Yo-Yo Contest?
+44377,44387,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will South Korea sign arms export deals worth >$5bn with any country between July 1 and August 31, 2026?"
+43913,43939,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,"Will Volodymyr Zelenskyy and Vladimir Putin meet in person before September 1, 2026?"
+44213,44225,summer-futureeval-2026,summer-2026,numeric,157,215,100,500,2026-09-05T00:00:00Z,summer_cards,2026-12-17,157,How many papers submitted to arXiv in July and August 2026 will mention agentic reinforcement learning in their abstracts?
+43887,43914,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,"Will former U.S. Representative George Santos be arrested before September 1, 2026?"
+43866,43893,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,"Will OpenAI publicly file an initial registration statement (S-1) with the SEC to launch an IPO, before September 1, 2026?"
+43800,43830,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will California AB 1921, the Protect Our Games Act, pass both houses before September 1, 2026?"
+44685,44839,summer-futureeval-2026,summer-2026,multiple_choice,Nordone,,,,2026-08-15T00:00:00Z,summer_cards,2026-12-17,Nordone,Who will be the 2026 Republican nominee for U.S. Senator from South Carolina?
+44208,44220,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will any of the Magnificent 7 make an acquisition valued at $10B or more before September 1, 2026?"
+44372,44382,summer-futureeval-2026,summer-2026,multiple_choice,<=9,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,<=9,"How many EU member states will the AI Act National Implementation tracker classify as having clear market surveillance and notifying authorities on August 31, 2026?"
+44806,44953,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-12T18:00:00Z,summer_cards,2026-12-17,No,"Will Reykjavík, Iceland have a clear view of the total eclipse of the Sun on August 12, 2026?"
+43728,43758,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T05:00:00Z,summer_cards,2026-12-17,No,"Will Starlink's website show South Africa as a country with Starlink availability before September 1, 2026?"
+43715,43744,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T09:00:00Z,summer_cards,2026-12-17,No,"Will a hurricane make landfall in the continental United States before September 1, 2026?"
+44254,44265,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-31T08:00:00Z,summer_cards,2026-12-17,No,"Will Elon Musk be a trillionaire on August 31, 2026?"
+44398,44409,summer-futureeval-2026,summer-2026,numeric,60.49,57.8,40,80,2026-08-17T12:00:00Z,summer_cards,2026-12-17,60.49,What percentage of votes will Hakainde Hichilema receive in the first round of Zambia's 2026 presidential elections?
+43713,43742,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:01:00Z,summer_cards,2026-12-17,No,"Will OpenAI's ChatGPT Atlas browser be released for Windows before September 1, 2026?"
+43920,43946,summer-futureeval-2026,summer-2026,multiple_choice,July,,,,2026-08-10T00:00:00Z,summer_cards,2026-12-17,July,"Which month will have the highest officially reported TSMC consolidated net revenue among May, June, and July 2026?"
+44721,44870,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-18T00:00:00Z,summer_cards,2026-12-17,No,Will Florida governor Ron Desantis endorse anyone in the 2026 GOP gubernatorial primary?
+43891,43918,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-03T04:00:00Z,summer_cards,2026-12-17,Yes,Will the Community beat Dylan Matthews in the Metaculus Cup Summer 2026?
+43661,43665,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will the EIA/FRED daily Brent crude spot price reach at least $130 per barrel before September 1, 2026?"
+43662,43666,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,Will Wes Streeting formally submit nominations to trigger a Labour leadership contest before September 2026?
+44207,44219,summer-futureeval-2026,summer-2026,multiple_choice,Anthropic,,,,2026-08-31T00:00:00Z,summer_cards,2026-12-17,Anthropic,"Which lab will have the highest score on the Artificial Analysis Intelligence Index on August 31, 2026?"
+44703,44855,summer-futureeval-2026,summer-2026,discrete,6.8,6.13,1.95,10.05,2026-08-16T16:00:00Z,summer_cards,2026-12-17,6.8,"What will Democrats' lead be in the congressional generic ballot on August 15, 2026?"
+43660,43664,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will Keir Starmer cease to be Prime Minister of the United Kingdom before September 1, 2026?"
+44706,44858,summer-futureeval-2026,summer-2026,discrete,56.4,59.3,50.95,67.05,2026-08-15T16:00:00Z,summer_cards,2026-12-17,56.4,"What percent of Americans will oppose the Iran War on August 14, 2026?"
+43636,43640,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T01:00:00Z,summer_cards,2026-12-17,No,"Will Instructure be subject to another major hack before September 1, 2026?"
+44719,44868,summer-futureeval-2026,summer-2026,discrete,57,49.1,29.5,70.5,2026-08-15T00:00:00Z,summer_cards,2026-12-17,57,"What will be the NOB spread on August 14, 2026?"
+44554,44708,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-25T11:00:00Z,summer_cards,2026-12-17,No,"Will Thomas Massie file to run for any elective office before August 25, 2026?"
+44195,44207,summer-futureeval-2026,summer-2026,multiple_choice,Fable Open/Mythos Open,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,Fable Open/Mythos Open,"What will be the access status of Claude Fable and Mythos on September 1, 2026?"
+44030,44055,summer-futureeval-2026,summer-2026,multiple_choice,0,,,,2026-09-01T19:30:00Z,summer_cards,2026-12-17,0,How many Major Atlantic Hurricanes (Category 3 or higher) will occur before September 2026?
+44130,44152,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will the CDC raise the Travel Health Notice status of Colombia to above level 2 before September 1, 2026?"
+43603,43600,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-02T11:00:00Z,summer_cards,2026-12-17,No,"Will a new High Representative for Bosnia and Herzegovina officially be in place before September 2, 2026?"
+43528,43525,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T16:00:00Z,summer_cards,2026-12-17,No,"Will AIMO announce that its $5 million IMO-gold grand prize has been won before August 1, 2026?"
+43602,43599,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T11:00:00Z,summer_cards,2026-12-17,No,Will the Senate of the Philippines remove Vice President Sara Duterte from office before September 2026?
+44028,44053,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will Ukraine announce a presidential election before September 1, 2026?"
+44026,44051,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,Will the Brookmont Catastrophic Bond ETF drop at least $0.25 within two days before September 2026?
+44196,44208,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-30T00:00:00Z,summer_cards,2026-12-17,No,Will Iceland vote Yes in the 2026 EU negotiations referendum?
+44375,44385,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will the Chinese Foreign Minister visit South Korea before September 1, 2026?"
+43924,43950,summer-futureeval-2026,summer-2026,numeric,3.8,25.7,0,200,2026-09-01T00:00:00Z,summer_cards,2026-12-17,3.8,"What will be the Accumulated Cyclone Energy of the 2026 Atlantic hurricane season on September 1, 2026?"
+43923,43949,summer-futureeval-2026,summer-2026,numeric,1733,1824,1247,2200,2026-09-01T00:00:00Z,summer_cards,2026-12-17,1733,How many migrant missing and dead in the Mediterranean will the IOM Missing Migrants Project record before September 2026?
+44455,44553,summer-futureeval-2026,summer-2026,numeric,105791,98400,70000,110000,2026-08-20T00:00:00Z,summer_cards,2026-12-17,105.791k,How many visitor arrivals will the government of Fiji report for July 2026?
+44024,44049,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will shipping traffic through the Strait of Hormuz return to normal on any day before September 2026?
+43981,44008,summer-futureeval-2026,summer-2026,numeric,143.69,139,0,250,2026-09-01T00:00:00Z,summer_cards,2026-12-17,143.69,What will SpaceX's stock price be at the end of August 2026?
+43807,43837,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will Metaculus announce a new public tournament or forecasting series with a displayed prize pool of at least $20,000 before September 1, 2026?"
+43804,43834,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,No,"Will SpaceX complete a ship-to-ship Starship orbital propellant transfer demonstration before September 1, 2026?"
+43729,43759,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T07:00:00Z,summer_cards,2026-12-17,No,"Will Starlink's website show India as a country with Starlink availability before September 1, 2026?"
+44206,44218,summer-futureeval-2026,summer-2026,numeric,below_lower_bound,308000,300000,450000,2026-08-20T00:00:00Z,summer_cards,2026-12-17,293.426k,How many barrels of oil will be in the US Strategic Petroleum Reserve at the end of the second week of August 2026?
+43798,43828,summer-futureeval-2026,summer-2026,numeric,981000,1020000,800000,1200000,2026-08-27T00:00:00Z,summer_cards,2026-12-17,981k,"How many people aged 16 to 24 will the UK estimate are NEETs before September 1, 2026?"
+44371,44381,summer-futureeval-2026,summer-2026,multiple_choice,Donalds<=55,,,,2026-08-19T00:00:00Z,summer_cards,2026-12-17,Donalds<=55,What will be the result of the 2026 Florida Republican gubernatorial primary?
+44555,44709,summer-futureeval-2026,summer-2026,numeric,63.34,61.8,45,85,2026-08-15T12:00:00Z,summer_cards,2026-12-17,63.34,What percentage of the vote will Nigel Farage receive in the Clacton parliamentary by-election in August 2026?
+43867,43894,summer-futureeval-2026,summer-2026,multiple_choice,<=50,,,,2026-08-30T09:00:00Z,summer_cards,2026-12-17,<=50,What percentage of votes will be for Yes in Iceland's August 2026 EU referendum?
+43719,43748,summer-futureeval-2026,summer-2026,multiple_choice,6.50-6.75,,,,2026-08-27T18:00:00Z,summer_cards,2026-12-17,6.50-6.75,"What will be the average 30-year fixed rate mortgage for the week ending August 27, 2026?"
+43720,43749,summer-futureeval-2026,summer-2026,binary,no,,,,2026-09-01T12:00:00Z,summer_cards,2026-12-17,No,"Will the People's Republic of China blockade or quarantine Taiwan before September 1, 2026?"
+43634,43638,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will Claude Mythos or a similar model be publicly released before September 2026?
+44360,44371,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-15T20:00:00Z,summer_cards,2026-12-17,Yes,"Will Virgin Galactic have a ""Going Concern"" substantial doubt statement in its 10-Q SEC filing for Q2 2026?"
+44211,44223,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will any North American country have a CDC travel advisory issued in July or August 2026?
+44198,44210,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-22T00:00:00Z,summer_cards,2026-12-17,Yes,"Will James M. McDonald be sworn in as US Attorney for the Southern District of New York before August 22, 2026?"
+44424,44453,summer-futureeval-2026,summer-2026,discrete,-22862.5,63100,-50500,150500,2026-08-03T13:00:00Z,summer_cards,2026-12-17,-22.8625k,How many jobs will the U.S. economy add in July 2026?
+44025,44050,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-12T10:27:18Z,summer_cards,2026-12-17,No,Will the US and India finalise a new bilateral trade agreement before August 2026?
+44425,44454,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-05T12:00:00Z,summer_cards,2026-12-17,Yes,Will the FAO Food Price Index reach a new yearly high for July 2026?
+44390,44400,summer-futureeval-2026,summer-2026,discrete,1.3,0.468,-1.05,3.05,2026-08-13T00:00:00Z,summer_cards,2026-12-17,1.3,What will be Russia's annual GDP growth rate for Q2 2026?
+43868,43895,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-14T12:00:00Z,summer_cards,2026-12-17,No,Will Hakainde Hichilema receive at least 65% of the vote in the first round of Zambia's 2026 presidential election?
+44642,44795,summer-futureeval-2026,summer-2026,discrete,74,71,49.5,90.5,2026-08-01T00:00:00Z,summer_cards,2026-12-17,74,What will be the approval rating of Vladimir Putin in July 2026?
+44205,44217,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-16T00:00:00Z,summer_cards,2026-12-17,No,Will Donald Trump attend UFC 330?
+44177,44185,summer-futureeval-2026,summer-2026,numeric,5095469,5140000,4000000,6500000,2026-08-01T12:00:00Z,summer_cards,2026-12-17,5.095469M,How many foreign visitors will fly to the United States in July 2026?
+44432,44512,summer-futureeval-2026,summer-2026,discrete,70,55.6,39.5,80.5,2026-08-02T16:00:00Z,summer_cards,2026-12-17,70,How many gold medals will Australia win at the 2026 Commonwealth Games?
+44453,44551,summer-futureeval-2026,summer-2026,multiple_choice,Arizona,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,Arizona,"What state will have the hottest temperature on July 31, 2026?"
+44369,44379,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-05T00:00:00Z,summer_cards,2026-12-17,No,"Will any of these AI companies (OpenAI, Anthropic, or Mistral AI) have a funding round in July 2026?"
+44452,44550,summer-futureeval-2026,summer-2026,multiple_choice,Alaska,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,Alaska,"What state will have the lowest temperature on July 31, 2026?"
+44204,44216,summer-futureeval-2026,summer-2026,multiple_choice,76-85,,,,2026-08-07T00:00:00Z,summer_cards,2026-12-17,76-85,How many mass shootings will the U.S. experience in July 2026?
+44027,44052,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-15T09:00:00Z,summer_cards,2026-12-17,Yes,"Will the Liberal Party officially nominate Flávio Bolsonaro as its candidate for president of Brazil before August 15, 2026?"
+44401,44412,summer-futureeval-2026,summer-2026,numeric,705,761,250,1100,2026-08-01T00:00:00Z,summer_cards,2026-12-17,705,What will be the World Bank monthly price of liquid sulphur (Tampa) for Q3 2026?
+43659,43663,summer-futureeval-2026,summer-2026,numeric,1.239,1.37,0.8,2,2026-08-19T00:00:00Z,summer_cards,2026-12-17,1.239,What will the U.S. seasonally adjusted annual rate of housing starts be in July 2026?
+44366,44376,summer-futureeval-2026,summer-2026,multiple_choice,Low,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,Low,"What will be the nationwide wastewater detection category of Norovirus on August 1, 2026?"
+44367,44377,summer-futureeval-2026,summer-2026,multiple_choice,0 or 1,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,0 or 1,"How many clinicaltrials.gov studies with an LLM-based Chatbot as the intervention/treatment will be recruiting on August 1, 2026?"
+44399,44410,summer-futureeval-2026,summer-2026,multiple_choice,Horowitz&Andreessen,,,,2026-08-01T09:00:00Z,summer_cards,2026-12-17,Horowitz&Andreessen,"Who will be the largest Republican donor in the 2026 cycle, as of August 1, 2026?"
+44400,44411,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-01T09:00:00Z,summer_cards,2026-12-17,No,"Will George Soros have at least a 3-to-1 lead over the second place Democratic donor on the Washington Post leaderboard as of August 1, 2026?"
+44365,44375,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,No,"Will either Mpox clade 1b or West Nile Virus be detected in U.S. wastewater on August 1, 2026?"
+44171,44181,summer-futureeval-2026,summer-2026,discrete,40,38.7,32.95,45.05,2026-07-15T12:00:00Z,summer_cards,2026-12-17,40,"What will be Donald Trump's approval rating on July 14, 2026?"
+43886,43913,summer-futureeval-2026,summer-2026,discrete,1,1.44,0.5,10.5,2026-08-15T07:00:00Z,summer_cards,2026-12-17,1,How many WSOP bracelets will the 2026 Main Event winner hold at the end of the 2026 WSOP season?
+44203,44215,summer-futureeval-2026,summer-2026,numeric,7993000,7880000,7000000,9000000,2026-08-01T00:00:00Z,summer_cards,2026-12-17,7.993M,"What will be Waymo's population served on August 1, 2026?"
+44125,44147,summer-futureeval-2026,summer-2026,numeric,13350000,13300000,12800000,13500000,2026-08-05T00:00:00Z,summer_cards,2026-12-17,13.35M,How many subscribers will the New York Times Company report in its Q2 2026 earnings release?
+44202,44214,summer-futureeval-2026,summer-2026,numeric,107.01,136,60,240,2026-08-01T00:00:00Z,summer_cards,2026-12-17,107.01,What will be the lowest stock price of SpaceX in July 2026?
+44201,44213,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,Yes,Will Virgin Galactic fail to make any new blog posts in July 2026?
+44124,44146,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,No,Will Ukraine's government debt be at least 2.10 trillion UAH in June 2026?
+44178,44186,summer-futureeval-2026,summer-2026,multiple_choice,2,,,,2026-07-31T12:00:00Z,summer_cards,2026-12-17,2,How many songs will Michael Jackson have on the Spotify Top 30 in the final full week of July?
+44179,44187,summer-futureeval-2026,summer-2026,numeric,171.74,200,150,400,2026-07-31T20:00:00Z,summer_cards,2026-12-17,171.74,What will be the highest stock price of SpaceX in July 2026?
+44172,44182,summer-futureeval-2026,summer-2026,discrete,588,566,549.5,590.5,2026-07-31T21:00:00Z,summer_cards,2026-12-17,588,"How many active US drilling rigs will there be for the week ending July 31, 2026?"
+43714,43743,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-30T00:00:00Z,summer_cards,2026-12-17,No,"Will the Federal Reserve raise the federal funds target range before July 30, 2026?"
+43918,43944,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,No,"Will the Bank of England raise Bank Rate before August 1, 2026?"
+43916,43942,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-20T00:00:00Z,summer_cards,2026-12-17,No,"Will any country outside UEFA and CONMEBOL reach the semifinals of the 2026 FIFA World Cup before July 20, 2026?"
+43889,43916,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-01T09:00:00Z,summer_cards,2026-12-17,Yes,"Will the U.S. Senate pass an Iran war powers resolution before August 1, 2026?"
+43890,43917,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-31T22:00:00Z,summer_cards,2026-12-17,Yes,"Will Shakira's ""Dai Dai"" outpeak Shakira's ""Waka Waka"" on the Billboard Hot 100?"
+44199,44211,summer-futureeval-2026,summer-2026,numeric,12901,11400,6000,20000,2026-07-15T00:00:00Z,summer_cards,2026-12-17,12.901k,How many southwest land border encounters will be reported by US Customs and Border Protection for June 2026?
+43721,43750,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-01T05:00:00Z,summer_cards,2026-12-17,Yes,"Will Donald Trump and Vladimir Putin speak on the phone with each other before August 1, 2026?"
+43917,43943,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-25T00:00:00Z,summer_cards,2026-12-17,Yes,"Will USTR announce a final Section 301 forced-labor tariff action covering at least 30 economies before July 25, 2026?"
+43796,43826,summer-futureeval-2026,summer-2026,discrete,7,2.73,-0.5,8.5,2026-07-22T00:00:00Z,summer_cards,2026-12-17,7,How many individuals will get perfect scores at the 2026 International Mathematical Olympiad?
+44161,44176,summer-futureeval-2026,summer-2026,discrete,6.1,5.99,0.95,11.05,2026-07-15T12:00:00Z,summer_cards,2026-12-17,6.1,"What will Democrats' lead be in the congressional generic ballot on July 14, 2026?"
+44246,44255,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-04T12:00:00Z,summer_cards,2026-12-17,No,"Will H.R.6644, the 21st Century ROAD to Housing Act, become law before July 4, 2026?"
+43657,43661,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will Minnesota's prediction-market ban be blocked by a federal court order on August 1, 2026?"
+44121,44143,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-18T00:00:00Z,summer_cards,2026-12-17,Yes,Will a male soccer player be nominated for best athlete at the 2026 ESPY Awards?
+44123,44145,summer-futureeval-2026,summer-2026,numeric,98522,92300,70000,110000,2026-07-20T00:00:00Z,summer_cards,2026-12-17,98.522k,How many visitor arrivals will the government of Fiji report for June 2026?
+44120,44142,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-18T00:00:00Z,summer_cards,2026-12-17,No,Will a female soccer player be nominated for best athlete at the 2026 ESPY Awards?
+44118,44140,summer-futureeval-2026,summer-2026,multiple_choice,0-1,,,,2026-07-01T00:00:00Z,summer_cards,2026-12-17,0-1,How many awards will Cardi B win at the 2026 BET Awards?
+44119,44141,summer-futureeval-2026,summer-2026,multiple_choice,2-3,,,,2026-07-01T00:00:00Z,summer_cards,2026-12-17,2-3,How many awards will Kendrick Lamar win at the 2026 BET Awards?
+43605,43602,summer-futureeval-2026,summer-2026,numeric,27049,27500,20000,36000,2026-08-01T07:00:00Z,summer_cards,2026-12-17,27.049k,How many building permits will California issue in March through May 2026?
+43797,43827,summer-futureeval-2026,summer-2026,multiple_choice,China,,,,2026-07-22T00:00:00Z,summer_cards,2026-12-17,China,Which country's team will score the most points at the 2026 International Mathematical Olympiad?
+43888,43915,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-20T10:30:00Z,summer_cards,2026-12-17,No,Will any match of the 2026 FIFA World Cup be delayed by more than 30 minutes due to extreme heat?
+43593,43592,summer-futureeval-2026,summer-2026,binary,no,,,,2026-08-01T00:00:00Z,summer_cards,2026-12-17,No,"Will Bitcoin trade above $120,000 before August 1, 2026?"
+44111,44136,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-08T15:00:00Z,summer_cards,2026-12-17,No,"On July 8, 2026, will Marine Le Pen be ineligible to run in the 2027 French presidential election?"
+43915,43941,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-15T00:00:00Z,summer_cards,2026-12-17,Yes,"Will FDA approve atacicept for IgA nephropathy before July 15, 2026?"
+43914,43940,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-10T00:00:00Z,summer_cards,2026-12-17,Yes,"Will NATO announce a collective Ukraine military-support target of at least €30 billion per year before July 10, 2026?"
+43897,43923,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-12T04:00:00Z,summer_cards,2026-12-17,No,"Will any host nation (USA, Mexico or Canada) reach the semifinals of the 2026 World Cup?"
+44122,44144,summer-futureeval-2026,summer-2026,binary,no,,,,2026-07-18T00:00:00Z,summer_cards,2026-12-17,No,Will Caitlin Clark win any awards at the 2026 ESPYs?
+43712,43741,summer-futureeval-2026,summer-2026,numeric,20.4376,24.6,10,40,2026-07-16T00:00:00Z,summer_cards,2026-12-17,20.4376,What will be the voter turnout in the 2026 Algerian National People's Assembly elections?
+43805,43835,summer-futureeval-2026,summer-2026,multiple_choice,Jul,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Jul,In what month will Metaculus have its 4 millionth prediction?
+43982,44009,summer-futureeval-2026,summer-2026,multiple_choice,CDU,,,,2026-06-29T09:00:00Z,summer_cards,2026-12-17,CDU,"Which party's candidate will win the 2026 Saalekreis Landrat runoff election in Saxony-Anhalt, Germany?"
+43717,43746,summer-futureeval-2026,summer-2026,numeric,below_lower_bound,,75000000,150000000,2026-07-11T11:00:00Z,summer_cards,2026-12-17,37.003505M (below lower),How much will Minions & Monsters gross domestically during its opening weekend?
+43896,43922,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-01T22:00:00Z,summer_cards,2026-12-17,Yes,Will the UK Parliament approve the target to cut greenhouse gas emissions by 87 per cent by 2040?
+43701,43730,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-15T00:00:00Z,summer_cards,2026-12-17,Yes,Which U.S. Supreme Court Justices will vote in favor of Monsanto in Monsanto Company v. John L. Durnell? (Clarence Thomas)
+43702,43731,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-15T00:00:00Z,summer_cards,2026-12-17,Yes,"Which U.S. Supreme Court Justices will vote in favor of Monsanto in Monsanto Company v. John L. Durnell? (Samuel A. Alito, Jr.)"
+43696,43725,summer-futureeval-2026,summer-2026,multiple_choice,Kavanaugh,,,,2026-07-15T00:00:00Z,summer_cards,2026-12-17,Kavanaugh,Which U.S. Supreme Court Justice will write the majority opinion in Monsanto Company v. John L. Durnell?
+43697,43726,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-15T00:00:00Z,summer_cards,2026-12-17,Yes,"Which U.S. Supreme Court Justices will vote in favor of Monsanto in Monsanto Company v. John L. Durnell? (John G. Roberts, Jr.)"
+43699,43728,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-07-15T00:00:00Z,summer_cards,2026-12-17,Yes,Will the U.S. Supreme Court rule in favor of Monsanto in Monsanto Company v. John L. Durnell?
+43700,43729,summer-futureeval-2026,summer-2026,numeric,16.98,1.68,-100,100,2026-07-14T13:00:00Z,summer_cards,2026-12-17,16.98,What will be the day over day percentage change in Bayer's stock price following the Monsanto Company v. John L. Durnell decision?
+43903,43929,summer-futureeval-2026,summer-2026,numeric,2.83,3.23,2,8,2026-06-26T20:00:00Z,summer_cards,2026-12-17,2.83,What will be the ending value of the ICE BofA US High Yield Option-Adjusted Spread for these biweekly periods of Q2 2026? (Jun 15 - Jun 26)
+43905,43931,summer-futureeval-2026,summer-2026,numeric,4.4,4.51,3.5,6,2026-06-26T20:00:00Z,summer_cards,2026-12-17,4.4,What will be the ending value of the UST 10Y Yield for these biweekly periods of Q2 2026? (Jun 15 - Jun 26)
+43592,43591,summer-futureeval-2026,summer-2026,discrete,38.6,37.8,31.95,44.05,2026-06-15T09:00:00Z,summer_cards,2026-12-17,38.6,"What will be Donald Trump's approval rating on June 14, 2026?"
+43928,43954,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-09-01T00:00:00Z,summer_cards,2026-12-17,Yes,"Will an Israel–Hezbollah ceasefire enter into effect before September 1, 2026?"
+43827,43857,summer-futureeval-2026,summer-2026,numeric,23973,24300,20000,30000,2026-07-01T09:00:00Z,summer_cards,2026-12-17,23.973k,"How many software development jobs will be posted on Upwork on July 1, 2026?"
+43901,43927,summer-futureeval-2026,summer-2026,numeric,-17.99,0.284,-20,20,2026-06-26T20:00:00Z,summer_cards,2026-12-17,-17.99,How much will Crude Oil Futures total price returns exceed S&P 500 Futures in these biweekly periods of Q2 2026? (Jun 15 - Jun 26)
+43902,43928,summer-futureeval-2026,summer-2026,numeric,-1.62,0.67,-15,15,2026-06-26T20:00:00Z,summer_cards,2026-12-17,-1.62,How much will Nvidia's stock price returns exceed Microsoft's in these biweekly periods of Q2 2026? (Jun 15 - Jun 26)
+43906,43932,summer-futureeval-2026,summer-2026,numeric,-2.369,-0.118,-10,10,2026-06-26T20:00:00Z,summer_cards,2026-12-17,-2.369,How much will Gold Futures total price returns exceed S&P 500 Futures in these biweekly periods of Q2 2026? (Jun 15 - Jun 26)
+43907,43933,summer-futureeval-2026,summer-2026,numeric,-0.543,0.371,-5,5,2026-06-26T20:00:00Z,summer_cards,2026-12-17,-0.543,How much will Nasdaq-100 Futures total price returns exceed S&P 500 Futures in these biweekly periods of Q2 2026? (Jun 15 - Jun 26)
+43908,43934,summer-futureeval-2026,summer-2026,numeric,-3.65,0.835,-15,15,2026-06-26T20:00:00Z,summer_cards,2026-12-17,-3.65,How much will Nvidia's stock price returns exceed Apple's in these biweekly periods of Q2 2026? (Jun 15 - Jun 26)
+43904,43930,summer-futureeval-2026,summer-2026,numeric,20.72,24.6,10,70,2026-06-26T20:00:00Z,summer_cards,2026-12-17,20.72,What will be the maximum intraday value of the VIX over these biweekly periods in Q2 2026? (Jun 15 - Jun 26)
+43655,43659,summer-futureeval-2026,summer-2026,numeric,480126,404000,250000,550000,2026-07-03T00:00:00Z,summer_cards,2026-12-17,480.126k,How many vehicles will Tesla deliver in Q2 2026?
+43718,43747,summer-futureeval-2026,summer-2026,numeric,above_upper_bound,140000000,75000000,150000000,2026-06-27T11:00:00Z,summer_cards,2026-12-17,159.677837M,How much will Toy Story 5 gross domestically during its opening weekend? (Toy Story 5)
+43828,43858,summer-futureeval-2026,summer-2026,binary,no,,,,2026-06-15T12:00:00Z,summer_cards,2026-12-17,No,"Will Swiss voters approve the ""No to a Switzerland with 10 million"" population cap referendum?"
+43698,43727,summer-futureeval-2026,summer-2026,multiple_choice,7,,,,2026-06-15T00:00:00Z,summer_cards,2026-12-17,7,How many U.S. Supreme Court Justices will vote in favor of Monsanto in Monsanto Company v. John L. Durnell?
+43716,43745,summer-futureeval-2026,summer-2026,binary,yes,,,,2026-06-12T18:00:00Z,summer_cards,2026-12-17,Yes,Will the June 2026 University of Michigan Consumer Sentiment number be greater than it was for May 2026?
+43653,43657,summer-futureeval-2026,summer-2026,numeric,34.51,41.1,0,75,2026-06-19T00:00:00Z,summer_cards,2026-12-17,34.51,What percentage of the vote will Reform UK receive in the Makerfield parliamentary by-election on 18 June 2026?
+43654,43658,summer-futureeval-2026,summer-2026,binary,no,,,,2026-06-19T00:00:00Z,summer_cards,2026-12-17,No,"Will Reform UK win the Makerfield parliamentary by-election on June 18, 2026?"
+43635,43639,summer-futureeval-2026,summer-2026,multiple_choice,Labour,,,,2026-06-20T00:00:00Z,summer_cards,2026-12-17,Labour,Which party's candidate will win the 2026 Makerfield by-election?
+43652,43656,summer-futureeval-2026,summer-2026,multiple_choice,58-64,,,,2026-06-07T00:00:00Z,summer_cards,2026-12-17,58-64,What share of Armenia's National Assembly seats will Civil Contract win in the June 2026 parliamentary election?
+43642,43647,summer-futureeval-2026,summer-2026,numeric,2.71,2.96,2,8,2026-06-12T20:00:00Z,summer_cards,2026-12-17,2.71,What will be the ending value of the ICE BofA US High Yield Option-Adjusted Spread for these biweekly periods of Q2 2026? (Jun 1 - Jun 12)
+43645,43650,summer-futureeval-2026,summer-2026,numeric,4.48,4.47,3.5,6,2026-06-12T20:00:00Z,summer_cards,2026-12-17,4.48,What will be the ending value of the UST 10Y Yield for these biweekly periods of Q2 2026? (Jun 1 - Jun 12)
+43643,43648,summer-futureeval-2026,summer-2026,numeric,4,1.15,-15,15,2026-06-12T20:00:00Z,summer_cards,2026-12-17,4,How much will Nvidia's stock price returns exceed Apple's in these biweekly periods of Q2 2026? (Jun 1 - Jun 12)
+43648,43653,summer-futureeval-2026,summer-2026,numeric,23.34,20.7,10,70,2026-06-12T20:00:00Z,summer_cards,2026-12-17,23.34,What will be the maximum intraday value of the VIX over these biweekly periods in Q2 2026? (Jun 1 - Jun 12)
+43679,43684,summer-futureeval-2026,summer-2026,numeric,10.51,1.04,-15,15,2026-06-12T20:00:00Z,summer_cards,2026-12-17,10.51,How much will Nvidia's stock price returns exceed Microsoft's in these biweekly periods of Q2 2026? (Jun 1 - Jun 12)
+43680,43685,summer-futureeval-2026,summer-2026,numeric,-5.4596,-0.0451,-10,10,2026-06-12T20:00:00Z,summer_cards,2026-12-17,-5.4596,How much will Gold Futures total price returns exceed S&P 500 Futures in these biweekly periods of Q2 2026? (Jun 1 - Jun 12)
+43644,43649,summer-futureeval-2026,summer-2026,numeric,-0.328,0.433,-5,5,2026-06-12T20:00:00Z,summer_cards,2026-12-17,-0.328,How much will Nasdaq-100 Futures total price returns exceed S&P 500 Futures in these biweekly periods of Q2 2026? (Jun 1 - Jun 12)
+43647,43652,summer-futureeval-2026,summer-2026,numeric,-0.7225,0.631,-20,20,2026-06-12T20:00:00Z,summer_cards,2026-12-17,-0.7225,How much will Crude Oil Futures total price returns exceed S&P 500 Futures in these biweekly periods of Q2 2026? (Jun 1 - Jun 12)
+43614,43611,summer-futureeval-2026,summer-2026,discrete,6.4,6.61,0.95,11.05,2026-06-15T16:00:00Z,summer_cards,2026-12-17,6.4,"What will Democrats' lead be in the congressional generic ballot on June 14, 2026?"

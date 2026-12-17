@@ -199,6 +199,7 @@ G2A_COV90 = (0.87, 0.93)
 G2A_COV50 = (0.46, 0.54)
 G2A_CHI2_P = 0.01
 OUTLIER_POINTS = -50.0
+PROXY_NOTE = {"cp_median": "quant shape at the scraped CP median", "uniform": "uniform prior, log score 0"}
 # Fallback rule from the task brief, reported alongside (03b's rule is specific, so it governs):
 ALT_N_MIN = 15
 ALT_CI_LOW = -0.02
@@ -267,7 +268,8 @@ def decide(summary: dict, g2a: dict | None, *, g2a_required: bool = True) -> Ver
 
     1 G2a calibration (cov90 in [.87,.93], cov50 in [.46,.54], PIT chi2 p > .01, n = 500)
     2 n >= 12 real resolved questions, else SHADOW
-    3 mean delta > 0 vs CP and vs the template bots, wherever each is retrievable
+    3 mean delta > 0 vs CP and vs the template bots, wherever each is retrievable; for questions with
+      neither (bot tournaments), vs the proxy baselines in ``PROXY_NOTE``, labelled as proxies
     4 real 90% coverage >= 0.90 - 2 SE
     5 questions below -50 points vs CP are listed for a manual parse/units check (a bug, not a model loss)
     """
@@ -283,12 +285,12 @@ def decide(summary: dict, g2a: dict | None, *, g2a_required: bool = True) -> Ver
     v.checks["1_g2a"] = (bool(ok1), why1)
     v.checks["2_n"] = (n >= N_MIN_03B, f"n={n} (need {N_MIN_03B})")
     base_ok = []
-    for b in ("cp", "template"):
-        s = summary["vs"].get(b)
+    for b, s in summary["vs"].items():  # template, cp and, where neither exists, the proxies
         if s and s["n"] > 0:
             ok = s["mean_nats"] > 0
             base_ok.append(ok)
-            v.checks[f"3_delta_vs_{b}"] = (ok, f"mean {s['mean_nats']:+.4f} nats/q over n={s['n']}")
+            tag = f" (PROXY baseline: {PROXY_NOTE[b]})" if b in PROXY_NOTE else ""
+            v.checks[f"3_delta_vs_{b}"] = (ok, f"mean {s['mean_nats']:+.4f} nats/q over n={s['n']}{tag}")
     if not base_ok:
         v.checks["3_delta"] = (False, "no baseline retrievable")
         base_ok = [False]
