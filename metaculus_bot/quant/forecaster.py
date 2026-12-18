@@ -41,6 +41,15 @@ from metaculus_bot.quant.core import (
     fit_negbin_counts,
     fit_negbin_window_sums,
 )
+from metaculus_bot.quant.guards import (
+    LEVEL_CLASSES,
+    binary_bounds_guard,
+    first_failure,
+    m3_scale_guard,
+    numeric_bounds_guard,
+    staleness_guard,
+    threshold_scale_guard,
+)
 from metaculus_bot.quant.routing import QuantMode, class_modes_from_env, mode_for
 
 logger = logging.getLogger(__name__)
@@ -241,6 +250,7 @@ class QuantForecaster:
             "fallbacks": ", ".join(fallbacks),
         }
         last_value = float(series_info["last_value"])
+        guard_value: str | None = None
 
         if isinstance(question, BinaryQuestion):
             assert parsed.threshold is not None
@@ -282,10 +292,24 @@ class QuantForecaster:
                 cdf_size=int(question.cdf_size),
                 zero_point=resolve_zero_point(question),
             )
+            guard_value = numeric_bounds_guard(
+                fields["quantiles"], [float(v) for v in cdf], lower=lower, upper=upper, spec=elig.spec
+            )
             value = distribution_from_grid_cdf(question, cdf)
             fields["resolution_reading"] = f"value of {parsed.series_id} ({parsed.units})"
         else:
             raise QuantDefer("unsupported_type")
+
+        # QA1-18: the pre-publish guards. A routed (override/blend) forecast that fails one defers to the LLM;
+        # a SHADOW one is still saved for scoring, with the verdict beside it for G2.
+        if isinstance(question, BinaryQuestion):
+            guard_value = first_failure(
+                binary_bounds_guard(value),
+                threshold_scale_guard(parsed.threshold, last_value, level_series=parsed.series_class in LEVEL_CLASSES),
+            )
+        guard = first_failure(staleness_guard(prefix, stale, limit), m3_scale_guard(elig.spec), guard_value)
+        if guard is not None and route in ("override", "blend"):
+            raise QuantDefer(guard)
 
         reasoning = render_quant_comment(fields, checklist)
         prediction = ReasonedPrediction[PredictionTypes](prediction_value=value, reasoning=reasoning)
@@ -298,7 +322,12 @@ class QuantForecaster:
             units=parsed.units,
             resolution_source_url=str(series_info["source_url"]),
             comment_md=reasoning,
-            diagnostics={"horizon_days": horizon_days, "fallbacks": fallbacks, "quantiles": fields["quantiles"]},
+            diagnostics={
+                "horizon_days": horizon_days,
+                "fallbacks": fallbacks,
+                "quantiles": fields["quantiles"],
+                "guard": guard or "pass",
+            },
         )
 
     # ---------------------------------------------------------------------------------- models

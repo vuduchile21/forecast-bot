@@ -131,7 +131,7 @@ def test_cm1c_repair_comments_reposts_a_queued_comment(tmp_path: Path, monkeypat
     plan.write_text(json.dumps({"modes": {"tournament": {"forecast_present": [501]}}}))
     posted: list[Any] = []
     monkeypatch.setenv("METACULUS_TOKEN", "t")
-    monkeypatch.setattr(poll, "fetch_own_comment_posts", lambda token, uid: set())
+    monkeypatch.setattr(poll, "fetch_own_comments", lambda token, uid: {})  # QA1-11: texts per post now
     monkeypatch.setattr(poll, "_request", lambda method, path, token, params=None, body=None: posted.append(body))
     monkeypatch.setattr(poll.time, "sleep", lambda s: None)
     args = argparse.Namespace(

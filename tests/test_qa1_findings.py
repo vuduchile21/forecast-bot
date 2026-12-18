@@ -109,7 +109,7 @@ class TestQa1_04CommentMatchesPostedForecast:
         report = _binary_report(0.5)
         report.prediction = 1.3  # garbage outside [0, 1] reaching the publish seam: "repaired"
         await report.publish_report_to_metaculus(MetaculusClient(token="t"))
-        assert "Final validation" in (hardened_publish / "11001.confirmed").read_text()
+        assert "Final validation" in (hardened_publish / "11001_1001.confirmed").read_text()
 
 
 # -------------------------------------------------------------- QA1-05: SHADOW must never change a post

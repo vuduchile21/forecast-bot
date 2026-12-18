@@ -153,7 +153,7 @@ from forecasting_tools.data_models.numeric_report import NumericReport
 from forecasting_tools.helpers import metaculus_client as _ft_metaculus_client
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
 
-from metaculus_bot.comment_queue import confirm, save_pending
+from metaculus_bot.comment_queue import QUESTION_MARKER_PREFIX, confirm, question_marker, save_pending
 from metaculus_bot.constants import (
     COMMENT_POST_ATTEMPTS,
     PUBLISH_POST_RETRIES,
@@ -451,7 +451,10 @@ def _wrap_publish_off_the_loop(original: Callable[..., Any]) -> Callable[..., An
         if skip_publish_if_closed(question):
             return None
         if report is None or question is None or not isinstance(report, _PATCHED_REPORT_TYPES):
+            _mark_publish_stage(question, STAGE_POSTING)
             return await asyncio.to_thread(lambda: asyncio.run(original(*args, **kwargs)))
+        # QA1-17: the never-skip layer may re-publish a floor only while this publish has not reached a POST.
+        _mark_publish_stage(question, STAGE_VALIDATION)
         # tony-bot M1 (03a 4.2(1)): the last check on the aggregated object, on every path.
         repair = validate_and_repair(report)
         if repair.status in ("repaired", "floored"):
@@ -459,10 +462,15 @@ def _wrap_publish_off_the_loop(original: Callable[..., Any]) -> Callable[..., An
             # validator ran, so say plainly that the posted forecast is not the one described above.
             report.explanation = f"{report.explanation}\n\n{final_validation_note(repair)}"
         post_id = question.id_of_post
+        question_id = question.id_of_question
+        if question_id is not None and QUESTION_MARKER_PREFIX not in report.explanation:
+            # QA1-11: a value-free marker ties the comment to its question, so the repair pass can tell the
+            # sub-questions of a group post apart when it checks whether a queued comment is already posted.
+            report.explanation = f"{report.explanation}\n{question_marker(question_id)}"
         if post_id is not None:
-            # 03c C6: the comment text is on disk BEFORE the prediction POST.
-            save_pending(post_id, report.explanation)
-        scope = PublishScope(post_id=post_id)
+            # 03c C6: the comment text is on disk BEFORE the prediction POST, keyed per question (QA1-11).
+            save_pending(post_id, report.explanation, question_id=question_id)
+        scope = PublishScope(post_id=post_id, question_id=question_id)
 
         def run_in_scope() -> Any:
             token = _PUBLISH_SCOPE.set(scope)
@@ -471,11 +479,49 @@ def _wrap_publish_off_the_loop(original: Callable[..., Any]) -> Callable[..., An
             finally:
                 _PUBLISH_SCOPE.reset(token)
 
+        # From here a prediction POST may land: the never-skip layer never publishes this question again.
+        _mark_publish_stage(question, STAGE_POSTING)
         result = await asyncio.to_thread(run_in_scope)
         _finish_publish(question, scope)
         return result
 
     return wrapper
+
+
+# --- QA1-17: how far each question's publish got -------------------------------------------------------
+#
+# The forecaster's never-skip layer after aggregation re-publishes a floor forecast when something fails
+# between the members returning and the publish. It must never post twice, so it asks here first: once a
+# question's publish has reached STAGE_POSTING, a prediction POST may have landed and the layer re-raises
+# instead. Keyed by (post id, question id) so the sub-questions of a group post are tracked apart.
+# Written only on the event-loop thread (before the offload), so no lock is needed.
+
+STAGE_VALIDATION = "validation"
+STAGE_POSTING = "posting"
+
+_PUBLISH_STAGES: dict[tuple[int | None, int | None], str] = {}
+
+
+def _stage_key(question: Any) -> tuple[int | None, int | None]:
+    return (getattr(question, "id_of_post", None), getattr(question, "id_of_question", None))
+
+
+def _mark_publish_stage(question: Any, stage: str) -> None:
+    if question is not None:
+        _PUBLISH_STAGES[_stage_key(question)] = stage
+
+
+def publish_stage(question: Any) -> str | None:
+    """None before the publish seam ran; STAGE_VALIDATION inside it; STAGE_POSTING once a POST may land."""
+    return _PUBLISH_STAGES.get(_stage_key(question))
+
+
+def forget_publish_stage(question: Any) -> None:
+    _PUBLISH_STAGES.pop(_stage_key(question), None)
+
+
+def reset_publish_stages() -> None:
+    _PUBLISH_STAGES.clear()
 
 
 # --- tony-bot M1: comment-retry queue (03a 4.2(3), 03c C6, chair decision 3) ------------------------
@@ -492,6 +538,7 @@ def _wrap_publish_off_the_loop(original: Callable[..., Any]) -> Callable[..., An
 @dataclass
 class PublishScope:
     post_id: int | None
+    question_id: int | None = None
     comment_attempted: bool = False
     comment_ok: bool = False
 
@@ -521,7 +568,7 @@ def _finish_publish(question: Any, scope: PublishScope) -> None:
     if scope.comment_attempted and not scope.comment_ok:
         _bump_comments_queued()
     elif scope.comment_ok and scope.post_id is not None:
-        confirm(scope.post_id)
+        confirm(scope.post_id, question_id=scope.question_id)
     logger.info(
         "PUBLISH_STATUS: post=%s question=%s forecast=ok comment=%s",
         scope.post_id,

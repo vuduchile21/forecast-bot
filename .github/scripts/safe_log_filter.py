@@ -30,6 +30,7 @@ ALLOWED: tuple[re.Pattern[str], ...] = tuple(
         rf"FLOOR_PRIOR_POSTED: question={_ID} reason={_WORD}",
         rf"FLOOR_FORECAST_LLM_FAILED: question={_ID} error=\w+",
         rf"NEVER_SKIP: question={_ID} pipeline failed \(\w+\); running the floor forecast",
+        rf"NEVER_SKIP_LATE: post={_ID} question={_ID} stage=[a-z_]+ error=\w+ action=(?:floor|prior|none_no_time)",
         rf"TIER: question={_ID} tier=[A-Z_]+ est=\d+\.\d+ allowance=-?(?:\d+\.\d+|nan) reason={_WORD}",
         rf"QUANT_ROUTE: question={_ID} class={_WORD} series={_WORD}(?:-[A-Z]+)? route={_WORD} reason={_WORD}",
         rf"QUANT_DEFER: question={_ID} reason={_WORD}",

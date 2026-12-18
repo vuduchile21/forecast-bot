@@ -50,6 +50,7 @@ from metaculus_bot.constants import (
     MIN_FORECASTERS_TO_PUBLISH,
     PER_QUESTION_WALL_CLOCK_DEADLINE,
     PLATFORM_MANTIC,
+    PUBLISH_RESERVE_SECONDS,
     PYTHON_OUTPUT_LIMIT,
     PYTHON_TIMEOUT_S,
     QUANT_BLEND_WEIGHT,
@@ -74,7 +75,7 @@ from metaculus_bot.drop_telemetry import (
 )
 from metaculus_bot.extreme_call import format_extreme_call_markers
 from metaculus_bot.final_validation import register_numeric_check
-from metaculus_bot.floor_prior import floor_prior_enabled, prior_prediction
+from metaculus_bot.floor_prior import floor_prior_enabled, prior_prediction, prior_value
 from metaculus_bot.forecaster_runners import (
     run_binary_forecast,
     run_date_forecast,
@@ -107,9 +108,17 @@ from metaculus_bot.publish_gate import (
     record_publish_skipped_closed,
     reset_publish_skipped_closed,
 )
-from metaculus_bot.publish_hardening import publish_attempt_failures, reset_publish_attempt_failures
+from metaculus_bot.publish_hardening import (
+    STAGE_POSTING,
+    forget_publish_stage,
+    publish_attempt_failures,
+    publish_stage,
+    reset_publish_attempt_failures,
+    reset_publish_stages,
+)
 from metaculus_bot.quant.blend import blend_binary, blend_numeric
-from metaculus_bot.quant.forecaster import QuantDefer, QuantEligibility, QuantForecaster, QuantResult
+from metaculus_bot.quant.forecaster import QuantDefer, QuantEligibility, QuantForecaster, QuantResult, m3_conflict
+from metaculus_bot.quant.guards import m3_scale_guard
 from metaculus_bot.quant.shadow import save_shadow
 from metaculus_bot.question_platform import question_platform
 from metaculus_bot.research.agentic import python_tool
@@ -132,6 +141,7 @@ from metaculus_bot.time_budget import (
     QuestionTimeBudget,
     build_question_time_budget,
     format_time_budget_marker,
+    run_deadline_allows_s,
 )
 from metaculus_bot.time_utils import _as_utc
 from metaculus_bot.tool_runner import run_tools_for_forecaster
@@ -245,6 +255,21 @@ class ContinuationForecaster:
 
 class ContinuationFallbackError(Exception):
     """Both the continuation and its ordinary forecast failed."""
+
+
+# QA1-17: where the per-question pipeline was when the never-skip layer after aggregation took over.
+LATE_STAGE_AGGREGATION = "aggregation"
+LATE_STAGE_COMMENT_BUILD = "comment_build"
+LATE_STAGE_VALIDATION = "validation"
+
+
+def _late_never_skip_note(stage: str) -> str:
+    """The comment section a never-skip-after-aggregation publish carries. Holds no forecast value."""
+    return (
+        "## Never-skip fallback\n\n"
+        f"Note: the ensemble forecast for this question could not be published (the {stage} step failed), so "
+        "the floor forecast described here was posted instead, so the question is not left blank."
+    )
 
 
 def _can_continue(llm: GeneralLlm, context: ContinuationContext | None) -> bool:
@@ -460,6 +485,10 @@ class TemplateForecaster(CompactLoggingForecastBot):
         self._comment_notes: dict[int, list[str]] = {}
         # tony-bot: questions answered by the never-skip FLOOR path (each also reddens CI).
         self._floor_forecasts_used: int = 0
+        # QA1-17: qid -> how far the per-question pipeline got after the members returned (never-skip layer 2).
+        self._late_stage: dict[int, str] = {}
+        # QA1-17: questions the never-skip layer after aggregation answered with the floor (alerted by the loop).
+        self._late_never_skip_used: int = 0
 
     @property
     def aggregation_strategy(self) -> AggregationStrategy:
@@ -613,6 +642,7 @@ class TemplateForecaster(CompactLoggingForecastBot):
         # The publish wrapper and the close gate have no handle back to the bot, so their counters are module-scoped.
         reset_publish_attempt_failures()
         reset_publish_skipped_closed()
+        reset_publish_stages()
 
         results = await super().forecast_questions(questions, return_exceptions)
 
@@ -850,7 +880,16 @@ class TemplateForecaster(CompactLoggingForecastBot):
         submit and run resolved (past-close) questions, so a margin there would be a
         meaningless negative — the marker is a *submission*-latency watch signal.
         """
-        report = await super()._run_individual_question(question)
+        qid = getattr(question, "id_of_question", None)  # a spec'd test double may not carry it
+        if qid is not None:
+            self._late_stage.pop(qid, None)
+        forget_publish_stage(question)
+        try:
+            report = await super()._run_individual_question(question)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: re-raised unless the layer may answer
+            report = await self._never_skip_after_aggregation(question, exc)
         if self.publish_reports_to_metaculus:
             marker = format_close_margin_marker(question, datetime.now(UTC))
             if marker is not None:
@@ -858,6 +897,16 @@ class TemplateForecaster(CompactLoggingForecastBot):
         return report
 
     async def _research_and_make_predictions(
+        self,
+        question: MetaculusQuestion,
+    ) -> ResearchWithPredictions[PredictionTypes]:
+        """The members' stage; on return, the never-skip layer after aggregation (QA1-17) arms for this question."""
+        collection = await self._research_and_make_predictions_never_skip(question)
+        if question.id_of_question is not None:
+            self._late_stage[question.id_of_question] = LATE_STAGE_AGGREGATION
+        return collection
+
+    async def _research_and_make_predictions_never_skip(
         self,
         question: MetaculusQuestion,
     ) -> ResearchWithPredictions[PredictionTypes]:
@@ -908,6 +957,148 @@ class TemplateForecaster(CompactLoggingForecastBot):
             )
             return await self._floor_forecast(question, None, f"pipeline_error:{type(exc).__name__}", time_budget)
 
+    def _late_window_s(self, question: MetaculusQuestion) -> float:
+        """Seconds the never-skip layer may still use: RUN_DEADLINE_EPOCH and the close, each less the POST reserve."""
+        now = datetime.now(UTC)
+        windows = [float("inf")]
+        run_allows = run_deadline_allows_s(now)
+        if run_allows is not None:
+            windows.append(run_allows)
+        if question.close_time is not None:
+            windows.append((_as_utc(question.close_time) - now).total_seconds() - PUBLISH_RESERVE_SECONDS)
+        return min(windows)
+
+    async def _never_skip_after_aggregation(self, question: MetaculusQuestion, exc: Exception) -> ForecastReport:
+        """QA1-17: a failure after the members returned and before any POST still publishes the floor.
+
+        Re-raises ``exc`` unchanged (the old behaviour: the loop's retry ledger and "abandoned" alert) when
+        this layer must not answer: not publishing, the members never returned (that stage has its own
+        never-skip net, and its deliberate forfeits stay forfeits), a prediction POST may already have
+        landed (never post twice), or RUN_DEADLINE_EPOCH / the close leave no room for a POST.
+
+        Rung 1 is the FLOOR forecast (chair decision 5: one cheap luna call) through the normal aggregate ->
+        comment -> validate -> publish path, with a comment note saying why. If the window is too thin for
+        the call, or rung 1 fails again before its POST, rung 2 posts the deterministic prior (behind
+        FLOOR_POST_PRIOR) under the prior's own fixed comment, built without the comment builder. Each use
+        logs NEVER_SKIP_LATE, which the forecast loop turns into an alert.
+        """
+        qid = question.id_of_question
+        stage = self._late_stage.pop(qid, None) if qid is not None else None
+        if not self.publish_reports_to_metaculus or stage is None:
+            raise exc
+        if publish_stage(question) == STAGE_POSTING:
+            raise exc
+        if publish_stage(question) is not None:
+            stage = LATE_STAGE_VALIDATION
+        window = self._late_window_s(question)
+        if window <= 0.0:
+            logger.error(
+                "NEVER_SKIP_LATE: post=%s question=%s stage=%s error=%s action=none_no_time",
+                question.id_of_post,
+                qid,
+                stage,
+                type(exc).__name__,
+            )
+            raise exc
+        self._late_never_skip_used += 1
+        reason = f"after_{stage}:{type(exc).__name__}"
+        report_type = DataOrganizer.get_report_type_for_question_type(type(question))
+        started = time.monotonic()
+        try:
+            if window > FLOOR_MIN_S:
+                logger.error(
+                    "NEVER_SKIP_LATE: post=%s question=%s stage=%s error=%s action=floor",
+                    question.id_of_post,
+                    qid,
+                    stage,
+                    type(exc).__name__,
+                )
+                try:
+                    return await self._publish_late_floor(
+                        question, reason=reason, stage=stage, window=window, report_type=report_type, started=started
+                    )
+                except asyncio.CancelledError:
+                    raise
+                except Exception as floor_exc:  # HARNESS-SCAN-EXEMPT-broad-except: rung 2 answers
+                    if publish_stage(question) == STAGE_POSTING:
+                        raise
+                    reason = f"{reason}+floor_failed:{type(floor_exc).__name__}"
+            logger.error(
+                "NEVER_SKIP_LATE: post=%s question=%s stage=%s error=%s action=prior",
+                question.id_of_post,
+                qid,
+                stage,
+                type(exc).__name__,
+            )
+            if not floor_prior_enabled():
+                raise exc
+            return await self._publish_late_prior(
+                question, reason=reason, stage=stage, report_type=report_type, started=started
+            )
+        finally:
+            # ft removes the per-question notepad at the end of a clean run; the failed run left it behind.
+            await self._remove_notepad(question)
+
+    async def _publish_late_floor(
+        self,
+        question: MetaculusQuestion,
+        *,
+        reason: str,
+        stage: str,
+        window: float,
+        report_type: type[ForecastReport],
+        started: float,
+    ) -> ForecastReport:
+        qid = question.id_of_question
+        budget = QuestionTimeBudget(
+            total_s=window, started_at=started, close_time=question.close_time, close_limited=True
+        )
+        collection = await self._floor_forecast(question, None, reason, budget)
+        if qid is not None:
+            self._comment_notes.setdefault(qid, []).append(_late_never_skip_note(stage))
+        aggregated = await self._aggregate_predictions([p.prediction_value for p in collection.predictions], question)
+        minutes = (time.monotonic() - started) / 60
+        explanation = self._create_unified_explanation(question, [collection], aggregated, 0.0, minutes)
+        report = report_type(
+            question=question,
+            prediction=aggregated,
+            explanation=explanation,
+            price_estimate=0.0,
+            minutes_taken=minutes,
+            errors=list(collection.errors),
+        )
+        await report.publish_report_to_metaculus(metaculus_client=self.metaculus_client)
+        return report
+
+    async def _publish_late_prior(
+        self,
+        question: MetaculusQuestion,
+        *,
+        reason: str,
+        stage: str,
+        report_type: type[ForecastReport],
+        started: float,
+    ) -> ForecastReport:
+        logger.warning("FLOOR_PRIOR_POSTED: question=%s reason=%s", question.id_of_question, reason)
+        prior = prior_prediction(question, reason)
+        value = prior_value(question)
+        # The fixed template only, never the comment builder (rung 1 may have failed inside it).
+        explanation = (
+            f"# SUMMARY\n*Question*: {question.question_text}\n"
+            f"*Final Prediction*: {report_type.make_readable_prediction(value)}\n\n"
+            f"# FORECASTS\n{prior.reasoning}\n\n{_late_never_skip_note(stage)}\n"
+        )
+        report = report_type(
+            question=question,
+            prediction=value,
+            explanation=explanation,
+            price_estimate=0.0,
+            minutes_taken=(time.monotonic() - started) / 60,
+            errors=[f"floor:{reason}"],
+        )
+        await report.publish_report_to_metaculus(metaculus_client=self.metaculus_client)
+        return report
+
     def _note_member_flags(
         self, question: MetaculusQuestion, collection: ResearchWithPredictions[PredictionTypes]
     ) -> ResearchWithPredictions[PredictionTypes]:
@@ -945,16 +1136,21 @@ class TemplateForecaster(CompactLoggingForecastBot):
         if elig is None or elig.route in ("none", "defer"):
             return await self._llm_path(question, time_budget, self._plan_question(question))
         if elig.route == "override":
-            plan = self._plan_question(question, quant_route="replace")
+            # QA1-18: ONE governor plan per question. The quant run needs no plan, so the tier is chosen once its
+            # verdict is in: quant-only, or the LLM tier on a defer or a downgrade to blend.
             result = await self._run_quant(question, elig, time_budget)
             if result is not None and result.route == "override":
-                return self._quant_collection(question, result)
-            if result is None:
-                # deferred: the LLM answers alone, under a fresh LLM-tier plan
+                doubt = await self._quant_m3_doubt(question, elig)
+                if doubt is None:
+                    self._plan_question(question, quant_route="replace")
+                    return self._quant_collection(question, result, elig.spec)
+                logger.info("QUANT_DEFER: question=%s reason=%s", question.id_of_question, doubt)
                 return await self._llm_path(question, time_budget, self._plan_question(question))
-            # downgraded to blend (stale-ish data, long horizon): pool with the LLM ensemble
             collection = await self._llm_path(question, time_budget, self._plan_question(question))
-            return self._blend_or_keep(question, collection, result, plan)
+            if result is None:
+                return collection  # deferred: the LLM answers alone
+            # downgraded to blend (stale-ish data, long horizon): pool with the LLM ensemble
+            return self._blend_or_keep(question, collection, result, elig)
         # shadow and blend: the quant forecast runs alongside the LLM path
         quant_task = asyncio.create_task(self._run_quant(question, elig, time_budget))
         try:
@@ -970,7 +1166,7 @@ class TemplateForecaster(CompactLoggingForecastBot):
             except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: SHADOW never changes a post
                 logger.warning("QUANT_SHADOW_FAILED: question=%s error=%s", question.id_of_question, type(exc).__name__)
             return collection
-        return self._blend_or_keep(question, collection, result, None)
+        return self._blend_or_keep(question, collection, result, elig)
 
     def _classify_quant(self, question: MetaculusQuestion) -> QuantEligibility | None:
         if self._quant is None:
@@ -1010,10 +1206,28 @@ class TemplateForecaster(CompactLoggingForecastBot):
         logger.info("QUANT_DEFER: question=%s reason=%s", question.id_of_question, reason)
         return None
 
+    async def _quant_m3_doubt(self, question: MetaculusQuestion, elig: QuantEligibility) -> str | None:
+        """QA1-18: before a quant-only post, the FULL M3 pass (with its cheap LLM half when the plan allows).
+
+        The classify-time check was the deterministic half only. Any conflict on the threshold or target, or
+        any units/scale warning, defers to the LLM (chair decision 6). M3 enabled but failed is doubt too.
+        """
+        if not env_flag_enabled(M3_CHECKER_ENABLED_ENV):
+            return None  # the deterministic spec checked at classify time is the cross-check
+        allow_llm = self._governor.allow_m3() if self._governor is not None else True
+        spec = await self._run_m3(question, None, allow_llm=allow_llm)
+        if spec is None:
+            return "m3_failed"
+        assert elig.parsed is not None
+        return m3_conflict(elig.parsed, spec) or m3_scale_guard(spec)
+
     def _quant_collection(
-        self, question: MetaculusQuestion, result: QuantResult
+        self, question: MetaculusQuestion, result: QuantResult, spec: ResolutionSpec | None = None
     ) -> ResearchWithPredictions[PredictionTypes]:
         qid = question.id_of_question
+        if qid is not None and spec is not None and qid not in self._m3_specs:
+            # QA1-18: the final validator's M3 scale check on the posted median, from the classify-time spec.
+            register_numeric_check(qid, lambda median, spec=spec: check_numeric_forecast(median, spec))
         self._register_single_published(question)
         logger.info("QUANT_PUBLISH: question=%s route=quant_only", qid)
         return ResearchWithPredictions(
@@ -1042,14 +1256,23 @@ class TemplateForecaster(CompactLoggingForecastBot):
         question: MetaculusQuestion,
         collection: ResearchWithPredictions[PredictionTypes],
         result: QuantResult | None,
-        _plan: TierPlan | None,
+        elig: QuantEligibility | None,
     ) -> ResearchWithPredictions[PredictionTypes]:
         """Blend at w=0.5 (chair decision 6) as ONE pre-combined prediction; the LLM alone on a defer."""
         if result is None:
             return collection
+        qid = question.id_of_question
+        full_spec = self._m3_specs.get(qid) if qid is not None else None
+        if full_spec is not None and elig is not None and elig.parsed is not None:
+            # QA1-18: the LLM path's full M3 pass may see what the classify-time check could not; any doubt defers.
+            doubt = m3_conflict(elig.parsed, full_spec) or m3_scale_guard(full_spec)
+            if doubt is not None:
+                logger.info("QUANT_DEFER: question=%s reason=%s", qid, doubt)
+                return collection
         llm_from_floor = any(str(e).startswith("floor:") for e in collection.errors)
         if llm_from_floor:
-            return self._quant_collection(question, result)  # a G2-passed quant beats the floor
+            # a G2-passed quant beats the floor
+            return self._quant_collection(question, result, elig.spec if elig is not None else None)
         values = [p.prediction_value for p in collection.predictions]
         w = QUANT_BLEND_WEIGHT
         if isinstance(question, BinaryQuestion):
@@ -1490,7 +1713,9 @@ class TemplateForecaster(CompactLoggingForecastBot):
             if not handed_off and context is not None:
                 await context.cleanup()
 
-    async def _run_m3(self, question: MetaculusQuestion, plan: TierPlan | None) -> ResolutionSpec | None:
+    async def _run_m3(
+        self, question: MetaculusQuestion, plan: TierPlan | None, *, allow_llm: bool | None = None
+    ) -> ResolutionSpec | None:
         """The M3 spec (deterministic half always; the cheap LLM half when the governor allows). Never raises."""
         if not env_flag_enabled(M3_CHECKER_ENABLED_ENV):
             return None
@@ -1499,7 +1724,7 @@ class TemplateForecaster(CompactLoggingForecastBot):
             spec = await run_checker(
                 QuestionView.from_question(question),
                 _m3_llm_call,
-                allow_llm=plan.m3_llm_allowed if plan is not None else True,
+                allow_llm=allow_llm if allow_llm is not None else (plan.m3_llm_allowed if plan is not None else True),
                 timeout_s=M3_TIMEOUT_S,
             )
         except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: M3 never blocks a forecast
@@ -1744,6 +1969,23 @@ class TemplateForecaster(CompactLoggingForecastBot):
         research: str | None = None,
         reasoned_predictions: list[ReasonedPrediction[PredictionTypes]] | None = None,
         aggregated_tool_output: str | None = None,
+    ) -> PredictionTypes:
+        aggregated = await self._aggregate_predictions_inner(
+            predictions, question, research, reasoned_predictions, aggregated_tool_output
+        )
+        # QA1-17: the combine succeeded, so a failure from here to the POST is a comment-build failure.
+        qid = getattr(question, "id_of_question", None)  # a spec'd test double may not carry it
+        if qid in self._late_stage:
+            self._late_stage[qid] = LATE_STAGE_COMMENT_BUILD
+        return aggregated
+
+    async def _aggregate_predictions_inner(  # noqa: PLR0917  # mirrors the ft-fixed signature above
+        self,
+        predictions: list[PredictionTypes],
+        question: MetaculusQuestion,
+        research: str | None,
+        reasoned_predictions: list[ReasonedPrediction[PredictionTypes]] | None,
+        aggregated_tool_output: str | None,
     ) -> PredictionTypes:
         if self.aggregation_strategy in (AggregationStrategy.STACKING, AggregationStrategy.CONDITIONAL_STACKING):
             if reasoned_predictions is None and research is None:

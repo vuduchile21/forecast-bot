@@ -353,6 +353,11 @@ jobs:
             if grep -q "MODEL_PROBE_FALLBACK:" "$log"; then
               alert "model-probe-$(date -u +%Y%m%d)" "The donated key does not serve a configured tier model; it was swapped for its fallback (MODEL_PROBE_FALLBACK in the console above). Check the OpenRouter key's model access or update llm_configs."
             fi
+            # QA1-17: a failure after the members returned was answered by the floor (or the prior), not lost.
+            late=$(grep -oE "NEVER_SKIP_LATE: post=[0-9]+" "$log" | sed 's/.*post=//' | sort -u | paste -sd, -)
+            if [ -n "$late" ]; then
+              alert "never-skip-late-${late}" "Posts ${late} (${mode}): a step after the ensemble finished failed (aggregation, comment build or final validation), so the floor forecast or the fixed prior was posted instead, with a comment saying so (NEVER_SKIP_LATE in the console above). Check the private log; re-forecast by hand only if the bug is fixed before close."
+            fi
             if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
               bot_failures=$(( bot_failures + 1 ))
               alert "killed-${mode}-${ids}" "Bot run for ${mode} posts ${ids} hit the loop's time cap (${cap}s) and was killed."
@@ -409,11 +414,18 @@ jobs:
               fi
             fi
 
+            more_waiting=false
+            runs_at_iter_start=$bot_runs
             if [ -s "$PLAN" ]; then
               for mode in tournament minibench; do
                 jq -e --arg m "$mode" '.modes[$m] and (.modes[$m].error | not)' "$PLAN" >/dev/null 2>&1 || continue
-                normal=$(jq -r --arg m "$mode" '.modes[$m].normal | map(tostring) | join(",")' "$PLAN")
-                safe=$(jq -r --arg m "$mode" '.modes[$m].safe_mode | map(tostring) | join(",")' "$PLAN")
+                # QA1-14: one run of at most RUN_BATCH_SIZE posts, soonest-closing first; the rest wait for the
+                # next poll, which re-orders. Only the batch is marked attempted.
+                batch=$(jq -r --arg m "$mode" '(.modes[$m].next_batch // []) | map(tostring) | join(",")' "$PLAN")
+                batch_safe=$(jq -r --arg m "$mode" '.modes[$m].next_batch_safe // 0' "$PLAN")
+                if [ "$(jq -r --arg m "$mode" '(.modes[$m].deferred_to_next_poll // []) | length' "$PLAN")" -gt 0 ]; then
+                  more_waiting=true
+                fi
                 for pid in $(jq -r --arg m "$mode" '.modes[$m].abandoned[]' "$PLAN"); do
                   alert "abandoned-${pid}" "Post ${pid} (${mode}) failed 4 forecast attempts; the loop stopped spending on it. It will score 0 unless fixed by hand before close."
                 done
@@ -423,8 +435,7 @@ jobs:
                 for pid in $(jq -r --arg m "$mode" '.modes[$m].closing_soon_unforecast[]' "$PLAN"); do
                   alert "closing-${pid}" "Post ${pid} (${mode}) closes within 30 minutes and has no forecast from the bot."
                 done
-                [ -n "$normal" ] && run_bot "$mode" "$normal" 0
-                [ -n "$safe" ] && run_bot "$mode" "$safe" 1
+                [ -n "$batch" ] && run_bot "$mode" "$batch" "$batch_safe"
               done
               if [ -n "${METACULUS_BOT_USER_ID}" ]; then
                 # Every forecast needs its private comment. Re-post a queued comment the publish wrapper
@@ -443,7 +454,13 @@ jobs:
             next=$(( iter_start + POLL_SECONDS ))
             now=$(date +%s)
             if [ "$next" -gt "$SOFT_END" ]; then next=$SOFT_END; fi
-            if [ "$next" -gt "$now" ]; then sleep $(( next - now )); fi
+            # Posts deferred by the batch cap are polled again at once rather than after the poll interval, but
+            # only after a fresh poll that launched a run: a refused run or a stale plan never spins the loop.
+            skip_sleep=false
+            if [ "$more_waiting" = true ] && [ "$poll_failures" -eq 0 ] && [ "$bot_runs" -gt "$runs_at_iter_start" ]; then
+              skip_sleep=true
+            fi
+            if [ "$skip_sleep" = false ] && [ "$next" -gt "$now" ]; then sleep $(( next - now )); fi
           done
 
           [ "$dispatched" = false ] && dispatch_successor

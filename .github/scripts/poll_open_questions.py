@@ -10,10 +10,11 @@ Lives at ``scripts/poll_open_questions.py`` in the fork. Three subcommands:
                     per mode, which posts to run normally, which in safe mode (after repeated
                     failed attempts), which are abandoned, and which are about to close unforecast.
 ``mark-attempted``  Increment the per-post attempt ledger after the loop launched a bot run on them.
-``repair-comments`` For posts the bot HAS forecast, post any explanation the publish wrapper saved
-                    to ``<dir>/<post_id>.md`` but could not confirm as posted (comment POST failed
-                    after the prediction POST succeeded). Checks the bot's own private comments
-                    first so a comment is never posted twice.
+``repair-comments`` For questions the bot HAS forecast, post any explanation the publish wrapper
+                    saved to ``<dir>/<post_id>_<question_id>.md`` (or a legacy ``<post_id>.md``) but
+                    could not confirm as posted (comment POST failed after the prediction POST
+                    succeeded). Checks the bot's own comments first so a comment is never posted
+                    twice; on a group post it matches the comment to its sub-question (QA1-11).
 
 Read-only except ``repair-comments`` (one comment POST per missing comment) and the local ledger.
 """
@@ -45,6 +46,9 @@ SAFE_MODE_AFTER_ATTEMPTS = 2  # attempts 1-2 normal; 3-4 safe mode
 ABANDON_AFTER_ATTEMPTS = 4  # after 4 failed attempts, stop spending and alert
 CLOSING_ALERT_S = 30 * 60
 VISIBILITY_HOLD_S = 20 * 60  # a post published here this recently is not re-forecast on an API lag
+# QA1-14: at most this many posts per bot run, soonest-closing first. 50 at once all started their per-question
+# budgets together behind 6 research slots, so the late ones were cut by soft deadlines and floored.
+RUN_BATCH_SIZE = 12
 
 
 # ---------------------------------------------------------------------------
@@ -102,6 +106,27 @@ def post_close_time(post: Mapping[str, Any]) -> datetime | None:
     return _parse_ts(post.get("scheduled_close_time"))
 
 
+def parse_queue_name(name: str) -> tuple[int, int | None] | None:
+    """``<post>_<question>.<suffix>`` or the legacy ``<post>.<suffix>`` -> (post, question or None)."""
+    parts = name.split(".", 1)[0].split("_")
+    if not 1 <= len(parts) <= 2 or not all(p.isdigit() for p in parts):
+        return None
+    return int(parts[0]), (int(parts[1]) if len(parts) == 2 else None)
+
+
+def is_group_post(post: Mapping[str, Any]) -> bool:
+    return post.get("group_of_questions") is not None
+
+
+def _record_comment_targets(post: Mapping[str, Any], pid: int, plan: dict[str, Any]) -> None:
+    """QA1-11: group posts, and per sub-question presence so a part-forecast group post's comment is repaired."""
+    if is_group_post(post):
+        plan["group_posts"].append(pid)
+    for q in questions_on_post(post):
+        if q.get("id") is not None and bot_forecast_state(q) == FORECAST_PRESENT:
+            plan["forecast_present_questions"].append(f"{pid}_{int(q['id'])}")
+
+
 def plan_mode(
     posts: Sequence[Mapping[str, Any]],
     ledger: Mapping[str, int],
@@ -114,7 +139,8 @@ def plan_mode(
     not show them as forecast yet, they are held one poll instead of being forecast again.
     """
     recently_published = recently_published or set()
-    plan: dict[str, list[int]] = {
+    closes: dict[int, datetime | None] = {}
+    plan: dict[str, Any] = {
         "awaiting_visibility": [],
         "normal": [],
         "safe_mode": [],
@@ -123,9 +149,12 @@ def plan_mode(
         "forecast_present": [],
         "closing_soon_unforecast": [],
         "unknown_alert": [],
+        "group_posts": [],
+        "forecast_present_questions": [],
     }
     for post in posts:
         pid = int(post["id"])
+        _record_comment_targets(post, pid, plan)
         state = post_state(post)
         if state == FORECAST_PRESENT:
             plan["forecast_present"].append(pid)
@@ -136,6 +165,7 @@ def plan_mode(
             plan["unknown_alert"].append(pid)
             continue
         close = post_close_time(post)
+        closes[pid] = close
         if close is not None and close <= now:
             continue  # closed between list and read; nothing to do
         closing_soon = close is not None and (close - now).total_seconds() <= CLOSING_ALERT_S
@@ -154,7 +184,44 @@ def plan_mode(
             plan["normal"].append(pid)
     for key in plan:
         plan[key].sort()
+    plan.update(next_batch(plan["normal"], plan["safe_mode"], closes))
     return plan
+
+
+def close_order(pids: Sequence[int], closes: Mapping[int, datetime | None]) -> list[int]:
+    """Soonest close first; a post with no close time last; ties by post id (stable across polls)."""
+    far = datetime.max.replace(tzinfo=UTC)
+
+    def key(pid: int) -> tuple[bool, datetime, int]:
+        close = closes.get(pid)
+        return (close is None, close if close is not None else far, pid)
+
+    return sorted(pids, key=key)
+
+
+def next_batch(
+    normal: Sequence[int], safe: Sequence[int], closes: Mapping[int, datetime | None], size: int = RUN_BATCH_SIZE
+) -> dict[str, Any]:
+    """QA1-14: the one bot run to launch now, so the post closing soonest is always forecast first.
+
+    Walks every runnable post (normal and safe mode together) in close order and takes the longest
+    prefix that shares the most urgent post's mode, up to ``size``. Everything else waits for the next
+    poll, which re-orders from scratch, so a newly listed post that closes sooner jumps the queue. Only
+    the batch is marked attempted, so a post cut by the cap never burns a retry it did not get.
+    """
+    safe_set = set(safe)
+    order = close_order([*normal, *safe], closes)
+    batch: list[int] = []
+    for pid in order:
+        if len(batch) >= size or (batch and (pid in safe_set) != (batch[0] in safe_set)):
+            break
+        batch.append(pid)
+    return {
+        "run_order": order,
+        "next_batch": batch,
+        "next_batch_safe": 1 if batch and batch[0] in safe_set else 0,
+        "deferred_to_next_poll": [pid for pid in order if pid not in set(batch)],
+    }
 
 
 def recently_published_posts(directory: Path | None, now_epoch: float) -> set[int]:
@@ -163,9 +230,9 @@ def recently_published_posts(directory: Path | None, now_epoch: float) -> set[in
         return set()
     out: set[int] = set()
     for path in directory.iterdir():
-        stem = path.name.split(".", 1)[0]
-        if stem.isdigit() and now_epoch - path.stat().st_mtime <= VISIBILITY_HOLD_S:
-            out.add(int(stem))
+        key = parse_queue_name(path.name)
+        if key is not None and now_epoch - path.stat().st_mtime <= VISIBILITY_HOLD_S:
+            out.add(key[0])
     return out
 
 
@@ -174,6 +241,30 @@ def forecast_without_comment(
 ) -> list[int]:
     """Posts the bot forecast that carry no bot comment and for which no saved text exists to repair with."""
     return sorted(p for p in set(forecast_present) if p not in own_comment_posts and p not in saved)
+
+
+QUESTION_MARKER = "<!-- QUESTION_ID={qid} -->"  # metaculus_bot.comment_queue.question_marker; keep in step
+
+
+def _normalized(text: str) -> str:
+    return " ".join(text.split())
+
+
+def comment_already_present(question_id: int | None, saved_text: str, own_texts: Sequence[str], *, group: bool) -> bool:
+    """Is this queued comment already on the post? QA1-11: on a group post, only THIS sub-question's comment counts.
+
+    A single-question post carries one bot comment, so any bot comment on it is this one (the pre-QA1-11 rule,
+    also used for a legacy file with no question id). On a group post a sibling sub-question's comment must
+    not retire this one: it counts only if it carries this question's marker or is this exact text. A server
+    that rewrote the text makes the repair post it once more (a duplicate private comment), never lose it.
+    """
+    if not own_texts:
+        return False
+    if question_id is None or not group:
+        return True
+    marker = QUESTION_MARKER.format(qid=question_id)
+    saved = _normalized(saved_text)
+    return any(marker in text or _normalized(text) == saved for text in own_texts)
 
 
 def missing_comment_posts(
@@ -244,7 +335,12 @@ MAX_COMMENT_PAGES = 100  # 10,000 comments per listing; a bound, not an expected
 
 def fetch_own_comment_posts(token: str, bot_user_id: int) -> set[int]:
     """Post ids carrying a comment by the bot, private listing first (where fresh bot comments live)."""
-    out: set[int] = set()
+    return set(fetch_own_comments(token, bot_user_id))
+
+
+def fetch_own_comments(token: str, bot_user_id: int) -> dict[int, list[str]]:
+    """Post id -> the texts of the bot's comments on it (QA1-11 matches a group post's comment to its question)."""
+    out: dict[int, list[str]] = {}
     for params in ({"author": bot_user_id, "is_private": "true"}, {"author": bot_user_id}):
         # QA1-10: page through every comment; one page of 100 let an older comment fall off the end, so a
         # confirmed comment could be re-posted as a duplicate and orphan alerts went false.
@@ -253,7 +349,7 @@ def fetch_own_comment_posts(token: str, bot_user_id: int) -> set[int]:
             results = (data or {}).get("results") or []
             for c in results:
                 if c.get("on_post") is not None:
-                    out.add(int(c["on_post"]))
+                    out.setdefault(int(c["on_post"]), []).append(str(c.get("text") or ""))
             time.sleep(REQUEST_SPACING_S)
             if len(results) < PAGE_SIZE or not (data or {}).get("next"):
                 break
@@ -297,7 +393,8 @@ def cmd_poll(args: argparse.Namespace) -> int:
         out["modes"][mode] = {"slug": slug, "open_posts": len(posts), **plan}
         print(
             f"POLL: mode={mode} slug={slug} open={len(posts)} normal={len(plan['normal'])} "
-            f"safe={len(plan['safe_mode'])} held={len(plan['awaiting_visibility'])} abandoned={len(plan['abandoned'])} unknown={len(plan['unknown'])} "
+            f"safe={len(plan['safe_mode'])} batch={len(plan['next_batch'])} deferred={len(plan['deferred_to_next_poll'])} "
+            f"held={len(plan['awaiting_visibility'])} abandoned={len(plan['abandoned'])} unknown={len(plan['unknown'])} "
             f"closing_soon_unforecast={','.join(map(str, plan['closing_soon_unforecast'])) or '-'}"
         )
     Path(args.out).write_text(json.dumps(out, indent=2))
@@ -315,32 +412,72 @@ def cmd_mark_attempted(args: argparse.Namespace) -> int:
     return 0
 
 
+QueueKey = tuple[int, int | None]
+
+
+def _load_queue(directory: Path) -> tuple[dict[QueueKey, Path], set[int]]:
+    """QA1-11: one queued ``.md`` per QUESTION (a group post's sub-questions never share a file), plus every
+    post with any saved text in any state."""
+    saved: dict[QueueKey, Path] = {}
+    any_text: set[int] = set()
+    for path in sorted(directory.iterdir()):
+        key = parse_queue_name(path.name)
+        if key is None:
+            continue
+        any_text.add(key[0])
+        if path.name.endswith(".md"):
+            saved[key] = path
+    return saved, any_text
+
+
+def _plan_presence(plan: Mapping[str, Any]) -> tuple[list[int], set[str], set[int]]:
+    present: list[int] = []
+    present_questions: set[str] = set()
+    groups: set[int] = set()
+    for mode in plan.get("modes", {}).values():
+        present.extend(mode.get("forecast_present", []))
+        present_questions.update(mode.get("forecast_present_questions", []))
+        groups.update(mode.get("group_posts", []))
+    return present, present_questions, groups
+
+
+def repairs_needed(
+    saved: Mapping[QueueKey, Path],
+    own: Mapping[int, Sequence[str]],
+    present: set[int],
+    present_questions: set[str],
+    groups: set[int],
+) -> list[tuple[QueueKey, Path]]:
+    """The queued comments to re-post. A file whose comment is already on the post is retired (``.confirmed``)."""
+    todo: list[tuple[QueueKey, Path]] = []
+    for (pid, qid), path in saved.items():
+        if pid not in present and (qid is None or f"{pid}_{qid}" not in present_questions):
+            continue  # nothing forecast to attach the comment to yet
+        if comment_already_present(qid, path.read_text(), own.get(pid, []), group=pid in groups):
+            path.rename(path.with_suffix(".confirmed"))  # never re-posted
+            continue
+        todo.append(((pid, qid), path))
+    return todo
+
+
 def cmd_repair_comments(args: argparse.Namespace) -> int:
     token = os.environ.get(args.token_env, "")
     directory = Path(args.explanations_dir)
     if not token:
         return 0
     directory.mkdir(parents=True, exist_ok=True)
-    saved = {int(p.stem): p for p in directory.glob("*.md") if p.stem.isdigit()}
-    any_text = {int(p.name.split(".", 1)[0]) for p in directory.iterdir() if p.name.split(".", 1)[0].isdigit()}
-    plan = json.loads(Path(args.plan).read_text())
-    present: list[int] = []
-    for mode in plan.get("modes", {}).values():
-        present.extend(mode.get("forecast_present", []))
-    if not present:
+    saved, any_text = _load_queue(directory)
+    present, present_questions, groups = _plan_presence(json.loads(Path(args.plan).read_text()))
+    if not present and not present_questions:
         return 0
-    own = fetch_own_comment_posts(token, args.bot_user_id)
-    orphans = forecast_without_comment(present, own, any_text)
+    own = fetch_own_comments(token, args.bot_user_id)
+    orphans = forecast_without_comment(present, set(own), any_text)
     for pid in orphans:
         print(f"COMMENT_MISSING_NO_TEXT: post={pid}")
-    # anything already commented is confirmed: retire its file so it is never re-posted
-    for pid, path in saved.items():
-        if pid in own:
-            path.rename(path.with_suffix(".confirmed"))
-    todo = missing_comment_posts(present, list(saved), own)
+    todo = repairs_needed(saved, own, set(present), present_questions, groups)
     posted = 0
-    for pid in todo:
-        text = saved[pid].read_text()
+    for (pid, qid), path in todo:
+        text = path.read_text()
         try:
             _request(
                 "POST",
@@ -349,11 +486,13 @@ def cmd_repair_comments(args: argparse.Namespace) -> int:
                 body={"on_post": pid, "text": text, "is_private": True, "included_forecast": True},
             )
         except Exception as exc:  # noqa: BLE001
-            print(f"COMMENT_REPAIR_FAILED: post={pid} error={type(exc).__name__}: {exc}", file=sys.stderr)
+            print(
+                f"COMMENT_REPAIR_FAILED: post={pid} question={qid} error={type(exc).__name__}: {exc}", file=sys.stderr
+            )
             continue
-        saved[pid].rename(saved[pid].with_suffix(".repaired"))
+        path.rename(path.with_suffix(".repaired"))
         posted += 1
-        print(f"COMMENT_REPAIRED: post={pid}")
+        print(f"COMMENT_REPAIRED: post={pid} question={qid}")
         time.sleep(REQUEST_SPACING_S)
     if posted != len(todo):
         return 4

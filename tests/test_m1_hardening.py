@@ -236,7 +236,10 @@ class TestCommentRetryQueue:
         assert fake.forecast_payloads[0][0]["probability_yes"] == 0.98, "validated and clipped before the POST"
         assert fake.events.count("comment") == COMMENT_POST_ATTEMPTS
         assert publish_hardening.comments_queued() == 1
-        assert (hardened_publish / "11001.md").read_text() == EXPLANATION, "left in the queue for repair-comments"
+        # QA1-11: keyed per question, the text ending in its value-free question marker
+        assert (hardened_publish / "11001_1001.md").read_text().startswith(EXPLANATION), (
+            "left in the queue for repair-comments"
+        )
 
     async def test_comment_success_confirms_the_saved_text(
         self, hardened_publish: Path, monkeypatch: pytest.MonkeyPatch
@@ -245,8 +248,8 @@ class TestCommentRetryQueue:
         monkeypatch.setattr(requests, "post", fake)
         await _binary_report(0.4).publish_report_to_metaculus(MetaculusClient(token="t"))
         assert fake.events == ["forecast", "comment"]
-        assert not (hardened_publish / "11001.md").exists()
-        assert (hardened_publish / "11001.confirmed").read_text() == EXPLANATION
+        assert not (hardened_publish / "11001_1001.md").exists()
+        assert (hardened_publish / "11001_1001.confirmed").read_text().startswith(EXPLANATION)
         assert publish_hardening.comments_queued() == 0
 
     async def test_a_failed_prediction_still_raises(
