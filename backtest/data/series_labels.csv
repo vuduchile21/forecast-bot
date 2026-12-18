@@ -1,0 +1,255 @@
+id,family,shape,series,qtype,tournament,title,note
+45293,crypto,P,BTC,numeric,minibench-2026-08-24,Bitcoin close Sep 3 CoinGecko,CoinGecko close
+45947,crypto,P,BTC,numeric,minibench-2026-10-05,Bitcoin price Oct 17,
+45289,crypto,P,BTC,numeric,minibench-2026-08-24,Bitcoin price Sep 4,
+45283,crypto,P,SOL,numeric,minibench-2026-08-24,SOL price end of Sep 2,
+45918,crypto,P,ZEC,numeric,minibench-2026-10-05,ZEC close Oct 15,
+45306,crypto,B,ETH,binary,minibench-2026-08-24,"Will Ethereum's closing price exceed $2,500 on September 4, 2026?",close exceed on date
+43593,crypto,X,BTC,binary,summer-futureeval-2026,"Will Bitcoin trade above $120,000 before August 1, 2026?",trade above before
+44560,crypto,X,SOL,binary,minibench-2026-07-13,"Will Solana (SOL) close above $85 on any day between July 11 and July 23, 2026?",close above any day
+44733,crypto,X,ETH,binary,summer-futureeval-2026,"Will the price of Ethereum exceed $2,200 at any point in August 2026?",any point in month
+45944,crypto,X,ZEC,binary,minibench-2026-10-05,"Will Zcash (ZEC) reach $2,000 or more between October 15 and October 16, 2026?",reach between
+44592,crypto,X,TAC,binary,minibench-2026-07-13,"Will TAC (TAC Protocol) close at or below $0.0020 on CoinGecko on any day from July 11 to July 23, 2026?",CoinGecko microcap
+44595,crypto,X,TAC,binary,minibench-2026-07-13,"Will TAC token close above $0.0050 on any day between July 11 and July 23, 2026?",CoinGecko microcap
+44570,fx,P,EURUSD,numeric,minibench-2026-07-13,ECB EUR/USD reference Jul 23,ECB ref
+46400,fx,P,EURPLN,numeric,minibench-2026-11-02,NBP EUR/PLN Nov 13,NBP fix
+46941,fx,P,USDRUB,numeric,fall,"What will be Russia's official US Dollar/Russian Ruble exchange rate on December 22, 2026?",CBR official
+45174,fx,P,USDBOB,numeric,summer-futureeval-2026,"What will be the Boliviano-USD exchange rate on August 31, 2026?",Boliviano
+44644,fx,P,USDSZL,numeric,summer-futureeval-2026,"What will be the US dollar's spot exchange rate with the Swazi Lilangeni on August 31, 2026?",SZL pegged to ZAR
+44574,yields,P,DGS10,numeric,minibench-2026-07-13,DGS10 Jul 23,
+43645,yields,P,DGS10,numeric,summer-futureeval-2026,What will be the ending value of the UST 10Y Yield for these biweekly periods of Q2 2026? (Jun 1 - Jun 12),
+43905,yields,P,DGS10,numeric,summer-futureeval-2026,What will be the ending value of the UST 10Y Yield for these biweekly periods of Q2 2026? (Jun 15 - Jun 26),
+46917,yields,P,DGS10,discrete,fall,What will be the ending value of the UST 10Y Yield for these biweekly periods of Q4 2026? (Dec 7 - Dec 18),
+45014,yields,X,DGS30,binary,summer-futureeval-2026,"Will the U.S. government's 30-year treasury bond remain in the ≥5% ""danger zone"" for the entire month of August 2026?",remain >=5% entire month
+46947,yields,P,JGB10,numeric,fall,"What will be the Japanese 10Y Bond Yield on December 30, 2026?",
+46914,yields,P,BAMLH0A0HYM2,discrete,fall,What will be the ending value of the ICE BofA US High Yield OAS for these biweekly periods of Q4 2026? (Dec 7 - Dec 18),HY OAS
+43642,yields,P,BAMLH0A0HYM2,numeric,summer-futureeval-2026,What will be the ending value of the ICE BofA US High Yield Option-Adjusted Spread for these biweekly periods of Q2 2026? (Jun 1 - Jun 12),HY OAS
+43903,yields,P,BAMLH0A0HYM2,numeric,summer-futureeval-2026,What will be the ending value of the ICE BofA US High Yield Option-Adjusted Spread for these biweekly periods of Q2 2026? (Jun 15 - Jun 26),HY OAS
+46635,yields,P,MORTGAGE30US,numeric,fall,"What will be the average US 30-year Fixed-Rate Mortgage on December 31, 2026?",
+44602,yields,P,OATBUND,discrete,minibench-2026-07-13,OAT-Bund 10y spread Jul 24 bps,"spread, no free daily"
+45323,equities,P,AAPL,numeric,minibench-2026-08-24,AAPL close Sep 4,
+46607,equities,P,ANT,numeric,minibench-2026-11-16,Anthropic ANT close Nov 27,
+46564,equities,P,BHIA3.SA,discrete,minibench-2026-11-16,BHIA3 close Nov 27,
+45327,equities,P,BHIA3.SA,numeric,minibench-2026-08-24,BHIA3 close on/before Sep 4,
+45893,equities,P,XU100.IS,numeric,minibench-2026-10-05,BIST 100 close Oct 16,
+45915,equities,P,FXI,numeric,minibench-2026-10-05,FXI close Oct 15,
+46563,equities,P,MGLU3.SA,numeric,minibench-2026-11-16,MGLU3 close Nov 27,
+45316,equities,P,MRNA,numeric,minibench-2026-08-24,MRNA close Sep 4,
+45298,equities,P,MU,numeric,minibench-2026-08-24,MU close Sep 3,
+46602,equities,P,NVDA,numeric,minibench-2026-11-16,NVDA close Nov 27,
+44603,equities,P,2408.TW,numeric,minibench-2026-07-13,Nan Ya Tech 2408.TW close Jul 24,
+46576,equities,P,^IXIC,numeric,minibench-2026-11-16,Nasdaq Composite close Nov 27,
+45282,equities,P,^GSPC,discrete,minibench-2026-08-24,S&P 500 close Sep 4,
+46567,equities,P,^BVSP,numeric,minibench-2026-11-16,Ibovespa close Nov 26,
+46595,equities,P,SPCX,numeric,minibench-2026-11-16,SpaceX SPCX close Nov 27,
+45933,equities,P,XTND,numeric,minibench-2026-10-05,XTND close Oct 15,
+46772,equities,P,MRNA,numeric,fall,"What will Moderna's closing stock price be on December 31, 2026?",
+43981,equities,P,SPCX,numeric,summer-futureeval-2026,What will SpaceX's stock price be at the end of August 2026?,
+45929,equities,B,DAL,binary,minibench-2026-10-05,"Will Delta Air Lines (DAL) stock close above $85.00 on October 15, 2026?",
+45269,equities,B,SPCX,binary,minibench-2026-08-24,"Will SpaceX (SPCX) close at or above $140 on September 3, 2026?",
+46592,equities,B,MSTR,binary,minibench-2026-11-16,"Will Strategy (MSTR) close below $100 on Friday, November 27, 2026?",
+45173,equities,P,^GSPC,numeric,summer-futureeval-2026,"What will be the percentage change in the S&P 500 from close of Aug 26, 2026 to open of Aug 31, 2026?",pct change close->open
+43700,equities,P,BAYN.DE,numeric,summer-futureeval-2026,What will be the day over day percentage change in Bayer's stock price following the Monsanto Company v. John L. Durnell decision?,day-over-day pct change
+44564,equities,X,NVDA,binary,minibench-2026-07-13,"Will NVIDIA (NVDA) close above $225 on any trading day from July 20 to July 24, 2026?",any trading day
+46828,equities,X,^IXIC,binary,fall,"Will the NASDAQ close below 22,000 during December 2026?",during December
+46831,equities,X,ANT,binary,fall,"Will Anthropic's share price fall below $65 before December 22, 2026?",before date
+45926,equities,X,^GSPC,binary,minibench-2026-10-05,"Will the S&P 500 set a new record closing high on October 15 or October 16, 2026?",new record close
+45868,equities,X,^VIX,numeric,fall,"What will be the highest intraday value of the VIX between October 1 and December 24, 2026?",highest intraday
+45019,equities,X,^VIX,numeric,summer-futureeval-2026,What will be the highest intraday value of the VIX in August 2026?,highest intraday
+43648,equities,X,^VIX,numeric,summer-futureeval-2026,What will be the maximum intraday value of the VIX over these biweekly periods in Q2 2026? (Jun 1 - Jun 12),max intraday
+43904,equities,X,^VIX,numeric,summer-futureeval-2026,What will be the maximum intraday value of the VIX over these biweekly periods in Q2 2026? (Jun 15 - Jun 26),max intraday
+46920,equities,X,^VIX,numeric,fall,What will be the maximum intraday value of the VIX over these biweekly periods in Q4 2026? (Dec 7 - Dec 18),max intraday
+44648,equities,X,SPCX,numeric,summer-futureeval-2026,What will be the highest stock price of SpaceX in August 2026?,highest
+44179,equities,X,SPCX,numeric,summer-futureeval-2026,What will be the highest stock price of SpaceX in July 2026?,highest
+44650,equities,X,SPCX,numeric,summer-futureeval-2026,What will be the lowest stock price of SpaceX in August 2026?,lowest
+44202,equities,X,SPCX,numeric,summer-futureeval-2026,What will be the lowest stock price of SpaceX in July 2026?,lowest
+46184,equities,X,NVDA,numeric,fall,"What will be the all-time highest close price of NVDA before January 1, 2027?",all-time highest close
+45905,commodities,P,AAA_GAS,numeric,minibench-2026-10-05,AAA regular gas Oct 15,AAA daily
+44939,commodities,P,AAA_GAS,numeric,summer-futureeval-2026,"What will be the average gas price in the U.S. on August 17, 2026?",
+45960,commodities,P,AAA_GAS,numeric,fall-futureeval-2026,"What will the United States national average gas price be on November 3, 2026?",
+46395,commodities,B,AAA_GAS,binary,minibench-2026-11-02,"Will the AAA national average regular gasoline be below $4.05 per gallon on November 13, 2026?",
+46817,commodities,X,AAA_GAS,binary,fall,"Will the price of regular unleaded gas in the U.S. fall below $3.40 a gallon before Christmas 2026, according to AAA?",fall below before
+46057,commodities,X,AAA_GAS,binary,fall-futureeval-2026,"Will the price of regular unleaded gas in the U.S. reach $5 a gallon before election day 2026, according to AAA?",reach before
+44810,commodities,X,AAA_GAS,binary,summer-futureeval-2026,"Will gas prices in the U.S. reach a new all-time high before September 6, 2026?",new all-time high
+45044,commodities,P,DIESEL_LA,numeric,summer-futureeval-2026,"What will be the average price of diesel in the lower Atlantic U.S. on August 31, 2026?",EIA weekly
+46291,commodities,P,DIESEL_LA,numeric,fall,"What will be the average price of diesel in the lower Atlantic U.S. on December 28, 2026?",EIA weekly
+45899,commodities,P,ZW=F,numeric,minibench-2026-10-05,CBOT Dec wheat settle Oct 15,wheat settle
+44605,commodities,P,BZ=F,numeric,minibench-2026-07-13,Front-month Brent settle Jul 24,Brent settle
+45912,commodities,P,BZ=F,numeric,minibench-2026-10-05,Front-month Brent settle Oct 16,Brent settle
+44619,commodities,P,BZ=F,numeric,summer-futureeval-2026,"What will be the price of Brent crude on August 28, 2026?",Brent price
+46601,commodities,B,BZ=F,binary,minibench-2026-11-16,Will front-month ICE Brent (Jan 2027) settle above $100.00 on 27 November 2026?,settle above on date
+44937,commodities,B,BZ=F,binary,summer-futureeval-2026,"Will the price of Brent crude oil futures close below $100 on August 17, 2026?",close below on date
+46207,commodities,X,BZ=F,binary,fall,Will the Brent crude futures price reach at least $130 per barrel in the final quarter of 2026?,reach in quarter
+43661,commodities,X,DCOILBRENTEU,binary,summer-futureeval-2026,"Will the EIA/FRED daily Brent crude spot price reach at least $130 per barrel before September 1, 2026?",reach before
+44431,commodities,X,HG=F,numeric,summer-futureeval-2026,What will be the highest price of copper futures in August 2026?,highest copper futures
+45267,commodities,P,DRAM,numeric,minibench-2026-08-24,DRAMeXchange DDR5 16Gb spot avg Sep 4,no free history
+45268,commodities,P,DRAM,discrete,minibench-2026-08-24,TrendForce DDR4 8Gb spot avg Sep 3,no free history
+45284,commodities,P,DRAM,numeric,minibench-2026-08-24,TrendForce DDR5 16Gb spot avg Sep 3,no free history
+44606,commodities,B,DRAM,binary,minibench-2026-07-13,"Will the DDR5 16Gb spot session average exceed $55 on DRAMeXchange around July 24, 2026?",no free history
+45270,commodities,B,DRAM,binary,minibench-2026-08-24,"Will the DDR5 16Gb spot session average be higher on September 4, 2026 than on August 21, 2026?",no free history
+46424,commodities,P,USDA_EGGS,discrete,minibench-2026-11-02,USDA AMS national wholesale white Large eggs Nov 13 cents/doz,MyMarketNews key
+44401,commodities,P,WB_SULPHUR,numeric,summer-futureeval-2026,What will be the World Bank monthly price of liquid sulphur (Tampa) for Q3 2026?,monthly pink sheet
+43722,commodities,P,WB_SULPHUR,numeric,summer,What will be the World Bank monthly price of liquid sulphur in June 2026?,monthly pink sheet
+46371,commodities,P,AGSI,numeric,minibench-2026-11-02,EU gas storage filling level gas day Nov 12,"EU gas storage, key"
+46767,space_weather,X,SILSO,binary,fall,Will the Sun have a spotless day during December 2026?,spotless day in month
+46354,earthquakes,X,USGS,discrete,fall,What will be the highest earthquake magnitude recorded during December 2026?,largest magnitude in month
+44593,launches,C,LL2:falcon,discrete,minibench-2026-07-13,Falcon 9/Heavy launches Jul 12-24,
+45273,launches,C,LL2:falcon,discrete,minibench-2026-08-24,Falcon-family orbital launches Sep 3-4,
+44577,launches,C,LL2:spacex,discrete,minibench-2026-07-13,SpaceX orbital launches Jul 1-23,
+45286,launches,Y,LL2:falcon,discrete,minibench-2026-08-24,Falcon launches 2026 YTD as of Sep 3,YTD
+45292,launches,C,LL2:jiuquan,binary,minibench-2026-08-24,"Will an orbital launch occur from Jiuquan on September 3, 2026 (UTC)?",binary any launch on day
+46408,econ,P,AR_CPI,discrete,minibench-2026-11-02,Argentina INDEC MoM CPI Oct 2026,
+46580,econ,P,IPCA15,discrete,minibench-2026-11-16,Brazil IPCA-15 MoM Nov 2026,
+46598,econ,P,FR_CPI,discrete,minibench-2026-11-16,France provisional CPI YoY Nov 2026,
+46385,econ,P,IN_CPI,numeric,minibench-2026-11-02,India CPI YoY Oct 2026,
+46387,econ,P,JP_CGPI,discrete,minibench-2026-11-02,Japan CGPI YoY Oct 2026,
+46405,econ,P,NZ_ECT,discrete,minibench-2026-11-02,NZ electronic card transactions SA MoM Oct 2026,
+46374,econ,P,UK_GDP,discrete,minibench-2026-11-02,ONS UK GDP Q3 2026 QoQ first estimate,
+46416,econ,P,PL_GDP,discrete,minibench-2026-11-02,Poland Q3 2026 flash GDP growth,
+46380,econ,P,RU_GDP,discrete,minibench-2026-11-02,Rosstat prelim Russia Q3 2026 GDP YoY,
+46379,econ,P,RS_CPI,discrete,minibench-2026-11-02,Serbia CPI YoY Oct 2026,
+46572,econ,P,TOKYO_CPI,discrete,minibench-2026-11-16,Tokyo core CPI YoY Nov 2026,
+45303,econ,P,PAYEMS,numeric,minibench-2026-08-24,US NFP change Aug 2026 (k),
+46418,econ,P,PPI,discrete,minibench-2026-11-02,US PPI ex food energy trade services MoM Oct 2026,
+46378,econ,P,PPI,discrete,minibench-2026-11-02,US PPI final demand MoM Oct 2026,
+45326,econ,P,USGOVT,numeric,minibench-2026-08-24,US govt employment change Aug 2026 (k),
+45320,econ,P,UNRATE,discrete,minibench-2026-08-24,US unemployment rate Aug 2026,
+46396,econ,P,POULTS,numeric,minibench-2026-11-02,USDA NASS turkey poults placed Oct 2026 (thousand),
+45206,econ,P,PAYEMS,discrete,summer-futureeval-2026,How many jobs will the U.S. economy add in August 2026?,
+44424,econ,P,PAYEMS,discrete,summer-futureeval-2026,How many jobs will the U.S. economy add in July 2026?,
+46496,econ,P,PAYEMS,discrete,fall-futureeval-2026,How many jobs will the U.S. economy add in November 2026?,
+46005,econ,P,PAYEMS,discrete,fall-futureeval-2026,How many jobs will the U.S. economy add in October 2026?,
+44796,econ,P,UNRATE,numeric,summer-futureeval-2026,What will the seasonally adjusted U-3 unemployment rate be in the United States in August 2026?,
+44968,econ,P,AU_UNRATE,numeric,summer-futureeval-2026,What will the seasonally adjusted unemployment rate be in Australia for July 2026?,
+43658,econ,P,HOUST,numeric,summer-futureeval-2026,"What will the U.S. seasonally adjusted annual rate (SAAR) of total privately-owned housing starts be for July 2026, in thousands of units?",
+43659,econ,P,HOUST,numeric,summer-futureeval-2026,What will the U.S. seasonally adjusted annual rate of housing starts be in July 2026?,
+44797,econ,P,CSUSHPISA,numeric,summer-futureeval-2026,What will be the seasonally adjusted S&P/Case-Shiller US National Home Price Index for June 2026?,
+43919,econ,P,AHE,discrete,summer-futureeval-2026,What will be the rise in average hourly earnings for all employees on U.S. private nonfarm payrolls from June 2026 to July 2026?,
+47042,econ,P,TR_CONF,discrete,fall,What will Turkey's Consumer Confidence Index be for December 2026?,
+44390,econ,P,RU_GDP,discrete,summer-futureeval-2026,What will be Russia's annual GDP growth rate for Q2 2026?,
+43608,econ,B,CPIU_YOY,binary,summer-futureeval-2026,Will the July 2026 U.S. CPI-U 12-month inflation rate be at least 4.0%?,
+43716,econ,B,UMCSENT,binary,summer-futureeval-2026,Will the June 2026 University of Michigan Consumer Sentiment number be greater than it was for May 2026?,
+44127,econ,B,UA_CPI,binary,summer-futureeval-2026,Will Ukraine's inflation rate decrease to below 8.0% for July 2026?,
+44425,econ,B,FAO_FPI,binary,summer-futureeval-2026,Will the FAO Food Price Index reach a new yearly high for July 2026?,
+46946,econ,B,KR_EXPORTS,binary,fall,Will South Korea export more than US$75 billion in goods in the first 20 days of December 2026?,
+46406,econ,P,EIA_CRUDE,numeric,minibench-2026-11-02,EIA weekly change US commercial crude inventories week ending Nov 6 (kbbl),
+45311,econ,P,EIA_NG,discrete,minibench-2026-08-24,EIA weekly nat gas storage change wk ending Aug 28 Bcf,
+44206,econ,P,SPR,numeric,summer-futureeval-2026,How many barrels of oil will be in the US Strategic Petroleum Reserve at the end of the second week of August 2026?,
+45069,econ,P,RIGS,discrete,summer-futureeval-2026,"How many active US drilling rigs will there be for the week ending August 28, 2026?",
+44172,econ,P,RIGS,discrete,summer-futureeval-2026,"How many active US drilling rigs will there be for the week ending July 31, 2026?",
+44720,econ,P,CBP,numeric,summer-futureeval-2026,How many southwest land border encounters will be reported by US Customs and Border Protection for July 2026?,
+44199,econ,P,CBP,numeric,summer-futureeval-2026,How many southwest land border encounters will be reported by US Customs and Border Protection for June 2026?,
+46934,econ,B,CBP,binary,fall-futureeval-2026,Will USCBP report greater than 11 thousand southwest border encounters for November 2026?,
+45041,econ,P,NTTO,numeric,summer-futureeval-2026,How many foreign visitors will fly to the United States in August 2026?,
+44177,econ,P,NTTO,numeric,summer-futureeval-2026,How many foreign visitors will fly to the United States in July 2026?,
+44128,econ,P,NTTO,numeric,summer-futureeval-2026,How many foreign visitors will fly to the United States in June 2026?,
+44455,econ,P,FIJI,numeric,summer-futureeval-2026,How many visitor arrivals will the government of Fiji report for July 2026?,
+44123,econ,P,FIJI,numeric,summer-futureeval-2026,How many visitor arrivals will the government of Fiji report for June 2026?,
+46060,econ,P,POLA,numeric,fall-futureeval-2026,What will be the Port of Los Angeles's total container volume during October 2026?,
+46628,econ,P,TSA,numeric,fall,What will be the total TSA checkpoint passenger volumes during December 2026?,
+43629,econ,P,TARIFF,numeric,summer,What will be the average tariff on goods entering the United States for Q2 2026?,
+46282,econ,P,GPR,numeric,fall-futureeval-2026,What will be the Caldara–Iacoviello Geopolitical Risk Index for November 2026?,
+45913,econ,P,RU_AI95,discrete,minibench-2026-10-05,Rosstat AI-95 retail price mid-Oct RUB/l,
+46609,counts,Y,CDC_MEASLES,numeric,minibench-2026-11-16,"How many confirmed U.S. measles cases for 2026 will CDC report in its November 27, 2026 update?",
+46582,counts,Y,CDC_MEASLES_DEATHS,discrete,minibench-2026-11-16,CDC 2026 measles deaths as of Nov 26,
+46577,counts,Y,MX_MEASLES,numeric,minibench-2026-11-16,Mexico cumulative confirmed measles Nov 26,
+45950,counts,Y,PE_MEASLES,numeric,minibench-2026-10-05,Peru CDC-MINSA confirmed measles 2026 mid-Oct,
+46616,counts,Y,WI_MEASLES,numeric,minibench-2026-11-16,Wisconsin DHS confirmed measles cases 2026 as of Nov 27,
+46411,counts,C,BD_MEASLES,numeric,minibench-2026-11-02,Bangladesh DGHS new suspected measles cases 24h to Nov 13,
+46390,counts,Y,BD_MEASLES,discrete,minibench-2026-11-02,Bangladesh cumulative measles deaths Nov 12,
+46617,counts,Y,CO_DENGUE,numeric,minibench-2026-11-16,What 2026 cumulative dengue case count will Colombia's INS report in the latest weekly bulletin on or before 27 November 2026?,
+44581,counts,Y,EBOLA,numeric,minibench-2026-07-13,DRC cumulative confirmed Ebola cases per WHO DON by Jul 23,
+44597,counts,Y,EBOLA,discrete,minibench-2026-07-13,ECDC cumulative Ebola deaths DRC/Uganda late-July CDTR,
+45280,counts,Y,EBOLA,numeric,minibench-2026-08-24,WHO DON cumulative confirmed Ebola deaths DRC as of Sep 4,
+43663,counts,Y,EBOLA,numeric,summer-futureeval-2026,"How many laboratory-confirmed Ebola (Bundibugyo virus) cases will WHO report in the Democratic Republic of the Congo by September 1, 2026?",
+45313,counts,Y,CYCLO,numeric,minibench-2026-08-24,CDC 2026 domestic cyclosporiasis cases,
+44688,counts,Y,CYCLO,numeric,summer-futureeval-2026,"How many U.S. cases of cyclosporiasis will occur in the 2026 season before September 1, 2026, according to the CDC?",
+44804,counts,Y,CYCLO,discrete,summer-futureeval-2026,"What will be the total number of global cyclosporiasis hospitalizations before September 2026, according to the CDC?",
+45892,counts,P,WNV,discrete,minibench-2026-10-05,ECDC countries with local WNV cases mid-Oct,
+45318,counts,Y,WNV,discrete,minibench-2026-08-24,EODY Greece cumulative WNV deaths ~Sep 2,
+45920,counts,Y,WNV,discrete,minibench-2026-10-05,RIVM NL West Nile confirmed cases mid-Oct,
+46398,counts,P,FLUVIEW,discrete,minibench-2026-11-02,CDC FluView wk44 pct flu positive clinical labs,
+46931,counts,P,UK_FLU,numeric,fall,"What will be the weekly overall influenza hospital admission rate in England for week commencing December 21, 2026?",
+44599,counts,P,JP_HFMD,numeric,minibench-2026-07-13,Japan HFMD cases per sentinel wk27,
+46401,counts,Y,H5N1,discrete,minibench-2026-11-02,WSDA H5N1 dairy herds as of Nov 12,
+45281,counts,Y,STORMS,discrete,minibench-2026-08-24,Atlantic named storms by Sep 5,
+44583,counts,Y,STORMS,discrete,minibench-2026-07-13,EPAC named storms through Jul 23,
+45965,counts,Y,STORMS,discrete,fall-futureeval-2026,How many named storms will there be in the 2026 Atlantic Hurricane Season?,
+46618,counts,Y,STORMS,discrete,minibench-2026-11-16,How many storms will UK-Ireland-Netherlands group have named by end of 28 November 2026?,
+46203,counts,C,MASS_SHOOTINGS,discrete,fall-futureeval-2026,How many mass shootings will the U.S. experience in November 2026?,
+45958,counts,C,MASS_SHOOTINGS,discrete,fall-futureeval-2026,How many mass shootings will the U.S. experience in October 2026?,
+46481,counts,C,EO,discrete,fall,How many executive orders will the US president sign during December 2026?,
+46562,counts,C,TRUTH_POSTS,discrete,minibench-2026-11-16,Trump Truth Social posts Nov 26 ET,
+46381,counts,C,DRONES,numeric,minibench-2026-11-02,Drones Russia launched night 12-13 Nov per Ukraine AF,
+46604,counts,C,DRONES,numeric,minibench-2026-11-16,Russia drones overnight 26-27 Nov,
+46386,counts,C,HORMUZ,discrete,minibench-2026-11-02,Hormuz commercial crossings Nov 12,
+46579,counts,C,HORMUZ,discrete,minibench-2026-11-16,hormuz.now AIS crossings Nov 26,
+44601,counts,C,HORMUZ,discrete,minibench-2026-07-13,IMF PortWatch Hormuz transit calls Jul 19,
+44579,counts,C,UKMTO,discrete,minibench-2026-07-13,UKMTO attack incidents Hormuz/GoO/PG Jul 11-24,
+46052,counts,C,ADIZ,discrete,fall-futureeval-2026,"How many daily average PLA incursions into Taiwan's ADIZ will occur for the week of October 19-25, 2026?",
+44647,counts,C,AI_HALLU,discrete,summer-futureeval-2026,How many cases will Damien Charlotin's AI Hallucination Cases database record for the first half of August 2026?,
+44727,counts,C,AI_HALLU,discrete,summer-futureeval-2026,How many cases will Damien Charlotin's AI Hallucination Cases database record for the second half of August 2026?,
+44466,counts,Y,LAWSUITS,discrete,summer-futureeval-2026,"How many lawsuits will have been filed against the Trump Administration according to the JustSecurity tracker on August 31, 2026?",
+45278,counts,P,OVD,numeric,minibench-2026-08-24,OVD-Info political prisoners counter Sep 3,
+43923,counts,Y,IOM,numeric,summer-futureeval-2026,How many migrant missing and dead in the Mediterranean will the IOM Missing Migrants Project record before September 2026?,
+46294,counts,Y,IOM,binary,fall,"Will the IOM Missing Migrants Project record at least 2,500 Mediterranean migrant deaths in 2026?",
+46820,counts,C,CVE,numeric,fall,"How many distinct critical CVEs will Epoch AI report as published in the December 8–21, 2026 time period?",
+44213,counts,C,ARXIV,numeric,summer-futureeval-2026,How many papers submitted to arXiv in July and August 2026 will mention agentic reinforcement learning in their abstracts?,
+46292,counts,C,ARXIV,numeric,fall,How many papers submitted to arXiv in Nov and Dec 2026 will mention agentic reinforcement learning in their abstracts?,
+43802,counts,P,METACULUS,numeric,summer-futureeval-2026,"How many public predictions will Metaculus have on September 1, 2026?",
+43922,counts,X,WIKI_ARTICLES,binary,summer-futureeval-2026,"Will the English Wikipedia have at least 7,235,000 articles before September 1, 2026?",
+45301,counts,P,HF_MODELS,numeric,minibench-2026-08-24,Hugging Face public models Sep 3 (M),
+45275,counts,P,STARLINK_IN_ORBIT,numeric,minibench-2026-08-24,Starlink sats in orbit Sep 3 McDowell,
+44571,counts,Y,NIFC_ACRES,numeric,minibench-2026-07-13,NIFC YTD acres burned Jul 24 (M),
+44590,counts,P,NIFC_FIRES,discrete,minibench-2026-07-13,NIFC large active wildfires Jul 24,
+44803,counts,Y,EFFIS,numeric,summer-futureeval-2026,"What will be the weekly cumulative burnt areas (ha) from forest fires in the EU on August 26, 2026?",
+43924,counts,Y,ACE,numeric,summer-futureeval-2026,"What will be the Accumulated Cyclone Energy of the 2026 Atlantic hurricane season on September 1, 2026?",
+46465,counts,P,ROBOTAXI,numeric,fall-futureeval-2026,"How many miles driven autonomously will Tesla Robotaxi have driven as of December 1, 2026?",
+45050,counts,Y,TRUEUP,numeric,summer-futureeval-2026,"As of September 2, 2026, how many people will be impacted by tech layoffs according to TrueUp?",
+44566,weather,X,DEATH_VALLEY,numeric,minibench-2026-07-13,Death Valley max temp Jul 11-23 F,max temp window
+45290,weather,P,ERA5_SAT,numeric,minibench-2026-08-24,ERA5 daily global mean SAT Sep 3,Climate Reanalyzer
+46619,weather,X,COOPS_9410230,numeric,minibench-2026-11-16,Highest observed water level (ft MLLW) La Jolla 9410230 Nov 26-27 2026,highest water level
+45909,weather,X,COOPS_9410230,binary,minibench-2026-10-05,"Will La Jolla's tide gauge record observed water level above 6.0 ft MLLW on October 15 or 16, 2026?",
+46597,weather,X,NDBC_46026,discrete,minibench-2026-11-16,Max significant wave height NDBC 46026 Nov 26 m,
+46594,weather,Y,CDEC_8STA,numeric,minibench-2026-11-16,Northern Sierra 8-station index Nov 26 WYTD in,
+44565,weather,P,CONAGUA,numeric,minibench-2026-07-13,Conagua El Palmito dam fill pct Jul 23,
+46937,weather,P,OKEECHOBEE,numeric,fall,"What will Lake Okeechobee's daily stage be on December 21, 2026?",
+46826,weather,P,LAKE_MEAD,numeric,fall,What will be Lake Mead's elevation at the end of 2026?,
+46340,weather,P,LAKE_MEAD,numeric,fall-futureeval-2026,What will be Lake Mead's elevation at the end of November 2026?,
+46342,weather,P,PARAGUAY_RIVER,numeric,fall-futureeval-2026,"What will be the Paraguay River level at Asunción on December 1, 2026?",
+46759,weather,P,PARAGUAY_RIVER,discrete,fall,"What will be the Paraguay River level at Asunción on December 31, 2026?",
+45955,weather,P,GATUN,discrete,fall-futureeval-2026,"What will be the official water level of Panama's Gatun Lake on October 31, 2026?",
+46634,weather,P,GREAT_SALT_LAKE,discrete,fall,"What will be the water level of the Great Salt Lake on December 31, 2026?",
+45045,weather,P,RHINE_KAUB,discrete,summer-futureeval-2026,"What will be the water level of the Rhine river, according to the Kaub gauging station, on September 1, 2026?",
+46275,weather,Y,CENTRAL_PARK_SNOW,discrete,fall,How many inches of snow will fall in Central Park in December 2026?,
+46948,weather,C,RAIN_DAYS,discrete,fall,How many days will Colorado City experience rain during the last 10 days of 2026?,
+46761,weather,X,SUMMIT_TEMP,numeric,fall,"What will be the lowest temperature at Summit, Greenland during December 2026?",
+46943,weather,P,SNOW_COVER,numeric,fall,What percentage of the contiguous United States will have snow cover on Christmas Day 2026?,
+46819,weather,P,DELHI_AQI,numeric,fall,"What will be the average air quality index in Delhi on December 20, 2026?",
+45324,weather,P,NINO34_WEEKLY,discrete,minibench-2026-08-24,Weekly Nino 3.4 anomaly week centered Sep 2,
+46471,weather,P,ONI,discrete,fall-futureeval-2026,What will the September-November 2026 El Niño index be?,
+46194,weather,B,ONI,binary,fall-futureeval-2026,Will the August-October 2026 El Niño index be 2.10°C or higher?,
+45009,weather,B,ERA5_MONTH,binary,summer-futureeval-2026,"Will August 2026 be the warmest August on record, according to Copernicus?",
+44112,weather,B,ERA5_MONTH,binary,summer-futureeval-2026,"Will July 2026 be the warmest July on record, according to Copernicus?",
+46286,weather,B,ERA5_MONTH,binary,fall-futureeval-2026,"Will November 2026 be the warmest November on record, according to Copernicus?",
+44807,weather,X,DEATH_VALLEY,binary,summer-futureeval-2026,Will Death Valley hit 125 degrees in August 2026?,
+46053,weather,B,USDM,binary,fall-futureeval-2026,"Will under 58% of the contiguous U.S. be in drought on October 27, 2026?",
+46606,other,P,FEAR_GREED,discrete,minibench-2026-11-16,Crypto Fear & Greed Nov 27,alternative.me
+45907,other,P,FEAR_GREED,discrete,minibench-2026-10-05,Crypto Fear & Greed Oct 16,
+46293,other,P,BTC_HASHRATE,numeric,fall,"What will be Bitcoin's hash rate on December 31, 2026?",
+45285,other,P,ALTSEASON,discrete,minibench-2026-08-24,CMC Altcoin Season Index Sep 3,
+45902,other,P,BTC_ETF_FLOWS,numeric,minibench-2026-10-05,US spot BTC ETF cumulative net inflow Oct 15 $B,
+45304,other,C,BTC_ETF_FLOWS,numeric,minibench-2026-08-24,US spot BTC ETF net flow Sep 1-4 $M,
+45319,other,X,BTC_ETF_FLOWS,binary,minibench-2026-08-24,"Will US spot BTC ETFs record a single-day net inflow > $500M on any day Aug 31 - Sep 7, 2026?",
+44558,other,P,DEFILLAMA,numeric,minibench-2026-07-13,Solana tokenized RWA value Jul 23 $B,
+44563,other,P,DEFILLAMA,numeric,minibench-2026-07-13,TAC chain DeFi TVL Jul 23 $k,
+46345,other,P,SPARK_SPREAD,numeric,fall-futureeval-2026,"What will be New England's spark spread on December 1, 2026?",
+46478,other,P,AAII,numeric,fall,What will be the bull-bear spread in the final AAII Sentiment Survey of 2026?,
+44705,other,B,STATCOUNTER,binary,summer-futureeval-2026,Will the desktop market share of Linux exceed 8% in August 2026?,
+45047,other,P,OCHA_FTS,discrete,summer-futureeval-2026,"What percentage of the total requirements of the 2026 Escalation of Hostilities in the Occupied Palestinian Territory Flash Appeal 2026 will be funded on September 2, 2026?",
+45046,other,P,OCHA_FTS,discrete,summer-futureeval-2026,"What percentage of the total requirements of the 2026 Lebanon Flash Appeal will be funded on September 2, 2026?",
+44726,other,P,BSKY,numeric,summer-futureeval-2026,"How many daily likers will there be on Bluesky on August 31, 2026?",
+46204,other,P,POWERBALL,numeric,fall,"What will be the Powerball Advertised Jackpot on December 31, 2026?",
+46469,launches,C,LL2:falcon,multiple_choice,fall-futureeval-2026,How many Falcon 9 or Falcon Heavy orbital launches will SpaceX have in the second half of November 2026?,
+45959,launches,C,LL2:falcon,multiple_choice,fall-futureeval-2026,How many Falcon 9 or Falcon Heavy orbital launches will SpaceX have in the second half of October 2026?,
+43719,yields,P,MORTGAGE30US,multiple_choice,summer-futureeval-2026,"What will be the average 30-year fixed rate mortgage for the week ending August 27, 2026?",

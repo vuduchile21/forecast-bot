@@ -52,6 +52,9 @@ from ._core import core
 from .classifier import Parse, classify
 from .leakguard import LeakGuard
 from .models import (
+    MARKET_SOURCES,
+    market_kwargs,
+    filter_launches,
     Defer,
     build_forecast,
     cdf_size,
@@ -224,7 +227,25 @@ CHANGE_FAMILIES = {
 
 
 def _steps(kind: str, days: int) -> int:
+    if kind == "week":
+        return max(1, round(days / 7))
     return days if kind == "cal" else max(1, round(days * 5 / 7))
+
+
+MARKET_FAMILIES = {"equity", "commodity", "rates", "fx"}
+
+
+def _market_g2a_series(family: str, parses: list[Parse]) -> list[tuple[str, dict, str, str]]:
+    """(source, kwargs, transform, kind) per distinct series the class scored; gold:spot uses its GC=F proxy."""
+    out: dict[str, tuple[str, dict, str, str]] = {}
+    for p in parses:
+        ms = p.market
+        if ms is not None:
+            kind = "week" if ms.calendar == "weekly" else "bday"
+            out[ms.series_id] = (MARKET_SOURCES[ms.prefix], market_kwargs(ms.prefix, ms.symbol), ms.transform, kind)
+        elif family == "gold" and p.series_id == "gold:spot":
+            out["gold:spot"] = ("yahoo", {"symbol": "GC=F"}, "log", "bday")
+    return [out[k] for k in sorted(out)]
 
 
 def _g2a_change(
@@ -282,7 +303,29 @@ def run_g2a(
     n_eff = 0.0
     p0 = parses[0]
     try:
-        if family in CHANGE_FAMILIES:
+        market = _market_g2a_series(family, parses) if family in MARKET_FAMILIES | {"gold"} else []
+        if market:
+            per = max(1, n // len(market))
+            for src, kw, transform, kind in market:
+                hist_n = 260 if kind == "week" else 1260
+                look = timedelta(days=span_days + (7 * hist_n if kind == "week" else int(hist_n * 1.5)) + 30)
+                v = np.array([o.value for o in f.series(src, look, **kw)])
+                span_obs = span_days // 7 if kind == "week" else int(span_days * 5 / 7)
+                u_, ne = _g2a_change(
+                    v,
+                    transform=transform,
+                    anchor=1,
+                    kind=kind,
+                    hist_n=hist_n,
+                    n=per,
+                    rng=rng,
+                    override=override,
+                    parse=p0,
+                    span_obs=span_obs,
+                )
+                us += u_
+                n_eff += ne
+        elif family in CHANGE_FAMILIES:
             src, transform, anchor, kind, hist_n = CHANGE_FAMILIES[family]
             if family == "crypto":
                 products = sorted({p.series_id.split(":")[1] for p in parses if p.series_id})
@@ -345,8 +388,10 @@ def run_g2a(
                 us.append(lo + (hi - lo) * rng.random())
         elif family in ("launches", "usgs_count"):
             groups: list[tuple[str, dict]] = []
+            scopes: list = []
             if family == "launches":
                 groups = [("ll2_launches", {})]
+                scopes = sorted({p.launch for p in parses if p.launch is not None}, key=lambda sc: sc.label) or [None]
                 span = (
                     365  # LL2 allows 15 req/h: one year of as_of dates (2 years of data) keeps the pull under an hour
                 )
@@ -359,8 +404,12 @@ def run_g2a(
                 groups = [("usgs", dict(lat=a, lon=b, radius_km=c, min_mag=d)) for a, b, c, d in sorted(locs)]
                 span = span_days
             per = max(1, n // max(1, len(groups)))
-            for src, kw in groups:
+            jobs = [(src, kw, sc) for src, kw in groups for sc in (scopes or [None])]
+            per = max(1, n // max(1, len(jobs)))
+            for src, kw, sc in jobs:
                 obs = f.series(src, timedelta(days=span + 365 + 15), **kw)
+                if src == "ll2_launches":
+                    obs = filter_launches(obs, sc)  # calibrate the scope the questions count
                 end = now.replace(hour=0, minute=0, second=0, microsecond=0)
                 total = span + 365 + 14
                 daily = daily_counts(obs, end, total)
@@ -626,7 +675,37 @@ def render_markdown(res: dict) -> str:
         L.append("")
     L.append(RESIDUAL_LEAKAGE)
     L.append("")
+    L += per_question_lines(res["records"])
     return "\n".join(L)
+
+
+def per_question_lines(recs: list[dict]) -> list[str]:
+    """Every classified question with its outcome and quant result. All are RESOLVED (chair decision 3)."""
+    rows = [r for r in recs if r.get("series_id")]
+    if not rows:
+        return []
+    L = [
+        "## Per-question detail (classified, resolved questions only)",
+        "",
+        "| post | class | series | type | outcome | result | q05 / q50 / q95 or P(yes) | PIT | Δ pts | title |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in sorted(rows, key=lambda x: (str(x.get("family")), str(x.get("post_id")))):
+        if "score_quant" in r:
+            res_ = "scored"
+            q = r.get("q05_q50_q95")
+            val = f"{r['p_quant']:.3f}" if "p_quant" in r else (" / ".join(f"{x:.4g}" for x in q) if q else "")
+        else:
+            res_ = r.get("skip", "")
+            val = (r.get("skip_detail") or "; ".join(r.get("parse_notes") or []))[:80]
+        dk = next((k for k in r if k.startswith("delta_") and k.endswith("_points")), None)
+        L.append(
+            f"| {r.get('post_id')} | {r.get('family')} | {r.get('series_id')} | {r.get('type')} | {r.get('resolution')} | "
+            f"{res_} | {val} | {_f(r.get('pit'), 3) if 'pit' in r else ''} | {_f(r.get(dk), 1) if dk else ''} | "
+            f"{str(r.get('title') or '')[:70].replace('|', '/')} |"
+        )
+    L.append("")
+    return L
 
 
 def write_outputs(res: dict, out_dir: Path) -> tuple[Path, Path]:

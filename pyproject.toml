@@ -246,6 +246,8 @@ max-nested-blocks = 4
 # M2 classifier/forecaster are spec tables (03b 1.2-1.3, section 3) walked branch by branch per series.
 "metaculus_bot/quant/classifier.py" = ["C901", "PLR0912", "PLR0914", "PLR0915", "PLR0911", "E501"]
 "metaculus_bot/quant/forecaster.py" = ["C901", "PLR0912", "PLR0914", "PLR0915", "E501"]
+"metaculus_bot/quant/series_patterns.py" = ["C901", "PLR0912", "E501"]
+"backtest/recall.py" = ["T201"]  # a CLI that prints the recall table
 # tony-bot fork: the G2 backtest harness (commit 46bf216) was ported from the panel's tree and left
 # `ruff check .` red in ci.yaml. Structure and style rules are waived for it, as for the panel's math above;
 # the harness's correctness is pinned by backtest/tests, which now run in CI (chair decision 17).

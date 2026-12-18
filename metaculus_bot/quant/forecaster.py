@@ -56,11 +56,16 @@ FRESHNESS: dict[str, timedelta] = {
     "kp": timedelta(hours=6),
     "usgs": timedelta(hours=1),
     "launch": timedelta(hours=24),
+    # widened market series: a daily close is a business day old by construction (a weekend is 3 days)
+    "yf": timedelta(days=5),
+    "fred": timedelta(days=5),
+    "fx": timedelta(days=5),
 }
 # QA2 bug 3 (chair decision 17): staleness is measured from the last CLOSED candle, so a daily series is up
 # to 24 h old by construction. Its limit is one step plus a 2 h grace; 2 h applies to hourly candles only.
 FRESHNESS_BY_STEP: dict[tuple[str, timedelta], timedelta] = {
     ("cb", timedelta(days=1)): timedelta(hours=26),
+    ("fred", timedelta(days=7)): timedelta(days=10),  # weekly prints (gasoline, 30-year mortgage)
 }
 
 
@@ -240,7 +245,7 @@ class QuantForecaster:
         if isinstance(question, BinaryQuestion):
             assert parsed.threshold is not None
             assert parsed.direction is not None
-            if parsed.series_class in ("price_rw", "fx_rw") and not (
+            if parsed.series_class in ("price_rw", "fx_rw", "equity_rw", "commodity_rw") and not (
                 0.5 * last_value <= parsed.threshold <= 1.5 * last_value
             ):
                 raise QuantDefer("threshold_far_from_last_value_units")
@@ -303,7 +308,7 @@ class QuantForecaster:
     ) -> tuple[ChangeDist | CountDist | EmpiricalDist, float, str, dict[str, Any]]:
         prefix = parsed.prefix
         try:
-            if prefix in ("cb", "ar", "ust", "silso"):
+            if prefix in ("cb", "ar", "ust", "silso", "yf", "fred", "fx"):
                 return self._fit_level(parsed, now)
             if prefix == "kp":
                 return self._fit_kp(parsed, now)
@@ -333,6 +338,15 @@ class QuantForecaster:
             series = registry.fetch_treasury_par(self.http, int(parsed.series_id.split(":")[1]), now)
             steps = _busdays(series.last_time, target, us_holidays=True)
             transform, unit = "level", "business days"
+        elif parsed.market is not None:
+            series = registry.fetch_market(self.http, parsed.market, now)
+            transform = parsed.market.transform
+            if parsed.market.calendar == "weekly":
+                steps = (target - series.last_time) / series.step
+                unit = "weeks"
+            else:
+                steps = _busdays(series.last_time, target, us_holidays=parsed.market.calendar == "us")
+                unit = "business days"
         else:  # silso
             series = registry.fetch_silso_daily(self.http, now)
             steps = (target.date() - series.last_time.date()).days
@@ -397,7 +411,7 @@ class QuantForecaster:
             observed = registry.fetch_usgs_count(self.http, start=ws, end=now, **kw) if now > ws else 0
             source = registry.USGS_QUERY
         else:
-            events = registry.fetch_launch_times(self.http, hist_start, now, now)
+            events = registry.fetch_launch_times(self.http, hist_start, now, now, scope=parsed.launch_scope)
             observed = sum(1 for t in events if ws <= t <= now)
             source = registry.LL2_LAUNCHES
         times = np.array(sorted((t - hist_start).total_seconds() / 86400.0 for t in events))

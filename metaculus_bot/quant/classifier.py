@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 from forecasting_tools import MetaculusQuestion
 
 from metaculus_bot.cost_governor import question_qtype
+from metaculus_bot.quant import series_patterns as sp
 from metaculus_bot.research.ts_routing import route_question
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,10 @@ SERIES_CLASS: dict[str, str] = {
     "launch": "count_nb",
     "bcb": "econ_release",
 }
+# widened market series (series_patterns.detect_market, shared with the G2 harness): class by family
+MARKET_CLASS: dict[str, str] = {"equity": "equity_rw", "commodity": "commodity_rw", "rates": "yield_rw", "fx": "fx_rw"}
+MARKET_PREFIXES = frozenset({"yf", "fred", "fx"})
+POINT_KEYS = frozenset({"cb", "lbma", "gold", "ar", "ust", "silso", "swpc"}) | MARKET_PREFIXES
 
 # reporting precision of each source (03b 1.3)
 TICKS: dict[str, float] = {
@@ -105,15 +110,24 @@ _CRYPTO = {
     "xrp": "XRP",
     "dogecoin": "DOGE",
     "doge": "DOGE",
+    "zcash": "ZEC",
+    "zec": "ZEC",
+    "cardano": "ADA",
+    "ada": "ADA",
+    "litecoin": "LTC",
+    "ltc": "LTC",
 }
+_CRYPTO_NAMES = r"\b(bitcoin|btc|ether(?:eum)?|eth|solana|sol|xrp|dogecoin|doge|zcash|zec|cardano|ada|litecoin|ltc)\b"
 
 _PATTERNS: tuple[tuple[str, re.Pattern[str], re.Pattern[str] | None, re.Pattern[str] | None], ...] = (
     # (series key, must match, also must match, must NOT match)
     (
         "cb",
-        re.compile(r"\b(bitcoin|btc|ether(?:eum)?|eth|solana|sol|xrp|dogecoin|doge)\b"),
+        re.compile(_CRYPTO_NAMES),
         re.compile(r"\b(price|close|closing|trade|value|usd)\b|\$"),
-        re.compile(r"\b(etf|inflows?|outflows?|dominance|market cap|hash ?rate|fees?|volume)\b"),
+        re.compile(
+            r"\b(etf|inflows?|outflows?|dominance|market cap|hash ?rate|fees?|volume|tokeni[sz]ed|rwa|tvl|defi)\b"
+        ),
     ),
     (
         "lbma",
@@ -131,9 +145,15 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str], re.Pattern[str] | None, re.Pattern[
     ),
     (
         "ust",
-        re.compile(r"(\d{1,2})[- ]?(year|yr|y)\b.{0,40}(treasury|par yield|t-note|yield)|\bust\s?\d{1,2}y\b"),
+        re.compile(
+            r"(\d{1,2})[- ]?(year|yr|y)\b.{0,40}(treasury|par yield|t-note|yield)|\bust\s?\d{1,2}y\b|\bdgs\d{1,2}\b"
+        ),
         None,
-        re.compile(r"\b(spreads?|2s10s|curve inversion|tips|real yield|auction)\b"),
+        # another sovereign's yield is not a US Treasury par yield (a JGB 10Y reached ust:10 in the first G2 run)
+        re.compile(
+            r"\b(spreads?|2s10s|curve inversion|tips|real yield|auction|japan(?:ese)?|jgb|german|bund|gilts?|oat|"
+            r"ital(?:y|ian)|btp|china|chinese|canad\w*|australia\w*)\b"
+        ),
     ),
     ("silso", re.compile(r"sunspot"), None, re.compile(r"\b(monthly|smoothed|13-month|area)\b")),
     (
@@ -150,9 +170,12 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str], re.Pattern[str] | None, re.Pattern[
     ),
     (
         "launch",
-        re.compile(r"orbital\s+(launch|launch attempt)s?|launch(es| attempts)\s+to\s+orbit|rocket launches"),
+        re.compile(
+            r"orbital\s+(launch|launch attempt)s?|launch(es| attempts)\s+to\s+orbit|rocket launches|"
+            + sp.LAUNCH_EXTRA.pattern
+        ),
         None,
-        re.compile(r"\b(suborbital|starship flight test number|crewed only)\b"),
+        re.compile(r"\b(suborbital|starship flight test number|crewed only)\b|" + sp.LAUNCH_NOT_COUNT.pattern),
     ),
     (
         "bcb",
@@ -266,6 +289,8 @@ class ParsedQuestion:
     confidence: Confidence = "low"
     source_cited: bool = False
     flags: tuple[str, ...] = field(default_factory=tuple)
+    market: sp.MarketSeries | None = None  # yf:/fred:/fx: series (transform, calendar, proxy)
+    launch_scope: sp.LaunchScope | None = None  # which launches a launch question counts
 
     @property
     def prefix(self) -> str:
@@ -274,6 +299,12 @@ class ParsedQuestion:
 
 def normalize(text: str) -> str:
     return _MD_ESCAPE_RE.sub(r"\1", text or "").lower()
+
+
+def raw_text_blob(question: MetaculusQuestion) -> str:
+    """Title + criteria + fine print with markdown escapes stripped, original case (equity tickers)."""
+    parts = [question.question_text or "", question.resolution_criteria or "", question.fine_print or ""]
+    return _MD_ESCAPE_RE.sub(r"\1", "\n".join(parts))
 
 
 def question_text_blob(question: MetaculusQuestion) -> tuple[str, str]:
@@ -295,6 +326,7 @@ def detect_series(question: MetaculusQuestion) -> tuple[str | None, str]:
             if domain in url and (key == "cb" or _passes(key, text)):
                 return key, "url"
     hits = [key for key, *_ in _PATTERNS if _passes(key, text)]
+    hits += [f"mkt:{m.series_id}" for m in sp.detect_market(raw_text_blob(question), text)]
     if len(hits) == 1:
         return hits[0], "keyword"
     if len(hits) > 1:
@@ -345,28 +377,45 @@ def classify(question: MetaculusQuestion, *, now: datetime | None = None) -> Par
     qtype = qtype_of(question)
     flags: list[str] = [f"detect:{step}"]
 
-    series_id = _series_id(key, text, tenor_from_router)
+    market = None
+    if key.startswith("mkt:"):
+        series_id = key.split(":", 1)[1]
+        key = series_id.split(":", 1)[0]
+        market = next(m for m in sp.detect_market(raw_text_blob(question), text) if m.series_id == series_id)
+    else:
+        series_id = _series_id(key, text, tenor_from_router)
     if series_id is None:
         return None
+    # A relative return / two-series spread / percent change, or a value that resolves on the path
+    # (highest, any day, reach, before ...), is not this series' value at one date: the LLM path.
+    # The G2 harness defers the same questions (path_dependent / two_series_or_change).
+    if key in POINT_KEYS and (sp.two_series_or_change(title) or sp.path_dependent(title)):
+        return None
+    launch_scope = sp.launch_scope(text) if key == "launch" else None
     if key == "silso" and ("noaa" in text or "swpc" in text):
         series_id, key = "swpc:ssn", "swpc"
 
-    parsed = _targets(key, series_id, text, reference)
+    parsed = _targets(key, series_id, text, reference, scope=launch_scope)
     if parsed is None:
         return None
     target_kind, target_utc, w_start, w_end, period = parsed
 
     threshold = direction = inclusive = None
-    if qtype == "binary":
-        thr = parse_threshold(title) or parse_threshold(text)
-        if thr is None:
-            return None
+    if qtype == "binary" and (thr := parse_threshold(title) or parse_threshold(text)) is not None:
         threshold, direction, inclusive = thr
         if "close above" in text or "closes above" in text:
             inclusive = False
+    elif (
+        qtype == "binary" and key == "launch" and re.search(r"\bwill (?:an?|any|at least one)\b.{0,40}\blaunch", title)
+    ):
+        threshold, direction, inclusive = 1.0, "above", True  # "will an orbital launch occur ..." = at least one
+    if qtype == "binary" and threshold is None:
+        return None
 
     location = _location(text) if key == "usgs" else None
     cited = any(c in text for c in SOURCE_CITES.get(key, ())) or step == "url"
+    if market is not None:
+        cited = not market.proxy and any(c in text for c in market.cite_terms)
     parsed_target = target_utc is not None or w_end is not None or period is not None
     if parsed_target and (qtype != "binary" or threshold is not None) and cited:
         confidence: Confidence = "high"
@@ -384,7 +433,7 @@ def classify(question: MetaculusQuestion, *, now: datetime | None = None) -> Par
 
     return ParsedQuestion(
         series_id=series_id,
-        series_class=SERIES_CLASS[key],
+        series_class=MARKET_CLASS[market.family] if market is not None else SERIES_CLASS[key],
         qtype=qtype,
         target_kind=target_kind,
         target_utc=target_utc,
@@ -394,18 +443,20 @@ def classify(question: MetaculusQuestion, *, now: datetime | None = None) -> Par
         threshold=threshold,
         direction=cast(Direction | None, direction),
         inclusive=inclusive,
-        tick=TICKS[key],
+        tick=market.tick if market is not None else TICKS[key],
         units=_units(key),
         location=location,
         confidence=confidence,
         source_cited=cited,
         flags=tuple(flags),
+        market=market,
+        launch_scope=launch_scope,
     )
 
 
 def _series_id(key: str, text: str, tenor: str | None) -> str | None:
     if key == "cb":
-        m = re.search(r"\b(bitcoin|btc|ether(?:eum)?|eth|solana|sol|xrp|dogecoin|doge)\b", text)
+        m = re.search(_CRYPTO_NAMES, text)
         return f"cb:{_CRYPTO[m.group(1)]}-USD" if m else None
     if key == "lbma":
         return "lbma:gold_pm"
@@ -413,7 +464,11 @@ def _series_id(key: str, text: str, tenor: str | None) -> str | None:
         return "ar:blue"
     if key == "ust":
         if tenor is None:
-            m = re.search(r"(\d{1,2})[- ]?(?:year|yr|y)\b", text) or re.search(r"\bust\s?(\d{1,2})y\b", text)
+            m = (
+                re.search(r"(\d{1,2})[- ]?(?:year|yr|y)\b", text)
+                or re.search(r"\bust\s?(\d{1,2})y\b", text)
+                or re.search(r"\bdgs(\d{1,2})\b", text)
+            )
             tenor = m.group(1) if m else None
         return f"ust:{int(tenor)}" if tenor else None
     if key == "silso":
@@ -442,6 +497,9 @@ def _units(key: str) -> str:
         "usgs": "earthquakes",
         "launch": "launch attempts",
         "bcb": "% m/m",
+        "yf": "price",
+        "fred": "series units",
+        "fx": "quote per base",
     }[key]
 
 
@@ -484,11 +542,29 @@ def _window(text: str, reference: datetime) -> tuple[date, date] | None:
     return dates[0][1], dates[1][1]
 
 
+def _launch_window(text: str, reference: datetime, scope: sp.LaunchScope | None) -> tuple[date, date] | None:
+    """Launch windows beyond 'between/from': halves of a month, one day ('on D'), and year-to-date totals."""
+    win = _window(text, reference)
+    if win is None:
+        h = re.search(rf"\b(first|second) half of {_MONTH_RE}\s+(\d{{4}})", text)
+        if h:
+            y, mo = int(h.group(3)), _MONTHS[h.group(2)[:3]]
+            last = (date(y + mo // 12, mo % 12 + 1, 1) - timedelta(days=1)).day
+            win = (date(y, mo, 1), date(y, mo, 15)) if h.group(1) == "first" else (date(y, mo, 16), date(y, mo, last))
+    if win is None:
+        dates = _dates(text, reference)
+        if dates and ((scope is not None and scope.cumulative) or re.search(rf"\bon\s+{_MONTH_RE}", text)):
+            win = (dates[-1][1], dates[-1][1])
+    if win is not None and scope is not None and scope.cumulative:
+        win = (date(win[1].year, 1, 1), win[1])  # year-to-date: count from January 1
+    return win
+
+
 def _targets(
-    key: str, series_id: str, text: str, reference: datetime
+    key: str, series_id: str, text: str, reference: datetime, *, scope: sp.LaunchScope | None = None
 ) -> tuple[TargetKind, datetime | None, datetime | None, datetime | None, str | None] | None:
     if key in ("kp", "usgs", "launch"):
-        win = _window(text, reference)
+        win = _launch_window(text, reference, scope) if key == "launch" else _window(text, reference)
         if win is None:
             return None
         start = datetime.combine(win[0], time(0), tzinfo=UTC)
@@ -502,10 +578,12 @@ def _targets(
         if not m:
             return None
         return "period_value", None, None, None, f"{int(m.group(2)):04d}-{_MONTHS[m.group(1)[:3]]:02d}"
-    dates = _dates(text, reference)
+    # the title's last date (a "(Jun 1 - Jun 12)" period ends on Jun 12), else the criteria's: as the G2 harness
+    title = text.split("\n", 1)[0]
+    dates = _dates(title, reference) or _dates(text, reference)
     if not dates:
         return None
-    d = dates[0][1]
+    d = dates[-1][1]
     clock = _explicit_time(text)
     if key == "cb":
         if clock is not None:
@@ -522,6 +600,9 @@ def _targets(
         return "point", local.astimezone(UTC), None, None, None
     if key in ("silso", "swpc"):
         return "point", datetime.combine(d, time(12, 0), tzinfo=UTC), None, None, None
+    if key in MARKET_PREFIXES:
+        # the value dated D (a close, a fixing, a weekly print): every listed venue has closed by 21:00 UTC
+        return "point", datetime.combine(d, time(21, 0), tzinfo=UTC), None, None, None
     return None
 
 

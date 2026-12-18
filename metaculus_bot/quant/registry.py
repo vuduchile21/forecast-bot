@@ -31,6 +31,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from metaculus_bot.quant import series_patterns as sp
 from metaculus_bot.research import ts_fetch
 
 logger = logging.getLogger(__name__)
@@ -307,8 +308,13 @@ LL2_LAUNCHES = "https://ll.thespacedevs.com/2.3.0/launches/"
 _ATTEMPT_STATUSES = {"success", "failure", "partial failure"}
 
 
-def fetch_launch_times(client: HttpClient, start: datetime, end: datetime, as_of: datetime) -> list[datetime]:
-    """Orbital launch attempts with ``net`` in [start, end); at most 4 pages (LL2: 15 req/h anonymous)."""
+def fetch_launch_times(
+    client: HttpClient, start: datetime, end: datetime, as_of: datetime, *, scope: sp.LaunchScope | None = None
+) -> list[datetime]:
+    """Orbital launch attempts with ``net`` in [start, end); at most 4 pages (LL2: 15 req/h anonymous).
+
+    ``scope`` keeps only the launches a question counts (provider, rocket family, site), as the G2 harness does.
+    """
     params = {"net__gte": _iso(start), "net__lte": _iso(end), "limit": "100", "mode": "normal", "ordering": "net"}
     url: str | None = LL2_LAUNCHES
     out: list[datetime] = []
@@ -321,10 +327,56 @@ def fetch_launch_times(client: HttpClient, start: datetime, end: datetime, as_of
             orbit = str((((row.get("mission") or {}).get("orbit")) or {}).get("abbrev") or "").lower()
             t = datetime.fromisoformat(str(row.get("net", "")).replace("Z", "+00:00"))
             in_flight_done = status in {"in flight", "inflight"} and t <= as_of
+            if scope is not None and not sp.launch_matches(
+                scope,
+                str((row.get("launch_service_provider") or {}).get("name") or ""),
+                str(((row.get("rocket") or {}).get("configuration") or {}).get("name") or ""),
+                str(((row.get("pad") or {}).get("location") or {}).get("name") or ""),
+            ):
+                continue
             if (status in _ATTEMPT_STATUSES or in_flight_done) and orbit != "sub" and t <= as_of:
                 out.append(t)
         url, params = data.get("next"), None
     return out
+
+
+FRANKFURTER = "https://api.frankfurter.app/{start}..{end}"
+# FRED series served keyless from fredgraph.csv (they do not revise, so no ALFRED vintage is needed)
+FRED_MARKET_SERIES = frozenset({"BAMLH0A0HYM2", "DCOILBRENTEU", "GASREGW", "MORTGAGE30US"})
+
+
+def fetch_market(client: HttpClient, market: sp.MarketSeries, as_of: datetime, *, years: int = 5) -> Series:
+    """A yf:/fred:/fx: series (series_patterns.detect_market) up to the last value dated before ``as_of``'s day.
+
+    Yahoo and FRED go through nostream's ts_fetch (its yfinance and fredgraph paths, with its leakage
+    invariant); ECB reference FX comes from Frankfurter. Today's row is never used: a daily close or fixing
+    for today may still be forming, so the ceiling is yesterday.
+    """
+    ceiling = (as_of - timedelta(days=1)).date()
+    if market.prefix in ("yf", "fred"):
+        if market.prefix == "fred" and market.symbol not in FRED_MARKET_SERIES:
+            raise SeriesFetchError(f"{market.symbol}: not a non-revising keyless FRED series")
+        spec = ts_fetch.SeriesSpec(source="yfinance" if market.prefix == "yf" else "fred", series_id=market.symbol)
+        try:
+            raw = ts_fetch.fetch_series(spec, ceiling, lookback_years=years)
+        except ts_fetch.FetchError as exc:
+            raise SeriesFetchError(str(exc)) from exc
+        rows = {date.fromisoformat(str(ts)[:10]): float(v) for ts, v in raw.items() if math.isfinite(float(v))}
+        url = ts_fetch.FRED_CSV_URL if market.prefix == "fred" else f"https://finance.yahoo.com/quote/{market.symbol}"
+    else:
+        base, quote = market.symbol.split("-")
+        url = FRANKFURTER.format(start=(ceiling - timedelta(days=365 * years)).isoformat(), end=ceiling.isoformat())
+        data = _json(client, url, {"from": base, "to": quote})
+        rows = {}
+        for day, rates in (data.get("rates") or {}).items():
+            v = (rates or {}).get(quote)
+            if v is not None:
+                rows[date.fromisoformat(day)] = float(v)
+    rows = {d: v for d, v in rows.items() if d <= ceiling}
+    series = _daily_series(rows, url, hour=0)
+    if market.calendar == "weekly":
+        return Series(times=series.times, values=series.values, source_url=url, step=timedelta(days=7))
+    return series
 
 
 NOMINATIM = "https://nominatim.openstreetmap.org/search"

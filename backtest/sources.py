@@ -13,6 +13,9 @@ rules in 03b section 6:
   Kp (GFZ)           slot start + 3 h (slot end)
   USGS               event time
   LL2 launches       net, with a final status
+  Yahoo daily close  D+1 00:00 UTC (every exchange in the registry has closed by then)
+  FRED keyless CSV   D + the series' release lag (only series that do not revise, so no vintage is needed)
+  Frankfurter (ECB)  D+1 00:00 UTC (the ECB reference rate is published about 16:00 CET on D)
   IPCA actual        15th of the next month 00:00 Brasilia (IBGE releases ~8th-12th; conservative)
   Focus (consensus)  Data + 1 day
 
@@ -315,6 +318,99 @@ class UsgsEvents:
         return out
 
 
+@dataclass(frozen=True)
+class YahooDaily:
+    """Daily closes from Yahoo Finance through yfinance (equities, indices, futures, and the 03b gold proxy GC=F).
+    One call per calendar year, kept in ``Http``'s JSON cache like every other source."""
+
+    name = "yahoo"
+
+    def raw(self, http: Http, start: datetime, end: datetime, *, symbol: str) -> list[Obs]:
+        out: list[Obs] = []
+        now = utcnow()
+        for year in range(start.year, end.year + 1):
+            y0, y1 = date(year, 1, 1), date(year + 1, 1, 1)
+            extra = "" if datetime(year + 1, 1, 7, tzinfo=UTC) <= now else _run_day_key()
+            rows = http.cached_call(f"yahoo:{symbol}:{year}{extra}", lambda y0=y0, y1=y1: yahoo_rows(symbol, y0, y1))
+            for d_s, v in rows:
+                if v is None or not math.isfinite(float(v)):
+                    continue
+                d = date.fromisoformat(d_s)
+                out.append(Obs(t=day_start(d), available_at=day_start(d + timedelta(days=1)), value=float(v)))
+        return sorted(out, key=lambda o: o.t)
+
+
+def yahoo_rows(symbol: str, start: date, end: date) -> list[tuple[str, float]]:
+    """[(YYYY-MM-DD, close)] for [start, end). yfinance is imported here: the offline tests never need it."""
+    import yfinance  # noqa: PLC0415  (optional dependency of the harness; the offline suite runs without it)
+
+    try:
+        frame = yfinance.Ticker(symbol).history(
+            start=start.isoformat(), end=end.isoformat(), interval="1d", auto_adjust=False
+        )
+    except Exception as e:  # noqa: BLE001  (yfinance raises many types; each means "no data from Yahoo")
+        raise HttpError(0, f"yahoo:{symbol}", str(e)) from e
+    if frame is None or frame.empty or "Close" not in frame:
+        raise HttpError(404, f"yahoo:{symbol}", "empty history (bad or delisted symbol?)")
+    return [(idx.date().isoformat(), float(v)) for idx, v in frame["Close"].items() if v == v]
+
+
+# FRED series that do not revise, served from the keyless fredgraph CSV, with the delay in days after the
+# observation date by which the value is surely public. Revising series are never routed here.
+FRED_KEYLESS: dict[str, int] = {
+    "DGS10": 1,
+    "BAMLH0A0HYM2": 1,
+    "DCOILBRENTEU": 8,  # EIA spot prices post weekly: a week plus a day
+    "GASREGW": 1,  # Monday price, released Monday afternoon ET
+    "MORTGAGE30US": 1,  # Thursday rate, released Thursday noon ET
+}
+
+
+@dataclass(frozen=True)
+class FredGraph:
+    name = "fredgraph"
+    URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+
+    def raw(self, http: Http, start: datetime, end: datetime, *, series_id: str) -> list[Obs]:
+        if series_id not in FRED_KEYLESS:
+            raise HttpError(0, self.URL, f"{series_id} is not a non-revising keyless series")
+        lag = FRED_KEYLESS[series_id]
+        out = []
+        for year in range(start.year, end.year + 1):
+            params = {"id": series_id, "cosd": f"{year}-01-01", "coed": f"{year}-12-31"}
+            extra = "" if datetime(year + 1, 1, 15, tzinfo=UTC) <= utcnow() else _run_day_key()
+            text = http.get(self.URL, params, cache_key_extra=extra).text
+            for r in csv.reader(io.StringIO(text)):
+                if len(r) < 2 or not r[0][:4].isdigit() or r[1].strip() in ("", "."):
+                    continue
+                d = date.fromisoformat(r[0].strip())
+                out.append(Obs(t=day_start(d), available_at=day_start(d + timedelta(days=lag)), value=float(r[1])))
+        return sorted(out, key=lambda o: o.t)
+
+
+@dataclass(frozen=True)
+class Frankfurter:
+    """ECB reference rates from api.frankfurter.app (no key). ``pair`` is BASE-QUOTE, e.g. EUR-USD or USD-ZAR."""
+
+    name = "frankfurter"
+    URL = "https://api.frankfurter.app/{start}..{end}"
+
+    def raw(self, http: Http, start: datetime, end: datetime, *, pair: str) -> list[Obs]:
+        base, quote = pair.split("-")
+        out = []
+        for year in range(start.year, end.year + 1):
+            extra = "" if datetime(year + 1, 1, 7, tzinfo=UTC) <= utcnow() else _run_day_key()
+            url = self.URL.format(start=f"{year}-01-01", end=f"{year}-12-31")
+            d = http.get(url, {"from": base, "to": quote}, cache_key_extra=extra).json()
+            for day, rates in (d.get("rates") or {}).items():
+                v = rates.get(quote)
+                if v is None:
+                    continue
+                dd = date.fromisoformat(day)
+                out.append(Obs(t=day_start(dd), available_at=day_start(dd + timedelta(days=1)), value=float(v)))
+        return sorted(out, key=lambda o: o.t)
+
+
 LL2_ATTEMPT_STATUSES = {"success", "failure", "partial failure", "in flight"}
 
 
@@ -352,7 +448,11 @@ class LaunchLibrary:
                     if status not in LL2_ATTEMPT_STATUSES or suborbital:
                         continue
                     t = parse_iso(r["net"])
-                    out.append(Obs(t=t, available_at=t, value=1.0, meta={"status": status}))
+                    rocket = ((r.get("rocket") or {}).get("configuration") or {}).get("name") or ""
+                    lsp = (r.get("launch_service_provider") or {}).get("name") or ""
+                    pad = (r.get("pad") or {}).get("location") or {}
+                    meta = {"status": status, "provider": lsp, "rocket": rocket, "location": pad.get("name") or ""}
+                    out.append(Obs(t=t, available_at=t, value=1.0, meta=meta))
                 url, params = d.get("next"), None
         return sorted(out, key=lambda o: o.t)
 
@@ -428,6 +528,9 @@ SOURCES = {
         LaunchLibrary(),
         BcbIpca(),
         FocusIpca(),
+        YahooDaily(),
+        FredGraph(),
+        Frankfurter(),
     )
 }
 

@@ -85,12 +85,19 @@ jobs:
           G2A_N: ${{ inputs.g2a_n }}
         run: python -m backtest.run_g2 --questions backtest/cache/questions.json --out backtest/out --g2a-n "$G2A_N"
 
-      - name: Report to job summary
+      # The report is printed to the job log as well as the summary: the log is the one place the
+      # owner's sandbox can read (it cannot open summaries or artifacts). Every question in it is
+      # RESOLVED (see the header), so printing it is within chair decision 3.
+      - name: Report to job log and summary
         if: always()
         run: |
           if [ -f backtest/out/g2_report.md ]; then
+            echo "===== g2_report.md ====="
+            cat backtest/out/g2_report.md
+            echo "===== end g2_report.md ====="
             cat backtest/out/g2_report.md >> "$GITHUB_STEP_SUMMARY"
           else
+            echo "G2 produced no report; see the step logs."
             echo "G2 produced no report; see the step logs." >> "$GITHUB_STEP_SUMMARY"
           fi
 

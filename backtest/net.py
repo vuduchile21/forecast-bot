@@ -198,6 +198,21 @@ class Http:
             return resp
         raise last_exc or HttpError(0, key, "retries exhausted")
 
+    def cached_call(self, key: str, fn: Callable[[], Any]) -> Any:
+        """Cache the JSON-able result of a non-HTTP fetch (a client library such as yfinance) like a GET."""
+        hit = self._cache_read(key)
+        if hit is not None:
+            return json.loads(hit.text)
+        if self.offline or self.transport is None:
+            raise HttpError(0, key, "offline and not cached")
+        host = key.split(":", 1)[0]
+        self._pace(host)
+        self.n_requests += 1
+        self.request_log.append((self.clock(), redact(key)))
+        out = fn()
+        self._cache_write(key, Response(200, json.dumps(out)))
+        return out
+
 
 class FixtureTransport:
     """Offline transport: maps a URL (prefix match on the full URL with params) to a canned response."""

@@ -16,6 +16,7 @@ from typing import Protocol
 import numpy as np
 
 from ._core import core
+from ._core import patterns as sp
 from .classifier import Parse
 from .leakguard import Obs
 from .sources import GuardedFetcher, HttpError
@@ -88,6 +89,12 @@ FRESH_HOURS = {
     "ust": 5 * 24,
     "sunspot": 2 * 24 + 24,
     "kp": 6.0 + 3,
+    # widened market classes: daily closes are a business day old by construction (a weekend is 3 days)
+    "equity": 5 * 24,
+    "commodity": 5 * 24,
+    "rates": 5 * 24,
+    "fx": 5 * 24,
+    "weekly": 10 * 24,
 }
 
 
@@ -168,6 +175,22 @@ def _bday_series(
     return fc
 
 
+def filter_launches(obs: list[Obs], scope) -> list[Obs]:
+    """Keep the launches a question counts (provider, rocket family, site); scope None or 'all' keeps every one."""
+    if scope is None or scope.label == "all":
+        return obs
+    return [
+        o
+        for o in obs
+        if sp.launch_matches(
+            scope,
+            (o.meta or {}).get("provider", ""),
+            (o.meta or {}).get("rocket", ""),
+            (o.meta or {}).get("location", ""),
+        )
+    ]
+
+
 def _ust(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecast:
     assert p.series_id
     tenor = int(p.series_id.split(":")[1])
@@ -199,6 +222,37 @@ def _ust(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecast:
         )
         fc.notes.append("source: FRED DGS fallback (ALFRED vintage = as_of)")
     return fc
+
+
+MARKET_SOURCES = {"yf": "yahoo", "fred": "fredgraph", "fx": "frankfurter"}
+
+
+def market_kwargs(prefix: str, symbol: str) -> dict:
+    return {"yf": {"symbol": symbol}, "fred": {"series_id": symbol}, "fx": {"pair": symbol}}[prefix]
+
+
+def _market(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecast:
+    """yf:/fred:/fx: series (03b 3.1, anchored empirical x EWMA x t4): log for prices and FX, level for rates."""
+    ms = p.market
+    assert isinstance(ms, sp.MarketSeries) and p.target is not None
+    if ms.calendar == "weekly":
+        obs = f.series(MARKET_SOURCES[ms.prefix], timedelta(days=7 * 260), **market_kwargs(ms.prefix, ms.symbol))
+        _need(obs, 40, ms.series_id)
+        h = (p.target.date() - obs[-1].t.date()).days / 7.0
+        fc = _change_forecast(obs, h, transform=ms.transform, anchor=1, family=ms.family, sid=ms.series_id)
+        _freshness(fc, "weekly", as_of)
+        return fc
+    return _bday_series(
+        f,
+        p,
+        as_of,
+        source=MARKET_SOURCES[ms.prefix],
+        lookback_days=1830,
+        transform=ms.transform,
+        family=ms.family,
+        ny=ms.calendar == "us",
+        **market_kwargs(ms.prefix, ms.symbol),
+    )
 
 
 def _sunspot(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecast:
@@ -307,8 +361,8 @@ def _counts(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecast:
         obs = f.series("usgs", look, lat=loc.lat, lon=loc.lon, radius_km=loc.radius_km, min_mag=loc.min_magnitude)
         mode, recent, fam = "max", 30, "usgs_count"
     else:
-        obs = f.series("ll2_launches", look)
-        _need(obs, 20, "ll2_launches")
+        obs = filter_launches(f.series("ll2_launches", look), p.launch)
+        _need(obs, 20, f"ll2_launches[{p.launch.label if p.launch else 'all'}]")
         mode, recent, fam = "rate", 90, "launches"
     observed = sum(1 for o in obs if o.t >= w0)
     daily = daily_counts(obs, as_of, hist_days)
@@ -383,7 +437,12 @@ def _ipca(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecast:
 
 def build_forecast(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecast:
     pre = p.prefix
+    if p.path_word:
+        # 03b 3.1 forecasts one date's value; a max/min/touch question is a different quantity (v2)
+        raise Defer("path_dependent", p.path_word)
     try:
+        if pre in MARKET_SOURCES:
+            return _market(f, p, as_of)
         if pre == "cb":
             return _crypto(f, p, as_of)
         if p.series_id == "lbma:gold_pm":
@@ -391,7 +450,12 @@ def build_forecast(f: GuardedFetcher, p: Parse, as_of: datetime) -> QuantForecas
                 f, p, as_of, source="lbma_gold_pm", lookback_days=1830, transform="log", family="gold", ny=False
             )
         if p.series_id == "gold:spot":
-            raise Defer("proxy_not_implemented", "gold:spot needs the GC=F/PAXG proxy; not in the G2 harness")
+            # 03b registry gold proxy: Yahoo GC=F front-month futures (confidence stays medium: a proxy)
+            fc = _bday_series(
+                f, p, as_of, source="yahoo", lookback_days=1830, transform="log", family="gold", ny=True, symbol="GC=F"
+            )
+            fc.notes.append("source: GC=F front-month futures as the gold spot proxy")
+            return fc
         if pre == "ar":
             return _bday_series(
                 f,
@@ -449,8 +513,9 @@ def cdf_size(q: dict) -> int:
     return 201
 
 
-PRICE_FAMILIES = {"crypto", "gold", "ar_blue"}
-PP_FAMILIES = {"ust", "ipca"}
+PRICE_FAMILIES = {"crypto", "gold", "ar_blue", "equity", "commodity", "fx"}
+PP_FAMILIES = {"ust", "ipca", "rates"}
+COUNT_FAMILIES = {"launches", "usgs_count"}
 
 
 def to_posted(fc: QuantForecast, p: Parse, q: dict) -> float | list[float]:
@@ -471,6 +536,13 @@ def to_posted(fc: QuantForecast, p: Parse, q: dict) -> float | list[float]:
     if fc.last_value is not None and fc.family in PRICE_FAMILIES | PP_FAMILIES | {"sunspot"}:
         if not (lo - 2 * R <= fc.last_value <= hi + 2 * R):
             raise Defer("units", f"last value {fc.last_value} far outside [{lo}, {hi}]")
+    if fc.family in COUNT_FAMILIES:
+        # The 03b 1.3 units backstop for counts (the live forecaster applies it to every numeric): a count
+        # whose median lies far outside the question's range counts something else (a cumulative total, a
+        # filtered subset, a stock of objects). The first G2 run scored such a launch question at -256 points.
+        med = float(dist.ppf(np.array([0.5]))[0])
+        if not (lo - 2 * R <= med <= hi + 2 * R):
+            raise Defer("units", f"count median {med:g} far outside [{lo}, {hi}]: scope mismatch")
     ol, ou = bool(q.get("open_lower_bound")), bool(q.get("open_upper_bound"))
     past = (0.0 if ol else float(dist.cdf(lo)[0])) + (0.0 if ou else 1.0 - float(dist.cdf(hi)[0]))
     if past > 0.10:
