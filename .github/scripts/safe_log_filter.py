@@ -39,7 +39,7 @@ ALLOWED: tuple[re.Pattern[str], ...] = tuple(
         rf"QUANT_PUBLISH: question={_ID} route=(?:quant_only|blend)(?: members=\d+)?",
         rf"QUANT_SHADOW_SAVED: question={_ID} series={_WORD}(?:-[A-Z]+)?",
         rf"M3_CHECK: question={_ID} llm_status={_WORD} conflicts=\d+ warnings=\d+",
-        rf"FINAL_VALIDATION: question={_ID} post={_ID} status=(?:repaired|floored|unrepairable) rules=[A-Za-z0-9_:,]*",  # QA1-20: TypeError etc.
+        rf"FINAL_VALIDATION: question={_ID} post={_ID} status=(?:clipped|repaired|floored|unrepairable) rules=[A-Za-z0-9_:,]*",  # QA1-20: TypeError etc.
         rf"FETCH_PARSE_DROP: post_id={_ID} error=\w+",
         r"GOV_BALANCE: ok=(?:true|false) limit=(?:n/a|\d+\.\d+) remaining=(?:n/a|\d+\.\d+) usage=(?:n/a|\d+\.\d+) error=\w+",
         r"GOV_SUMMARY: tiers=[A-Z_=0-9,a-z]+ floor_used=\d+ exhausted=(?:true|false) remaining=(?:n/a|\d+\.\d+) "
@@ -61,6 +61,22 @@ ALLOWED: tuple[re.Pattern[str], ...] = tuple(
         r"MODEL_PROBE: model=[a-z0-9]+/[a-z0-9._\-]+ status=(?:served|not_served|unknown)",
         r"MODEL_PROBE_FALLBACK: model=[a-z0-9]+/[a-z0-9._\-]+ fallback=[a-z0-9/._\-]+",
         r"FORCE_POSTS: skip guard off for posts=[0-9,]+",
+        # QA5 round 2: question states, comment checks, spend caps, transport refusals, the comment-repair pass.
+        rf"QUESTION_STATE: question={_ID} post={_ID} state=(?:not_attempted|rejected|unknown|accepted|comment_pending|complete)",
+        rf"QUESTION_STATE_WRITE_FAILED: question={_ID} state=[a-z_]+ error=\w+",
+        rf"QUESTION_STATE_STALE: post={_ID} question={_ID} left unknown",
+        rf"COMMENT_ALREADY_PRESENT: post={_ID}(?: question={_ID})?(?:; not posting again)?",
+        rf"COMMENT_STATE_UNKNOWN: post={_ID}; left to the repair queue",
+        rf"QUESTION_SPEND_CAP: question={_ID} spent=\d+\.\d+ cap=\d+\.\d+; call refused",
+        r"SEASON_SPEND_CAP: remaining=0; call refused",
+        r"TRANSPORT_REFUSED: model=[A-Za-z0-9/._:\-?]+ reason=(?:not_openrouter|not_the_donated_key)",
+        rf"COMMENT_REPAIRED: post={_ID} question={_ID}",
+        rf"COMMENT_REPAIR_FAILED: post={_ID} question={_ID} error=\w+",
+        rf"COMMENT_MISSING_NO_TEXT: post={_ID} question={_ID}",
+        rf"COMMENT_PLACEHOLDER_POSTED: post={_ID} question={_ID}",
+        rf"COMMENT_PLACEHOLDER_FAILED: post={_ID} question={_ID} error=\w+",
+        rf"COMMENT_QUEUE_STATE_UNKNOWN: post={_ID} error=\w+",
+        rf"QUESTION_STATE_RECONCILE_FAILED: post={_ID} question={_ID} error=\w+",
         r"ONLY_POSTS: requested=[0-9,a-z]+ matched=[0-9,a-z]+ dropped=\d+",
         r"Run completed (?:clean )?with \d+ alertable degradation event\(s\) \(bot=\d+, personal_key_fallback=\d+ of which "
         r"donated_404=\d+, credit=\d+(?: with \d+ credit event\(s\) suppressed until \d{4}-\d{2}-\d{2})?"

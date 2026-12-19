@@ -499,7 +499,7 @@ class TestClientConstruction:
         assert kwargs["response_format"] is PageDigestPassages
         assert kwargs["extra_body"] == {"provider": {"require_parameters": True}}
 
-    def test_the_real_builder_tags_the_role_on_the_personal_key(self, monkeypatch) -> None:
+    def test_the_real_builder_tags_the_role_and_never_uses_the_personal_key(self, monkeypatch) -> None:
         """Construction only, no call: the litellm metadata the ledger callback reads back carries the role."""
         monkeypatch.delenv("OAI_ANTH_OPENROUTER_KEY", raising=False)
         monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
@@ -512,7 +512,8 @@ class TestClientConstruction:
         assert llm.model == PAGE_DIGEST_EXTRACTOR_MODEL
         metadata = llm.litellm_kwargs["metadata"]
         assert metadata["role"] == PAGE_DIGEST_ROLE
-        assert metadata["key_alias"] == "personal"
+        assert metadata["key_alias"] == "donated"  # QA5 N-14: the personal key is never armed
+        assert llm.litellm_kwargs.get("api_key") != "sk-or-test"
         assert llm.litellm_kwargs["response_format"] is PageDigestPassages
 
 

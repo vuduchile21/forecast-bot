@@ -139,6 +139,7 @@ import asyncio
 import concurrent.futures
 import functools
 import logging
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -157,6 +158,7 @@ from forecasting_tools.helpers.metaculus_client import MetaculusClient
 from metaculus_bot.comment_queue import QUESTION_MARKER_PREFIX, confirm, question_marker, save_pending
 from metaculus_bot.constants import (
     COMMENT_POST_ATTEMPTS,
+    METACULUS_BOT_USER_ID_ENV,
     PUBLISH_POST_RETRIES,
     PUBLISH_POST_TIMEOUT,
     QUESTION_PLATFORM_HOSTS,
@@ -164,7 +166,16 @@ from metaculus_bot.constants import (
 from metaculus_bot.final_validation import final_validation_note, validate_and_repair
 from metaculus_bot.http_status import http_status_from_exception
 from metaculus_bot.publish_gate import skip_publish_if_closed
-from metaculus_bot.run_status import RUN_STATUS, safe_error_type_from_exception
+from metaculus_bot.question_state import (
+    ACCEPTED,
+    COMMENT_PENDING,
+    COMPLETE,
+    REJECTED,
+    UNKNOWN,
+    QuestionStateError,
+)
+from metaculus_bot.question_state import record as record_question_state
+from metaculus_bot.run_status import RUN_STATUS, PublishKind, safe_error_type_from_exception
 
 assert PUBLISH_POST_RETRIES >= 0, "PUBLISH_POST_RETRIES must be non-negative"
 
@@ -387,6 +398,54 @@ def _own_forecast_state(client: Any, post_id: int | None, question_id: int | Non
     return None
 
 
+def _note_state(scope: Any, state: str) -> None:
+    """Record an outcome after the POST; a failed write leaves the question "unknown" (reconciled by the poll)."""
+    if scope is None:
+        return
+    try:
+        record_question_state(scope.question_id, scope.post_id, state)
+    except QuestionStateError:
+        logger.error("QUESTION_STATE_STALE: post=%s question=%s left unknown", scope.post_id, scope.question_id)
+
+
+def _write_ahead_unknown(publish_kind: str) -> Any:
+    """QA5 N-09: write-ahead. From here until an outcome is known the question is "unknown" (it may land), so a run
+    killed mid-POST never looks "not attempted" to the next poll. A failed write raises: no POST goes out."""
+    scope = _PUBLISH_SCOPE.get() if publish_kind == "forecasts" else None
+    if scope is not None:
+        record_question_state(scope.question_id, scope.post_id, UNKNOWN)
+    return scope
+
+
+def _record_terminal_failure(publish_kind: PublishKind, scope: Any, last_exc: BaseException) -> None:
+    _bump_publish_attempt_failure()
+    if not _ambiguous(last_exc) and not isinstance(last_exc, ForecastStateUnknownError):
+        _note_state(scope, REJECTED)  # a 4xx stored nothing; any other failure stays "unknown"
+    RUN_STATUS.record_publish_failure(
+        publish_kind,
+        error_type=safe_error_type_from_exception(last_exc),
+        http_status=http_status_from_exception(last_exc),
+    )
+
+
+def _reconcile_before_retry(args: tuple[Any, ...]) -> bool | None:
+    """QA5 N-02: the last POST may have been stored. Read the bot's own forecast back before any further POST.
+
+    True: it landed (state accepted, nothing more is posted). False: absent, retry. None: unreadable, post nothing.
+    """
+    scope = _PUBLISH_SCOPE.get()
+    post_id = scope.post_id if scope is not None else None
+    question_id = scope.question_id if scope is not None else None
+    time.sleep(FORECAST_RECONCILE_WAIT_S)
+    state = _own_forecast_state(args[0] if args else None, post_id, question_id)
+    if state is True:
+        logger.warning("FORECAST_RECONCILED: post=%s question=%s landed=true", post_id, question_id)
+        _note_state(scope, ACCEPTED)
+    elif state is None:
+        logger.error("FORECAST_STATE_UNKNOWN: post=%s question=%s; not posting again", post_id, question_id)
+    return state
+
+
 def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> Callable[..., Any]:
     """Return a sync wrapper that runs ``original`` on a worker thread with timeout + retry.
 
@@ -410,37 +469,21 @@ def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> 
         attempts = 1 if _SINGLE_ATTEMPT.get() else PUBLISH_POST_RETRIES + 1
 
         last_exc: BaseException = RuntimeError(f"PUBLISH_HARDENING: {method_name} loop exited without running")
+        scope_now = _write_ahead_unknown(publish_kind)
         for attempt in range(1, attempts + 1):
             if attempt > 1 and publish_kind == "forecasts" and _ambiguous(last_exc):
-                # QA5 N-02: the last POST may have been stored. Read the bot's own forecast back before any
-                # further POST: landed -> done; absent -> retry; unreadable -> post nothing more.
-                scope = _PUBLISH_SCOPE.get()
-                time.sleep(FORECAST_RECONCILE_WAIT_S)
-                state = _own_forecast_state(
-                    args[0] if args else None,
-                    scope.post_id if scope is not None else None,
-                    scope.question_id if scope is not None else None,
-                )
-                if state is True:
-                    logger.warning(
-                        "FORECAST_RECONCILED: post=%s question=%s landed=true",
-                        scope.post_id if scope is not None else None,
-                        scope.question_id if scope is not None else None,
-                    )
+                verdict = _reconcile_before_retry(args)
+                if verdict is True:
                     RUN_STATUS.record_publish_success(publish_kind)
                     return None
-                if state is None:
-                    logger.error(
-                        "FORECAST_STATE_UNKNOWN: post=%s question=%s; not posting again",
-                        scope.post_id if scope is not None else None,
-                        scope.question_id if scope is not None else None,
-                    )
+                if verdict is None:
                     last_exc = ForecastStateUnknownError(f"{method_name}: forecast state unknown after {last_exc!r}")
                     break
             future = executor.submit(original, *args, **kwargs)
             try:
                 result = future.result(timeout=PUBLISH_POST_TIMEOUT)
                 RUN_STATUS.record_publish_success(publish_kind)
+                _note_state(scope_now, ACCEPTED)
                 return result
             except concurrent.futures.TimeoutError as exc:
                 last_exc = exc
@@ -480,12 +523,7 @@ def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> 
         # The single terminal failure point on the publish path: every retry burned
         # and the question's POST never landed. Counted here (and only here) so the
         # end-of-run counters see it; the raise is unchanged.
-        _bump_publish_attempt_failure()
-        RUN_STATUS.record_publish_failure(
-            publish_kind,
-            error_type=safe_error_type_from_exception(last_exc),
-            http_status=http_status_from_exception(last_exc),
-        )
+        _record_terminal_failure(publish_kind, scope_now, last_exc)
         raise last_exc
 
     return wrapper
@@ -530,7 +568,7 @@ def _wrap_publish_off_the_loop(original: Callable[..., Any]) -> Callable[..., An
         _mark_publish_stage(question, STAGE_VALIDATION)
         # tony-bot M1 (03a 4.2(1)): the last check on the aggregated object, on every path.
         repair = validate_and_repair(report)
-        if repair.status in ("repaired", "floored"):
+        if repair.status in ("repaired", "floored", "clipped"):
             # QA1-04: the comment must describe what is POSTED. The explanation was written before the
             # validator ran, so say plainly that the posted forecast is not the one described above.
             report.explanation = f"{report.explanation}\n\n{final_validation_note(repair)}"
@@ -644,14 +682,55 @@ def _bump_comments_queued() -> None:
 def _finish_publish(question: Any, scope: PublishScope) -> None:
     if scope.comment_attempted and not scope.comment_ok:
         _bump_comments_queued()
+        _note_state(scope, COMMENT_PENDING)
     elif scope.comment_ok and scope.post_id is not None:
         confirm(scope.post_id, question_id=scope.question_id)
+        _note_state(scope, COMPLETE)
     logger.info(
         "PUBLISH_STATUS: post=%s question=%s forecast=ok comment=%s",
         scope.post_id,
         getattr(question, "id_of_question", None),
         "ok" if scope.comment_ok else ("queued" if scope.comment_attempted else "none"),
     )
+
+
+def _comment_text_arg(args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
+    if "comment_text" in kwargs:
+        return str(kwargs["comment_text"])
+    return str(args[2]) if len(args) > 2 else ""
+
+
+def _own_comment_present(client: Any, post_id: int | None, question_id: int | None, text: str) -> bool | None:
+    """QA1-15 / QA5 N-17: is this question's comment already on the post? True / False, or None when unknown.
+
+    Reads the bot's own comments on the post (author = the bot's id from /users/me). It counts when it carries
+    this question's marker or is this exact text. Unknown (no bot id, a failed read, a listing with more pages)
+    is never "absent": the caller then sends nothing more and leaves the comment to the repair queue.
+    """
+    raw_id = os.environ.get(METACULUS_BOT_USER_ID_ENV, "").strip()
+    if post_id is None or not raw_id.isdigit() or client is None:
+        return None
+    try:
+        response = requests.get(
+            f"{client.base_url}/comments/",
+            params={"author": int(raw_id), "post": post_id, "is_private": "true", "limit": 100},
+            timeout=PUBLISH_POST_TIMEOUT,
+            **client._get_auth_headers(),
+        )
+        response.raise_for_status()
+        data = response.json()
+    except Exception:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: unreadable is "unknown", never "absent"
+        return None
+    rows = [c for c in data.get("results") or [] if isinstance(c, dict) and c.get("on_post") == post_id]
+    marker = question_marker(question_id) if question_id is not None else None
+    wanted = " ".join(text.split())
+    for c in rows:
+        body = str(c.get("text") or "")
+        if (marker is not None and marker in body) or " ".join(body.split()) == wanted:
+            return True
+    if data.get("next"):
+        return None  # more pages than one read covers: unknown, not absent
+    return False
 
 
 def _wrap_comment_with_queue(hardened: Callable[..., Any]) -> Callable[..., Any]:
@@ -678,9 +757,20 @@ def _wrap_comment_with_queue(hardened: Callable[..., Any]) -> Callable[..., Any]
                         COMMENT_POST_ATTEMPTS,
                         type(exc).__name__,
                     )
-                    if http_status_from_exception(exc) == 429:
-                        continue
-                    break
+                    if http_status_from_exception(exc) != 429 or attempt >= COMMENT_POST_ATTEMPTS:
+                        break
+                    # QA5 N-17: check before any retry that the comment is not already there.
+                    present = _own_comment_present(
+                        args[0] if args else None, scope.post_id, scope.question_id, _comment_text_arg(args, kwargs)
+                    )
+                    if present is None:
+                        logger.warning("COMMENT_STATE_UNKNOWN: post=%s; left to the repair queue", scope.post_id)
+                        break
+                    if present:
+                        logger.warning("COMMENT_ALREADY_PRESENT: post=%s; not posting again", scope.post_id)
+                        scope.comment_ok = True
+                        return None
+                    continue
                 scope.comment_ok = True
                 return result
         finally:

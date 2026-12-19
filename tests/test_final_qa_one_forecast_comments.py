@@ -177,7 +177,15 @@ class TestInRunCommentIsSentOnce:
             response.raise_for_status.side_effect = requests.HTTPError("429", response=response)
             return response
 
+        def own_comments(url: str, *_a: Any, **_k: Any) -> Any:  # QA5 N-17: the check finds no comment yet
+            response = MagicMock()
+            response.raise_for_status.return_value = None
+            response.json.return_value = {"results": [], "next": None}
+            return response
+
+        monkeypatch.setenv("METACULUS_BOT_USER_ID", "316812")
         monkeypatch.setattr(requests, "post", post)
+        monkeypatch.setattr(requests, "get", own_comments)
         await _binary_report(0.4).publish_report_to_metaculus(MetaculusClient(token="t"))
         assert events.count("forecast") == 1
         assert events.count("comment") == COMMENT_POST_ATTEMPTS

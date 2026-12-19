@@ -861,6 +861,9 @@ FORECAST_EXPLANATIONS_DIR_ENV: str = "FORECAST_EXPLANATIONS_DIR"
 FORECAST_EXPLANATIONS_FALLBACK_DIR_ENV: str = "FORECAST_EXPLANATIONS_FALLBACK_DIR"
 # Private per-run cache root (quant SHADOW forecasts, private run logs); also actions/cache only.
 FORECAST_CACHE_DIR_ENV: str = "FORECAST_CACHE_DIR"
+# QA5 N-09: the per-question publication state file (not_attempted / rejected / unknown / accepted /
+# comment_pending / complete), shared with .github/scripts/poll_open_questions.py. Unset = no state is kept.
+FORECAST_QUESTION_STATE_PATH_ENV: str = "FORECAST_QUESTION_STATE_PATH"
 # Run-level cap on questions per process. Raised from nostream's 10: FLOOR and QUANT_ONLY are cheap, and the
 # loop passes explicit --only-posts lists, so a burst must never forfeit (03a 4.2(5)).
 MAX_QUESTIONS_PER_RUN: int = 50
@@ -875,6 +878,8 @@ FLOOR_POST_PRIOR_ENV: str = "FLOOR_POST_PRIOR"
 FLOOR_BINARY_PRIOR: float = 0.30
 # Attempts at the comment POST in-process before the post is left in the retry queue.
 COMMENT_POST_ATTEMPTS: int = 3
+# QA5 N-21: the bot's user id, exported by the forecast loop from /users/me (the in-run comment check reads it).
+METACULUS_BOT_USER_ID_ENV = "METACULUS_BOT_USER_ID"
 
 # --- Binary clip (chair decision 4): one clip at publish, LLM and quant paths alike ---
 PUBLISH_BINARY_MIN: float = 0.02
@@ -885,6 +890,12 @@ PUBLISH_MC_MIN: float = 0.01
 GOV_ENABLED_ENV: str = "COST_GOVERNOR_ENABLED"
 GOV_SEASON_END_ENV: str = "GOV_SEASON_END"  # ISO date; defaults to TOURNAMENT_END_DATE
 GOV_SEASON_BUDGET_ENV: str = "GOV_SEASON_BUDGET_USD"  # only read when the key has no limit
+# QA5 N-13: a hard season ceiling. remaining = min(the key's limit_remaining, SEASON_MAX_SPEND - spent), where spent is
+# the key's usage at the run's balance read plus this run's billed usage since. Unset = GOV_SEASON_BUDGET_USD.
+SEASON_MAX_SPEND_ENV: str = "SEASON_MAX_SPEND"
+# QA5 N-13: no question may bill more than this (USD); checked at the shared transport before every model call.
+QUESTION_MAX_SPEND_ENV: str = "QUESTION_MAX_SPEND_USD"
+QUESTION_MAX_SPEND_DEFAULT_USD: float = 3.0
 GOV_QUESTIONS_PER_DAY_ENV: str = "GOV_QUESTIONS_PER_DAY"
 GOV_QUANT_SHARE_ENV: str = "GOV_QUANT_SHARE"  # expected share of questions answered by quant override
 GOV_DEFAULT_SEASON_BUDGET_USD: float = 100.0
@@ -906,7 +917,11 @@ OPENROUTER_KEY_URL: str = "https://openrouter.ai/api/v1/key"
 QUANT_CLASS_MODES_ENV: str = "QUANT_CLASS_MODES"
 QUANT_ENABLED_ENV: str = "QUANT_ENABLED"
 QUANT_BLEND_WEIGHT: float = 0.5
+# QA5 N-12: the most weight a quant half ever gets in a published blend (a downgraded override included).
+QUANT_BLEND_WEIGHT_CAP: float = 0.5
 QUANT_TIMEOUT_S: float = 60.0
+# QA5 N-20: the most a background SHADOW quant forecast may run after its question's post went out.
+SHADOW_QUANT_TIMEOUT_S: float = 60.0
 
 # --- M3 conventions checker (03c part B) ---
 M3_CHECKER_ENABLED_ENV: str = "M3_CHECKER_ENABLED"

@@ -30,7 +30,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -46,7 +46,7 @@ FORECAST_PRESENT, FORECAST_ABSENT, FORECAST_UNKNOWN = "present", "absent", "unkn
 SAFE_MODE_AFTER_ATTEMPTS = 2  # attempts 1-2 normal; 3-4 safe mode
 ABANDON_AFTER_ATTEMPTS = 4  # after 4 failed attempts, stop spending and alert
 CLOSING_ALERT_S = 30 * 60
-VISIBILITY_HOLD_S = 20 * 60  # a post published here this recently is not re-forecast on an API lag
+VISIBILITY_HOLD_S = 20 * 60  # an "unknown" younger than this is held even when its own history reads absent
 
 
 def _constant_from_constants_py(name: str) -> int:
@@ -166,18 +166,137 @@ def _record_comment_targets(post: Mapping[str, Any], pid: int, plan: dict[str, A
             plan["forecast_present_questions"].append(f"{pid}_{int(q['id'])}")
 
 
+# QA5 N-09: the publish path's per-question states (metaculus_bot/question_state.py; keep the names in step).
+ST_NOT_ATTEMPTED, ST_REJECTED, ST_UNKNOWN = "not_attempted", "rejected", "unknown"
+ST_ACCEPTED, ST_COMMENT_PENDING, ST_COMPLETE = "accepted", "comment_pending", "complete"
+LANDED_STATES = frozenset({ST_ACCEPTED, ST_COMMENT_PENDING, ST_COMPLETE})
+RUNNABLE_STATES = frozenset({ST_NOT_ATTEMPTED, ST_REJECTED})
+
+
+def load_states(path: Path | None) -> dict[str, dict[str, Any]]:
+    """question id -> {post, state, updated, ...}. A missing file is empty; an unreadable one raises (fail shut)."""
+    if path is None or not path.exists():
+        return {}
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict) or not isinstance(data.get("questions"), dict):
+        raise ValueError(f"{path} is not a question state map")
+    return {str(k): dict(v) for k, v in data["questions"].items() if isinstance(v, dict)}
+
+
+def save_states(path: Path, states: Mapping[str, Mapping[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps({"version": 1, "questions": states}, indent=1, sort_keys=True))
+    tmp.replace(path)
+
+
+Reconcile = Callable[[int], Mapping[str, Any]]
+
+
+def _own_history_state(post: Mapping[str, Any], qid: int) -> str:
+    for q in questions_on_post(post):
+        if q.get("id") == qid:
+            return bot_forecast_state(q)
+    return FORECAST_UNKNOWN
+
+
+def question_runnable(
+    question: Mapping[str, Any],
+    pid: int,
+    states: dict[str, dict[str, Any]],
+    now_epoch: float,
+    reconcile: Reconcile | None,
+    updates: dict[str, dict[str, Any]],
+) -> str:
+    """One question's verdict: ``present`` / ``runnable`` / ``hold`` / ``unknown`` (alert). Never reads the close.
+
+    The listing's ``my_forecasts`` says present -> present. Listing unreadable -> unknown. Listing absent: a local
+    ``not_attempted`` / ``rejected`` is runnable; a local ``accepted`` (or later) is held (the forecast landed and
+    the listing lags); a local ``unknown`` is reconciled against the bot's own forecast history on a fresh read of
+    the post: landed -> accepted; absent AND the unknown is older than the hold window -> rejected (runnable); a
+    younger unknown, or a read that fails, holds. No unknown ever becomes runnable on any other path.
+    """
+    api = bot_forecast_state(question)
+    if api == FORECAST_PRESENT:
+        return "present"
+    if api == FORECAST_UNKNOWN or question.get("id") is None:
+        return "unknown"
+    qid = int(question["id"])
+    entry = states.get(str(qid)) or {}
+    local = str(entry.get("state") or ST_NOT_ATTEMPTED)
+    if local in RUNNABLE_STATES:
+        return "runnable"
+    if local in LANDED_STATES:
+        return "hold"
+    # local unknown (or a state this script does not know): reconcile, never run blind
+    if reconcile is None:
+        return "hold"
+    try:
+        fresh = _own_history_state(reconcile(pid), qid)
+    except Exception as exc:  # noqa: BLE001 - unreadable history keeps it unknown
+        print(f"QUESTION_STATE_RECONCILE_FAILED: post={pid} question={qid} error={type(exc).__name__}", file=sys.stderr)
+        return "unknown"
+    if fresh == FORECAST_PRESENT:
+        updates[str(qid)] = {**entry, "post": pid, "state": ST_ACCEPTED, "updated": now_epoch}
+        return "present"
+    age = now_epoch - float(entry.get("updated") or now_epoch)
+    if fresh == FORECAST_ABSENT and age > VISIBILITY_HOLD_S:
+        updates[str(qid)] = {**entry, "post": pid, "state": ST_REJECTED, "updated": now_epoch, "reconciled": True}
+        return "runnable"
+    return "unknown" if fresh == FORECAST_UNKNOWN else "hold"
+
+
+def _attempts(ledger: Mapping[str, int], st: Mapping[str, Mapping[str, Any]], pid: int, qids: Sequence[int]) -> int:
+    """QA5 N-18: attempts are counted per QUESTION in the cached state file, so they survive the job boundary; the
+    legacy per-post ledger (tests, a hand run) still counts, whichever is higher."""
+    per_question = [int((st.get(str(q)) or {}).get("attempts", 0)) for q in qids]
+    return max([int(ledger.get(str(pid), 0)), *per_question])
+
+
+def _mark_terminal(
+    st: Mapping[str, Mapping[str, Any]], updates: dict[str, dict[str, Any]], pid: int, qids: Sequence[int], now: float
+) -> None:
+    for q in qids:
+        entry = dict(st.get(str(q)) or {})
+        if entry.get("terminal") != "abandoned":
+            updates[str(q)] = {**entry, "post": pid, "terminal": "abandoned", "updated": now}
+
+
+def _bucket(verdicts: Sequence[str], attempts: int) -> str:
+    """A post's plan list from its questions' verdicts. QA1-08 residual: one unknown sub holds the whole post.
+
+    QA5 N-09: the close time is not an input, so it can never make a held or unknown question runnable.
+    """
+    if not verdicts or "unknown" in verdicts:
+        return "unknown"
+    if "hold" in verdicts:
+        return "awaiting_visibility"  # a sibling may have landed: reconcile it before running the post
+    if "runnable" not in verdicts:
+        return "forecast_present"
+    if attempts >= ABANDON_AFTER_ATTEMPTS:
+        return "abandoned"
+    if attempts >= SAFE_MODE_AFTER_ATTEMPTS:
+        return "safe_mode"
+    return "normal"
+
+
 def plan_mode(
     posts: Sequence[Mapping[str, Any]],
     ledger: Mapping[str, int],
     now: datetime,
-    recently_published: set[int] | None = None,
-) -> dict[str, list[int]]:
-    """Split a mode's open posts into run lists. Pure: the tests drive it directly.
+    states: Mapping[str, Mapping[str, Any]] | None = None,
+    *,
+    reconcile: Reconcile | None = None,
+) -> dict[str, Any]:
+    """Split a mode's open posts into run lists. Pure apart from ``reconcile`` (a fresh GET of one post).
 
-    ``recently_published``: posts this runner published within VISIBILITY_HOLD_S. If the API does
-    not show them as forecast yet, they are held one poll instead of being forecast again.
+    QA5 N-09: the hold is decided per question from its explicit state (``question_runnable``), never from a file's
+    mtime and never from the close time: a post closing soon with an unknown sub-question is held and alerted.
+    ``state_updates`` lists the states the reconcile settled, for the caller to save.
     """
-    recently_published = recently_published or set()
+    st: dict[str, dict[str, Any]] = {k: dict(v) for k, v in (states or {}).items()}
+    now_epoch = now.timestamp()
+    updates: dict[str, dict[str, Any]] = {}
     closes: dict[int, datetime | None] = {}
     plan: dict[str, Any] = {
         "awaiting_visibility": [],
@@ -191,39 +310,36 @@ def plan_mode(
         "group_posts": [],
         "forecast_present_questions": [],
     }
+    post_questions: dict[str, list[int]] = {}
     for post in posts:
         pid = int(post["id"])
+        verdicts = [question_runnable(q, pid, st, now_epoch, reconcile, updates) for q in questions_on_post(post)]
+        for qid, upd in updates.items():
+            st[qid] = upd
         _record_comment_targets(post, pid, plan)
-        state = post_state(post)
-        if state == FORECAST_PRESENT:
-            plan["forecast_present"].append(pid)
-            continue
-        if state == FORECAST_UNKNOWN:
-            # QA1-08: never forecast (fail-shut), but never silent either: the loop alerts on these.
-            plan["unknown"].append(pid)
-            plan["unknown_alert"].append(pid)
-            continue
         close = post_close_time(post, now)
         closes[pid] = close
         if close is not None and close <= now:
             continue  # closed between list and read; nothing to do
-        closing_soon = close is not None and (close - now).total_seconds() <= CLOSING_ALERT_S
-        if closing_soon:
-            # QA1-09: decided BEFORE the visibility hold, so a failed publish near close still alerts
+        runnable_qids = [
+            int(q["id"]) for q, v in zip(questions_on_post(post), verdicts, strict=True) if v == "runnable"
+        ]
+        bucket = _bucket(verdicts, _attempts(ledger, st, pid, runnable_qids))
+        if bucket == "abandoned":
+            _mark_terminal(st, updates, pid, runnable_qids, now_epoch)
+        if runnable_qids:
+            post_questions[str(pid)] = runnable_qids
+        if bucket == "unknown":
+            plan["unknown_alert"].append(pid)  # QA1-08: never forecast (fail-shut), but never silent either
+        soon = close is not None and (close - now).total_seconds() <= CLOSING_ALERT_S
+        if soon and bucket != "unknown" and "runnable" in verdicts:
             plan["closing_soon_unforecast"].append(pid)
-        if pid in recently_published and not closing_soon:
-            plan["awaiting_visibility"].append(pid)
-            continue
-        attempts = int(ledger.get(str(pid), 0))
-        if attempts >= ABANDON_AFTER_ATTEMPTS:
-            plan["abandoned"].append(pid)
-        elif attempts >= SAFE_MODE_AFTER_ATTEMPTS:
-            plan["safe_mode"].append(pid)
-        else:
-            plan["normal"].append(pid)
+        plan[bucket].append(pid)
     for key in plan:
         plan[key].sort()
     plan.update(next_batch(plan["normal"], plan["safe_mode"], closes))
+    plan["state_updates"] = updates
+    plan["post_questions"] = post_questions
     return plan
 
 
@@ -255,23 +371,50 @@ def next_batch(
         if len(batch) >= size or (batch and (pid in safe_set) != (batch[0] in safe_set)):
             break
         batch.append(pid)
+    first_close = closes.get(batch[0]) if batch else None
     return {
         "run_order": order,
         "next_batch": batch,
+        # QA5 N-08: the batch's most urgent close (UTC ISO), so the loop can order batches ACROSS modes
+        "next_close": first_close.astimezone(UTC).isoformat() if first_close is not None else None,
         "next_batch_safe": 1 if batch and batch[0] in safe_set else 0,
         "deferred_to_next_poll": [pid for pid in order if pid not in set(batch)],
     }
 
 
-def recently_published_posts(directory: Path | None, now_epoch: float) -> set[int]:
-    """Posts with an explanation file (any state) written within VISIBILITY_HOLD_S."""
-    if directory is None or not directory.is_dir():
-        return set()
-    out: set[int] = set()
-    for path in directory.iterdir():
-        key = parse_queue_name(path.name)
-        if key is not None and now_epoch - path.stat().st_mtime <= VISIBILITY_HOLD_S:
-            out.add(key[0])
+def questions_without_comment(
+    present_questions: set[str],
+    present_posts: Sequence[int],
+    own: Mapping[int, Sequence[str]],
+    saved: set[QueueKey],
+    groups: set[int],
+) -> list[QueueKey]:
+    """QA5 N-10: the forecast QUESTIONS that carry no bot comment of their own and have no saved text to repair with.
+
+    On a group post a sibling's comment does not count (it must carry this question's marker); a legacy
+    ``<post>`` file counts as saved text for every question of a single-question post only. A forecast post the
+    plan lists without any question breakdown is checked as one unit, as before.
+    """
+    out: list[QueueKey] = []
+    by_post: dict[int, list[int]] = {}
+    for key in present_questions:
+        pid, qid = (int(x) for x in key.split("_", 1))
+        by_post.setdefault(pid, []).append(qid)
+    for pid in set(present_posts) - set(by_post):
+        by_post[pid] = []
+    for pid, qids in sorted(by_post.items()):
+        group = pid in groups
+        texts = list(own.get(pid, []))
+        if not qids:  # no question breakdown: the post as one unit, any saved text of it counts
+            if not any(key[0] == pid for key in saved) and not comment_already_present(None, "", texts, group=False):
+                out.append((pid, None))
+            continue
+        for qid in sorted(qids):
+            if (pid, qid) in saved or (not group and (pid, None) in saved):
+                continue
+            if comment_already_present(qid, "", texts, group=group):
+                continue
+            out.append((pid, qid))
     return out
 
 
@@ -338,8 +481,8 @@ def _request(method: str, path: str, token: str, params: Mapping[str, Any] | Non
             last_error = exc
             if exc.code in (401, 403, 404):
                 raise
-            if method != "GET" and exc.code != 429:
-                raise  # QA1-15: a POST that may have landed is never retried here (a 429 stored nothing)
+            if method != "GET":
+                raise  # QA1-15 / QA5 N-17: a POST is never retried here; _post_comment checks before its own retry
             time.sleep(min(30, 5 * (attempt + 1)) if exc.code == 429 else 2 * (attempt + 1))
         except (urllib.error.URLError, TimeoutError) as exc:
             last_error = exc
@@ -418,7 +561,9 @@ def cmd_poll(args: argparse.Namespace) -> int:
     if not token:
         print(f"POLL_ERROR: {args.token_env} is empty", file=sys.stderr)
         return 2
-    ledger = _load_ledger(Path(args.ledger))
+    ledger = _load_ledger(Path(args.ledger)) if args.ledger else {}
+    state_file = Path(args.state)
+    states = load_states(state_file)  # QA5 N-09: unreadable -> the poll fails (no plan, no forecast)
     now = datetime.now(UTC)
     out: dict[str, Any] = {"polled_at": now.isoformat(), "modes": {}}
     errors = 0
@@ -431,8 +576,10 @@ def cmd_poll(args: argparse.Namespace) -> int:
             out["modes"][mode] = {"slug": slug, "error": f"{type(exc).__name__}: {exc}"}
             print(f"POLL_ERROR: mode={mode} slug={slug} error={type(exc).__name__}: {exc}", file=sys.stderr)
             continue
-        recent = recently_published_posts(Path(args.explanations_dir) if args.explanations_dir else None, time.time())
-        plan = plan_mode(posts, ledger, now, recent)
+        plan = plan_mode(posts, ledger, now, states, reconcile=lambda pid: _request("GET", f"/posts/{pid}/", token))
+        if plan["state_updates"]:
+            states.update(plan["state_updates"])
+            save_states(state_file, states)
         out["modes"][mode] = {"slug": slug, "open_posts": len(posts), **plan}
         print(
             f"POLL: mode={mode} slug={slug} open={len(posts)} normal={len(plan['normal'])} "
@@ -445,12 +592,32 @@ def cmd_poll(args: argparse.Namespace) -> int:
 
 
 def cmd_mark_attempted(args: argparse.Namespace) -> int:
+    """Count one attempt for each launched post: per QUESTION in the cached state file (QA5 N-18) when --state and
+    --plan are given, else per post in the legacy ledger. A state file that cannot be read or written fails it."""
+    ids = [raw.strip() for raw in args.ids.split(",") if raw.strip()]
+    if getattr(args, "state", None) and getattr(args, "plan", None):
+        state_file = Path(args.state)
+        states = load_states(state_file)
+        plan = json.loads(Path(args.plan).read_text())
+        by_post: dict[str, list[int]] = {}
+        for mode in plan.get("modes", {}).values():
+            for pid, qids in (mode.get("post_questions") or {}).items():
+                by_post.setdefault(str(pid), []).extend(int(q) for q in qids)
+        now_epoch = time.time()
+        for pid in ids:
+            qids = by_post.get(pid)
+            if not qids:
+                raise SystemExit(f"mark-attempted: post {pid} has no runnable question in the plan")
+            for qid in qids:
+                entry = states.setdefault(str(qid), {"post": int(pid), "state": ST_NOT_ATTEMPTED})
+                entry["attempts"] = int(entry.get("attempts", 0)) + 1
+                entry["attempted_at"] = now_epoch
+        save_states(state_file, states)
+        return 0
     path = Path(args.ledger)
     ledger = _load_ledger(path)
-    for raw in args.ids.split(","):
-        raw = raw.strip()
-        if raw:
-            ledger[raw] = ledger.get(raw, 0) + 1
+    for raw in ids:
+        ledger[raw] = ledger.get(raw, 0) + 1
     path.write_text(json.dumps(ledger, indent=2, sort_keys=True))
     return 0
 
@@ -458,16 +625,16 @@ def cmd_mark_attempted(args: argparse.Namespace) -> int:
 QueueKey = tuple[int, int | None]
 
 
-def _load_queue(directory: Path) -> tuple[dict[QueueKey, Path], set[int]]:
+def _load_queue(directory: Path) -> tuple[dict[QueueKey, Path], set[QueueKey]]:
     """QA1-11: one queued ``.md`` per QUESTION (a group post's sub-questions never share a file), plus every
-    post with any saved text in any state."""
+    (post, question) key with any saved text in any state (QA5 N-10: orphans are found per question)."""
     saved: dict[QueueKey, Path] = {}
-    any_text: set[int] = set()
+    any_text: set[QueueKey] = set()
     for path in sorted(directory.iterdir()):
         key = parse_queue_name(path.name)
         if key is None:
             continue
-        any_text.add(key[0])
+        any_text.add(key)
         if path.name.endswith(".md"):
             saved[key] = path
     return saved, any_text
@@ -501,7 +668,7 @@ def _reconcile_queued_off_plan(
         time.sleep(REQUEST_SPACING_S)
 
 
-def _load_queues(directory: Path, fallback_dir: str | None) -> tuple[dict[QueueKey, Path], set[int]]:
+def _load_queues(directory: Path, fallback_dir: str | None) -> tuple[dict[QueueKey, Path], set[QueueKey]]:
     """QA5 N-04: the primary queue plus the publish wrapper's fallback directory (primary wins on a clash)."""
     saved, any_text = _load_queue(directory)
     fallback = Path(fallback_dir) if fallback_dir else None
@@ -556,13 +723,37 @@ def _rejected(exc: BaseException) -> bool:
     return isinstance(exc, urllib.error.HTTPError) and 400 <= exc.code < 500
 
 
-def _post_comment(token: str, pid: int, text: str) -> None:
-    _request(
-        "POST",
-        "/comments/create/",
-        token,
-        body={"on_post": pid, "text": text, "is_private": True, "included_forecast": True},
-    )
+def _post_comment(
+    token: str,
+    pid: int,
+    text: str,
+    *,
+    question_id: int | None = None,
+    group: bool = False,
+    bot_user_id: int | None = None,
+) -> None:
+    """One comment POST; a 429 is retried only after the bot's own comments show it is not there (QA5 N-17).
+
+    Without the bot's id there is no check, so there is no retry. A failed check raises (unknown: nothing more is
+    sent). Any other failure raises at once.
+    """
+    for attempt in range(RETRIES):
+        try:
+            _request(
+                "POST",
+                "/comments/create/",
+                token,
+                body={"on_post": pid, "text": text, "is_private": True, "included_forecast": True},
+            )
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 or bot_user_id is None or attempt == RETRIES - 1:
+                raise
+        time.sleep(min(30, 5 * (attempt + 1)))
+        own = fetch_own_comments(token, bot_user_id)
+        if comment_already_present(question_id, text, own.get(pid, []), group=group):
+            print(f"COMMENT_ALREADY_PRESENT: post={pid} question={question_id}")
+            return
 
 
 def cmd_repair_comments(args: argparse.Namespace) -> int:
@@ -579,36 +770,39 @@ def cmd_repair_comments(args: argparse.Namespace) -> int:
     if not present and not present_questions:
         return 0
     own = fetch_own_comments(token, args.bot_user_id)
-    orphans = forecast_without_comment(present, set(own), any_text)
+    orphans = questions_without_comment(present_questions, present, own, any_text, groups)
     failed = 0
-    for pid in orphans:
-        print(f"COMMENT_MISSING_NO_TEXT: post={pid}")
+    for pid, qid in orphans:
+        print(f"COMMENT_MISSING_NO_TEXT: post={pid} question={qid}")
         # Final-QA fix 4: post a value-free placeholder comment ONCE, never a new prediction. The marker file is
         # written first, so a crash after the POST cannot post it again (it counts as saved text from now on).
-        marker = directory / f"{pid}.orphan"
-        marker.write_text(ORPHAN_PLACEHOLDER)
+        # QA5 N-10: one per QUESTION; on a group post it carries the question's marker.
+        stem = f"{pid}_{qid}" if qid is not None else f"{pid}"
+        text = ORPHAN_PLACEHOLDER + (f"\n\n{QUESTION_MARKER.format(qid=qid)}" if qid is not None else "")
+        marker = directory / f"{stem}.orphan"
+        marker.write_text(text)
         try:
-            _post_comment(token, pid, ORPHAN_PLACEHOLDER)
+            _post_comment(token, pid, text, question_id=qid, group=pid in groups, bot_user_id=args.bot_user_id)
         except Exception as exc:  # noqa: BLE001
             failed += 1
             marker.rename(marker.with_suffix(".orphan_failed"))
-            print(f"COMMENT_PLACEHOLDER_FAILED: post={pid} error={type(exc).__name__}", file=sys.stderr)
+            print(f"COMMENT_PLACEHOLDER_FAILED: post={pid} question={qid} error={type(exc).__name__}", file=sys.stderr)
             continue
-        print(f"COMMENT_PLACEHOLDER_POSTED: post={pid}")
+        print(f"COMMENT_PLACEHOLDER_POSTED: post={pid} question={qid}")
         time.sleep(REQUEST_SPACING_S)
     todo = repairs_needed(saved, own, set(present), present_questions, groups)
     for (pid, qid), path in todo:
         try:
-            _post_comment(token, pid, path.read_text())
+            _post_comment(
+                token, pid, path.read_text(), question_id=qid, group=pid in groups, bot_user_id=args.bot_user_id
+            )
         except Exception as exc:  # noqa: BLE001
             failed += 1
             if not _rejected(exc):
                 # QA1-15: the POST may have been stored. Retire the file so the comment is never sent a third time
                 # (the publish wrapper's one in-run POST plus this one); the loop alerts on the failure.
                 path.rename(path.with_suffix(".repair_failed"))
-            print(
-                f"COMMENT_REPAIR_FAILED: post={pid} question={qid} error={type(exc).__name__}: {exc}", file=sys.stderr
-            )
+            print(f"COMMENT_REPAIR_FAILED: post={pid} question={qid} error={type(exc).__name__}", file=sys.stderr)
             continue
         path.rename(path.with_suffix(".repaired"))
         print(f"COMMENT_REPAIRED: post={pid} question={qid}")
@@ -616,6 +810,35 @@ def cmd_repair_comments(args: argparse.Namespace) -> int:
     if failed:
         return 4
     return 5 if orphans else 0
+
+
+def tournament_metadata_alerts(mode: str, slug: str, project: Any, now: datetime) -> list[tuple[str, str, str]]:
+    """QA1-02 residual: the slug checked against the API's own tournament metadata, not a plausibility regex.
+
+    The tournament must exist (a 404 is handled by the caller), be open now (its ``start_date`` passed, its
+    ``forecasting_end_date`` ahead, and ``is_ongoing`` not false), and carry a forecasting end date at all.
+    """
+    project = project if isinstance(project, Mapping) else {}
+    end = _parse_ts(project.get("forecasting_end_date") or project.get("close_date"))
+    start = _parse_ts(project.get("start_date"))
+    problem = None
+    if end is None:
+        problem = ("no-end-date", "has no forecasting end date in the API")
+    elif end <= now:
+        problem = ("ended", f"stopped taking forecasts on {end.date().isoformat()}")
+    elif (start is not None and start > now) or project.get("is_ongoing") is False:
+        problem = ("not-open", "is not open yet")
+    if problem is None:
+        return []
+    code, text = problem
+    return [
+        (
+            f"tournament-slug-{code}-{mode}",
+            f"tournament-slug-{code}-{mode}-{slug}",
+            f"The {mode} tournament slug '{slug}' {text} (Metaculus tournament metadata), so the loop may poll a "
+            "tournament with nothing to forecast. Check the repo variable.",
+        )
+    ]
 
 
 def preflight_alerts(specs: Sequence[str], token: str, bot_user_id: int | None) -> list[tuple[str, str, str]]:
@@ -629,7 +852,8 @@ def preflight_alerts(specs: Sequence[str], token: str, bot_user_id: int | None) 
     for spec in specs:
         mode, slug = spec.split("=", 1)
         try:
-            _request("GET", f"/projects/tournaments/{urllib.parse.quote(slug, safe='')}/", token)
+            project = _request("GET", f"/projects/tournaments/{urllib.parse.quote(slug, safe='')}/", token)
+            out.extend(tournament_metadata_alerts(mode, slug, project, datetime.now(UTC)))
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 out.append(
@@ -661,6 +885,44 @@ def preflight_alerts(specs: Sequence[str], token: str, bot_user_id: int | None) 
     return out
 
 
+class BotIdError(RuntimeError):
+    """QA5 N-21: the bot's own user id could not be established; the loop must not forecast."""
+
+
+def resolve_bot_user_id(token: str, configured: int | None) -> int:
+    """The bot's user id, derived from ``/users/me`` with the run's own token (fail closed).
+
+    Raises BotIdError when ``/users/me`` cannot be read or carries no id, and when a configured
+    ``METACULUS_BOT_USER_ID`` disagrees with it. Never falls back to the configured value: a wrong id makes the
+    comment-repair pass read another user's comments, so a lost comment would never be seen.
+    """
+    try:
+        me = _request("GET", "/users/me", token)
+    except Exception as exc:  # every failure is "unknown", and unknown fails closed
+        raise BotIdError(f"/users/me unreadable: {type(exc).__name__}") from exc
+    actual = me.get("id") if isinstance(me, dict) else None
+    if not isinstance(actual, int) or isinstance(actual, bool) or actual <= 0:
+        raise BotIdError("/users/me returned no user id")
+    if configured is not None and configured != actual:
+        raise BotIdError(f"configured id {configured} is not the token's user {actual}")
+    return actual
+
+
+def cmd_whoami(args: argparse.Namespace) -> int:
+    """Print the bot's user id (stdout, the id only) or exit 6 with the reason on stderr."""
+    token = os.environ.get(args.token_env, "")
+    if not token:
+        print(f"BOT_ID_ERROR: {args.token_env} is empty", file=sys.stderr)
+        return 6
+    configured = int(args.expect) if args.expect else None
+    try:
+        print(resolve_bot_user_id(token, configured))
+    except BotIdError as exc:
+        print(f"BOT_ID_ERROR: {exc}", file=sys.stderr)
+        return 6
+    return 0
+
+
 def cmd_preflight(args: argparse.Namespace) -> int:
     token = os.environ.get(args.token_env, "")
     if not token:
@@ -675,13 +937,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("poll")
     p.add_argument("--mode", action="append", required=True, help="mode=slug, e.g. tournament=spring-futureeval-2027")
-    p.add_argument("--ledger", required=True)
+    p.add_argument("--ledger", default=None, help="legacy per-post attempt ledger (optional)")
     p.add_argument("--out", required=True)
     p.add_argument("--token-env", default="METACULUS_TOKEN")
     p.add_argument("--explanations-dir", default=None)
+    p.add_argument("--state", required=True, help="the publish path's per-question state file (QA5 N-09)")
     p.set_defaults(func=cmd_poll)
     m = sub.add_parser("mark-attempted")
-    m.add_argument("--ledger", required=True)
+    m.add_argument("--ledger", default=None, help="legacy per-post ledger (used without --state)")
+    m.add_argument("--state", default=None, help="the per-question state file (QA5 N-18)")
+    m.add_argument("--plan", default=None, help="the poll's plan (maps each post to its runnable questions)")
     m.add_argument("--ids", required=True)
     m.set_defaults(func=cmd_mark_attempted)
     r = sub.add_parser("repair-comments")
@@ -696,6 +961,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     f.add_argument("--bot-user-id", type=int, default=None)
     f.add_argument("--token-env", default="METACULUS_TOKEN")
     f.set_defaults(func=cmd_preflight)
+    w = sub.add_parser("whoami")
+    w.add_argument("--expect", default="", help="the configured METACULUS_BOT_USER_ID, if any")
+    w.add_argument("--token-env", default="METACULUS_TOKEN")
+    w.set_defaults(func=cmd_whoami)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

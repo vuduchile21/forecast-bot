@@ -51,6 +51,7 @@ from metaculus_bot.constants import (
     GOV_STEP_UP_HYSTERESIS,
     OAI_ANTH_OPENROUTER_KEY_ENV,
     OPENROUTER_KEY_URL,
+    SEASON_MAX_SPEND_ENV,
     TOURNAMENT_END_DATE,
     TOURNAMENT_ID,
 )
@@ -127,6 +128,9 @@ class GovernorConfig:
     type_weight: Mapping[str, float] = field(default_factory=dict)
     # season_check status of the configured (slug, end date) at startup: ok / missing / mismatch / passed.
     season_status: str = SEASON_OK
+    # QA5 N-13: the hard season ceiling in the key's own usage dollars (SEASON_MAX_SPEND). None = unset: the key's
+    # limit alone caps a capped key, and GOV_SEASON_BUDGET_USD - usage an uncapped one (the pre-N-13 rule).
+    season_max_spend_usd: float | None = None
 
     @classmethod
     def from_env(cls) -> GovernorConfig:
@@ -138,9 +142,22 @@ class GovernorConfig:
             season_end=end if end is not None else date.min,
             season_status=status,
             season_budget_usd=_env_float(GOV_SEASON_BUDGET_ENV, GOV_DEFAULT_SEASON_BUDGET_USD),
+            season_max_spend_usd=_env_opt_float(SEASON_MAX_SPEND_ENV),
             questions_per_day=_env_float(GOV_QUESTIONS_PER_DAY_ENV, GOV_DEFAULT_QUESTIONS_PER_DAY),
             quant_share=min(0.95, max(0.0, _env_float(GOV_QUANT_SHARE_ENV, 0.0))),
         )
+
+
+def _env_opt_float(name: str) -> float | None:
+    """A set, numeric env var, else None. A value that is set but not a number fails closed at 0 (nothing to spend)."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        logger.error("GOV_CONFIG: %s=%r is not a number; treating the ceiling as 0 (no paid call)", name, raw)
+        return 0.0
 
 
 def _env_float(name: str, default: float) -> float:
@@ -190,6 +207,7 @@ class CostGovernor:
         self.tier_counts: Counter[str] = Counter()
         self.spend_by_qid: dict[int, float] = {}
         self.floor_used: int = 0
+        self.actual_since_read_usd: float = 0.0  # QA5 N-13: billed usage the transport saw since the balance read
 
     @classmethod
     def from_env(cls, **kwargs: Any) -> CostGovernor:
@@ -215,6 +233,7 @@ class CostGovernor:
             except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: a failed read degrades, never blocks
                 self.reading = BalanceReading(ok=False, read_at=now, error=type(exc).__name__)
         self._committed_usd = 0.0
+        self.actual_since_read_usd = 0.0
         if self.season_end_stale:
             logger.error(
                 "GOV_STALE_SEASON_END: status=%s; pacing over a full %d-day season and capping the tier at LEAN",
@@ -232,18 +251,37 @@ class CostGovernor:
         return self.reading
 
     def remaining_usd(self) -> float:
-        """Credits left for the season, before reserves and in-run commitments."""
+        """Credits left for the season, before reserves and in-run commitments.
+
+        QA5 N-13: a hard ceiling, min(the key's own remaining, SEASON_MAX_SPEND - spent), where spent is the key's
+        usage at the balance read plus the billed usage the transport has seen since. Both legs drop by the in-run
+        billed usage, so the ceiling holds within the run too.
+        """
         r = self.reading
+        actual = self.actual_since_read_usd
+        legs: list[float] = []
         if r.ok and r.limit_remaining is not None:
-            return max(0.0, r.limit_remaining)
-        if r.ok and r.limit is not None and r.usage is not None:
-            # QA1-19: a capped key without limit_remaining: the key's own cap, not the season budget.
-            return max(0.0, r.limit - r.usage)
-        if r.ok and r.usage is not None:
-            return max(0.0, self.config.season_budget_usd - r.usage)
+            legs.append(r.limit_remaining - actual)
+        elif r.ok and r.limit is not None and r.usage is not None:
+            # QA1-19: a capped key without limit_remaining: the key's own cap.
+            legs.append(r.limit - r.usage - actual)
+        cap = self.config.season_max_spend_usd
+        if r.ok and r.usage is not None and (cap is not None or not legs):
+            legs.append((cap if cap is not None else self.config.season_budget_usd) - r.usage - actual)
+        if legs:
+            return max(0.0, min(legs))
         # No reading: pro-rate the season budget by the calendar (conservative; tier capped at LEAN).
         share = min(1.0, self._pacing_days() / max(1.0, self.config.season_days))
-        return self.config.season_budget_usd * share
+        budget = self.config.season_budget_usd if cap is None else min(self.config.season_budget_usd, cap)
+        return max(0.0, budget * share - actual)
+
+    def record_actual_usage(self, usd: float) -> None:
+        """QA5 N-13: billed usage off one model response (the shared transport calls this)."""
+        self.actual_since_read_usd += max(0.0, usd)
+
+    def season_cap_reached(self) -> bool:
+        """The hard ceiling: nothing at all is left under min(key remaining, SEASON_MAX_SPEND - spent)."""
+        return self.remaining_usd() <= 0.0
 
     @property
     def balance_known(self) -> bool:

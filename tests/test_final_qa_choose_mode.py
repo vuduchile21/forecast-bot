@@ -60,3 +60,34 @@ def test_order_flips_with_the_last_run(tmp_path: Path) -> None:
 def test_one_mode_with_work_does_not_spin(tmp_path: Path) -> None:
     plan = _plan(tmp_path, tournament=[1], minibench=[])
     assert _choose(tmp_path, plan, {})["more"] == "false"
+
+
+def _plan_with_closes(tmp_path: Path, **modes: tuple[list[int], str | None]) -> Path:
+    plan = _plan(tmp_path, **{m: ids for m, (ids, _close) in modes.items()})
+    data = json.loads(plan.read_text())
+    for m, (_ids, close) in modes.items():
+        data["modes"][m]["next_close"] = close
+    plan.write_text(json.dumps(data))
+    return plan
+
+
+def test_qa5_n08_the_most_urgent_batch_goes_whatever_its_mode(tmp_path: Path) -> None:
+    """One global urgency queue: MiniBench's post closing first beats a seasonal batch, even if seasonal ran last."""
+    plan = _plan_with_closes(
+        tmp_path,
+        tournament=([1, 2], "2027-01-10T15:00:00+00:00"),
+        minibench=([3], "2027-01-10T13:00:00+00:00"),
+    )
+    got = _choose(tmp_path, plan, {"tournament": 100, "minibench": 200})
+    assert got == {"chosen": "minibench", "batch": "3", "more": "true"}
+    plan = _plan_with_closes(
+        tmp_path,
+        tournament=([1, 2], "2027-01-10T12:30:00+00:00"),
+        minibench=([3], "2027-01-10T13:00:00+00:00"),
+    )
+    assert _choose(tmp_path, plan, {"tournament": 300, "minibench": 100})["chosen"] == "tournament"
+
+
+def test_qa5_n08_a_batch_without_a_close_time_goes_last(tmp_path: Path) -> None:
+    plan = _plan_with_closes(tmp_path, tournament=([1], None), minibench=([3], "2099-01-01T00:00:00+00:00"))
+    assert _choose(tmp_path, plan, {"tournament": 0, "minibench": 999})["chosen"] == "minibench"

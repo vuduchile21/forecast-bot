@@ -272,6 +272,7 @@ async def test_default_shadow_posts_the_llm_and_caches_the_quant(wire: FakePost,
     bot = _bot({}, FakeHttp(), llm_value=0.61)  # no modes configured: every class is SHADOW
     await bot._run_individual_question(_btc_binary(7004))
     assert wire.forecasts[0][0]["probability_yes"] == pytest.approx(0.61), "SHADOW never posts the quant value"
+    assert await bot.drain_shadow_tasks() == 0  # QA5 N-20: the shadow save lands after the post, in the background
     saved = json.loads((tmp_path / "cache" / "quant_shadow" / "107004.json").read_text())
     assert saved["series_id"] == "cb:BTC-USD"
     assert 0.02 <= saved["forecast"] <= 0.98

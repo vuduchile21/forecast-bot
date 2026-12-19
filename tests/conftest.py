@@ -18,7 +18,7 @@ from litellm.litellm_core_utils.logging_worker import GLOBAL_LOGGING_WORKER
 # checkout is fine. See `_block_native_egress` for why the guard needs this class specifically.
 from playwright._impl._browser_type import BrowserType as PlaywrightBrowserType
 
-from metaculus_bot import model_probe, publish_hardening
+from metaculus_bot import llm_transport, model_probe, publish_hardening
 from metaculus_bot.cost_governor import set_active_governor
 from metaculus_bot.credit_telemetry import reset_donated_key_state_cache
 from metaculus_bot.fallback_openrouter import (
@@ -701,3 +701,20 @@ def mock_binary_question() -> MagicMock:
     # api_json["question"] for the Mantic multi_resolution and grid clauses.
     question.api_json = {"question": {}}
     return question
+
+
+@pytest.fixture(autouse=True)
+def _restore_model_call_seams(monkeypatch: pytest.MonkeyPatch) -> None:
+    """QA5 N-13/N-14: a test that runs ``cli.main`` installs the shared transport guard on module globals; restore
+    every seam afterwards so the guard (and its spend ledger) never leaks into the next test."""
+    for module, name in llm_transport._SEAMS:
+        monkeypatch.setattr(module, name, getattr(module, name))
+    llm_transport.reset_transport_ledger()
+
+
+@pytest.fixture(autouse=True)
+def _not_a_ci_console(monkeypatch: pytest.MonkeyPatch) -> None:
+    """QA5 privacy: the suite runs the same locally and in GitHub Actions. ``ci_privacy`` filters the console when
+    GITHUB_ACTIONS/CI is set; the tests of that behaviour set the variables themselves."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("CI", raising=False)

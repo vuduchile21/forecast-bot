@@ -29,7 +29,7 @@ def _group(*subs: dict) -> dict:
 def test_one_closed_sub_and_one_open_sub_is_runnable() -> None:
     post = _group(_sub(701, NOW - timedelta(hours=1)), _sub(702, NOW + timedelta(hours=2)))
     assert post_close_time(post, NOW) == NOW + timedelta(hours=2)
-    plan = plan_mode([post], {}, NOW, set())
+    plan = plan_mode([post], {}, NOW, {})
     assert plan["next_batch"] == [700], "the reproduction: this used to be an empty batch"
 
 

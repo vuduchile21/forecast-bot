@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -151,7 +150,10 @@ class TestRepair:
     ) -> None:
         _queue(tmp_path, QB, "# SUMMARY\nsub-question B text")
         rc, posted = _repair(
-            tmp_path, _group_plan(tmp_path), {GROUP_POST: ["# SUMMARY   sub-question B text\n"]}, monkeypatch
+            tmp_path,
+            _group_plan(tmp_path, present_questions=(QB,)),
+            {GROUP_POST: ["# SUMMARY   sub-question B text\n"]},
+            monkeypatch,
         )
         assert (rc, posted) == (0, [])
 
@@ -172,7 +174,7 @@ class TestRepair:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _queue(tmp_path, QB, _text(QB))
-        plan = _group_plan(tmp_path)
+        plan = _group_plan(tmp_path, present_questions=(QB,))
         _, first = _repair(tmp_path, plan, {}, monkeypatch)
         _, second = _repair(tmp_path, plan, {}, monkeypatch)  # the listing lags and still shows nothing
         assert (len(first), len(second)) == (1, 0)
@@ -199,7 +201,7 @@ class TestRepair:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         (tmp_path / f"{GROUP_POST}_{QA}.confirmed").write_text("x")
-        rc, _ = _repair(tmp_path, _group_plan(tmp_path), {}, monkeypatch)
+        rc, _ = _repair(tmp_path, _group_plan(tmp_path, present_questions=(QA,)), {}, monkeypatch)
         assert rc == 0, "not reported as a forecast with no saved text"
 
 
@@ -220,11 +222,6 @@ class TestPollPlan:
         assert plan["group_posts"] == [GROUP_POST]
         assert plan["forecast_present_questions"] == [f"{GROUP_POST}_{QA}"]
         assert plan["normal"] == [GROUP_POST], "B is still unforecast"
-
-    def test_recently_published_reads_question_keyed_names(self, tmp_path: Path) -> None:
-        (tmp_path / f"{GROUP_POST}_{QA}.md").write_text("x")
-        (tmp_path / "junk_name.md").write_text("x")
-        assert poll.recently_published_posts(tmp_path, time.time()) == {GROUP_POST}
 
     def test_the_marker_format_matches_the_bot(self) -> None:
         assert poll.QUESTION_MARKER.format(qid=QA) == comment_queue.question_marker(QA)

@@ -199,12 +199,14 @@ class TestShadowKeepsScoringData:
         _with_spec(bot, reported_scale=1e3)
         await bot._run_individual_question(_btc_binary(7511))
         assert wire.forecasts[0][0]["probability_yes"] == pytest.approx(0.61)
+        await bot.drain_shadow_tasks()  # QA5 N-20: saved in the background, after the post
         saved = json.loads((tmp_path / "cache" / "quant_shadow" / "107511.json").read_text())
         assert saved["diagnostics"]["guard"] == "guard_m3_reported_scale"
 
     async def test_a_clean_shadow_forecast_records_a_pass(self, wire: FakePost, tmp_path: Path) -> None:
         bot = _bot({}, FakeHttp(), llm_value=0.61)
         await bot._run_individual_question(_btc_binary(7512))
+        await bot.drain_shadow_tasks()  # QA5 N-20: saved in the background, after the post
         saved = json.loads((tmp_path / "cache" / "quant_shadow" / "107512.json").read_text())
         assert saved["diagnostics"]["guard"] == "pass"
 
@@ -255,7 +257,9 @@ class TestOverrideRoute:
         monkeypatch.setenv("M3_CHECKER_ENABLED", "true")
 
         async def full_m3(view: QuestionView, _llm: Any, *, allow_llm: bool, timeout_s: float) -> ResolutionSpec:
-            return check_question(view)
+            spec = check_question(view)
+            spec.llm_status = "ok"  # QA5 N-11: only a complete pass lets the quant post
+            return spec
 
         monkeypatch.setattr(forecaster_module, "run_checker", full_m3)
         bot = _bot({"cb": QuantMode.OVERRIDE}, FakeHttp())

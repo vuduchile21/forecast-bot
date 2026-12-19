@@ -54,7 +54,9 @@ from metaculus_bot.constants import (
     PYTHON_OUTPUT_LIMIT,
     PYTHON_TIMEOUT_S,
     QUANT_BLEND_WEIGHT,
+    QUANT_BLEND_WEIGHT_CAP,
     QUANT_TIMEOUT_S,
+    SHADOW_QUANT_TIMEOUT_S,
     TS_ANCHOR_CHART_ENABLED_ENV,
     env_flag_enabled,
 )
@@ -91,6 +93,7 @@ from metaculus_bot.llm_configs import (
 )
 from metaculus_bot.llm_retry import ContinuationStepExhaustedError
 from metaculus_bot.llm_setup import LlmRole, prepare_llm_config
+from metaculus_bot.llm_transport import current_question
 from metaculus_bot.m3.checker import QuestionView, ResolutionSpec, check_numeric_forecast, run_checker
 from metaculus_bot.member_forecast import (
     NUMERIC_COMBINE_METHOD_UNRECORDED,
@@ -338,6 +341,21 @@ def _drop_questions_with_unreadable_forecast_history(questions: Sequence[Metacul
     return readable
 
 
+# QA5 N-11: the M3 completion states that let a quant-only forecast publish. "ok": the LLM half ran and parsed.
+# "skipped_budget" only when the governor itself said no LLM half (allow_llm False): a deliberate deterministic-only
+# pass. Anything else (skipped_timeout, parse_error, llm_error:*, not_run, a skipped_budget the governor did not
+# ask for) is an incomplete check, and an incomplete check defers to the LLM route.
+M3_COMPLETE_STATES = frozenset({"ok"})
+
+
+def m3_incomplete(spec: Any, *, allow_llm: bool) -> str | None:
+    """A defer reason when the full M3 pass did not complete, else None."""
+    status = str(getattr(spec, "llm_status", "") or "missing")
+    if status in M3_COMPLETE_STATES or (status == "skipped_budget" and not allow_llm):
+        return None
+    return f"m3_incomplete:{status}"
+
+
 class TemplateForecaster(CompactLoggingForecastBot):
     def __init__(
         self,
@@ -377,6 +395,7 @@ class TemplateForecaster(CompactLoggingForecastBot):
         )
         set_active_runner(self._shadow_arms)
         self._m3_specs: dict[int, ResolutionSpec] = {}
+        self._shadow_tasks: set[asyncio.Task[None]] = set()  # QA5 N-20: background shadow-quant saves
         # --force-posts (03c C6): the skip guard is off for these post ids only.
         self.force_post_ids: frozenset[int] = force_post_ids
         setup = prepare_llm_config(
@@ -658,6 +677,8 @@ class TemplateForecaster(CompactLoggingForecastBot):
         reset_publish_stages()
 
         results = await super().forecast_questions(questions, return_exceptions)
+        # QA5 N-20: every post is out; give the background shadow saves a bounded chance to land.
+        await self.drain_shadow_tasks()
 
         log_pchip_summary()
 
@@ -898,6 +919,8 @@ class TemplateForecaster(CompactLoggingForecastBot):
             self._late_stage.pop(qid, None)
             self._late_research.pop(qid, None)
         forget_publish_stage(question)
+        # QA5 N-13: every model call made for this question (its tasks inherit the context) is charged to it.
+        spend_token = current_question.set(qid)
         try:
             report = await super()._run_individual_question(question)
         except asyncio.CancelledError:
@@ -905,6 +928,7 @@ class TemplateForecaster(CompactLoggingForecastBot):
         except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: re-raised unless the layer may answer
             report = await self._never_skip_after_aggregation(question, exc)
         finally:
+            current_question.reset(spend_token)
             if qid is not None:
                 self._late_research.pop(qid, None)
         if self.publish_reports_to_metaculus:
@@ -1180,14 +1204,37 @@ class TemplateForecaster(CompactLoggingForecastBot):
             quant_task.cancel()
             await asyncio.gather(quant_task, return_exceptions=True)
             raise
-        result = await quant_task
         if elig.route == "shadow":
+            # QA5 N-20: SHADOW never holds up the post. The LLM collection goes on to publish now; the shadow
+            # forecast finishes in the background (bounded by SHADOW_QUANT_TIMEOUT_S) and is saved when it does.
+            self._spawn_shadow_save(question, elig, quant_task)
+            return collection
+        result = await quant_task
+        return self._blend_or_keep(question, collection, result, elig)
+
+    def _spawn_shadow_save(
+        self, question: MetaculusQuestion, elig: QuantEligibility, quant_task: asyncio.Task[QuantResult | None]
+    ) -> None:
+        async def finish() -> None:
             try:
+                result = await asyncio.wait_for(quant_task, timeout=SHADOW_QUANT_TIMEOUT_S)
                 self._save_shadow(question, elig, result)
             except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: SHADOW never changes a post
                 logger.warning("QUANT_SHADOW_FAILED: question=%s error=%s", question.id_of_question, type(exc).__name__)
-            return collection
-        return self._blend_or_keep(question, collection, result, elig)
+
+        task = asyncio.create_task(finish())
+        self._shadow_tasks.add(task)
+        task.add_done_callback(self._shadow_tasks.discard)
+
+    async def drain_shadow_tasks(self, timeout_s: float = SHADOW_QUANT_TIMEOUT_S) -> int:
+        """Wait (bounded) for background shadow saves at the end of a run; returns how many were left unfinished."""
+        pending = set(self._shadow_tasks)
+        if not pending:
+            return 0
+        _done, left = await asyncio.wait(pending, timeout=timeout_s)
+        for task in left:
+            task.cancel()
+        return len(left)
 
     def _classify_quant(self, question: MetaculusQuestion) -> QuantEligibility | None:
         if self._quant is None:
@@ -1239,6 +1286,9 @@ class TemplateForecaster(CompactLoggingForecastBot):
         spec = await self._run_m3(question, None, allow_llm=allow_llm)
         if spec is None:
             return "m3_failed"
+        incomplete = m3_incomplete(spec, allow_llm=allow_llm)
+        if incomplete is not None:
+            return incomplete
         assert elig.parsed is not None
         return m3_conflict(elig.parsed, spec) or m3_scale_guard(spec)
 
@@ -1290,12 +1340,11 @@ class TemplateForecaster(CompactLoggingForecastBot):
             if doubt is not None:
                 logger.info("QUANT_DEFER: question=%s reason=%s", qid, doubt)
                 return collection
-        llm_from_floor = any(str(e).startswith("floor:") for e in collection.errors)
-        if llm_from_floor:
-            # a G2-passed quant beats the floor
-            return self._quant_collection(question, result, elig.spec if elig is not None else None)
+        # QA5 N-12: a quant result that reaches this point is a BLEND (a blend class, or an override downgraded for
+        # safety: stale-ish data, a long horizon, capped dispersion). It is never published alone, not even over a
+        # FLOOR: it is pooled with the floor's forecast at the capped blend weight, like any LLM answer.
         values = [p.prediction_value for p in collection.predictions]
-        w = QUANT_BLEND_WEIGHT
+        w = min(QUANT_BLEND_WEIGHT, QUANT_BLEND_WEIGHT_CAP)
         if isinstance(question, BinaryQuestion):
             blended: Any = blend_binary(cast(float, result.prediction.prediction_value), cast(list[float], values), w)
         elif isinstance(question, NumericQuestion):

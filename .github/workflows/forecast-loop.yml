@@ -303,6 +303,9 @@ jobs:
           SEASONAL_SLUG_VAR: ${{ vars.SEASONAL_SLUG }}
           SEASON_END_DATE_VAR: ${{ vars.SEASON_END_DATE }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # QA5 N-05 round 2: the mid-run snapshot encrypts with the same key. The bot subprocess never sees it
+          # (run_bot strips it with env -u, like GH_TOKEN).
+          CACHE_KEY_FOR_SNAPSHOT: ${{ secrets.FORECAST_CACHE_KEY }}
         run: |
           # GitHub runs `shell: bash` as `bash -eo pipefail`; -e would end the loop on the first
           # failing bot run, so it is turned off and every exit code is handled explicitly.
@@ -313,7 +316,7 @@ jobs:
           JOB_START="${JOB_START_EPOCH:-$START}"
           SOFT_END=$(( JOB_START + LOOP_MINUTES * 60 ))
           HARD_END=$(( JOB_START + HARD_MINUTES * 60 ))
-          LEDGER="$RUNNER_TEMP/attempts.json"
+          QSTATE="$CACHE_DIR/question_state.json" # QA5 N-09: per-question publication states, kept in the encrypted cache
           PLAN="$RUNNER_TEMP/plan.json"
           ALERTED="$RUNNER_TEMP/alerted.txt"; touch "$ALERTED"
           dispatched=false
@@ -365,6 +368,14 @@ jobs:
             fi
           }
 
+          snapshot_cache() {  # QA5 N-05 round 2: the encrypted pending-comment + publication state after each batch
+            # The blob the always() save step uploads is rebuilt here after every bot run and repair pass, so a
+            # failed or skipped final encrypt still saves the state as of the last batch. Never forecast-bearing
+            # in the clear: the same encrypt-then-MAC script as the final step.
+            FORECAST_CACHE_KEY="$CACHE_KEY_FOR_SNAPSHOT" GITHUB_OUTPUT=/dev/null bash .github/scripts/cache_encrypt.sh \
+              || echo "::warning::mid-run cache snapshot failed; the previous snapshot is kept"
+          }
+
           run_bot() {  # run_bot <mode> <csv post ids> <safe 0|1>
             local mode="$1" ids="$2" safe="$3" now remaining cap rc log
             now=$(date +%s)
@@ -374,17 +385,23 @@ jobs:
               return 0
             fi
             cap=$(( remaining < MAX_RUN_SECONDS ? remaining : MAX_RUN_SECONDS ))
-            python3 .github/scripts/poll_open_questions.py mark-attempted --ledger "$LEDGER" --ids "$ids"
+            # QA5 N-18: attempts are counted per question in the cached state file, so they survive the job boundary.
+            if ! python3 .github/scripts/poll_open_questions.py mark-attempted --state "$QSTATE" --plan "$PLAN" --ids "$ids"; then
+              alert "attempt-ledger-$(date -u +%Y%m%d%H)" "The per-question attempt count could not be saved, so the run for ${ids} was not started (fail-shut: an uncounted attempt could retry forever)." attempt-ledger
+              return 0
+            fi
             bot_runs=$(( bot_runs + 1 ))
             log="$CACHE_DIR/logs/run_${GITHUB_RUN_ID}_${bot_runs}_${mode}_$(date -u +%Y%m%dT%H%M%SZ).log"
             echo "LOOP: ${mode} run ${bot_runs} posts=${ids} safe_mode=${safe} cap=${cap}s"
             # The bot's output is forecast-bearing: it goes to the private log only (chair decision 3).
-            FORECAST_EXPLANATIONS_FALLBACK_DIR="$RUNNER_TEMP/explanations_fallback" \
+            FORECAST_EXPLANATIONS_FALLBACK_DIR="$CACHE_DIR/explanations_fallback" \
             FORECAST_SAFE_MODE="$safe" \
+            FORECAST_QUESTION_STATE_PATH="$QSTATE" \
+            FORECAST_STDOUT_IS_PRIVATE=1 \
             RUN_DEADLINE_EPOCH=$(( now + cap - 90 )) \
             FORECAST_RUN_STATUS_PATH="$CACHE_DIR/logs/status_${GITHUB_RUN_ID}_${bot_runs}.json" \
               timeout --signal=TERM --kill-after=60 "$cap" \
-              env -u GH_TOKEN uv run --frozen --no-dev python main.py --mode "$mode" --only-posts "$ids" > "$log" 2>&1
+              env -u GH_TOKEN -u CACHE_KEY_FOR_SNAPSHOT uv run --frozen --no-dev python main.py --mode "$mode" --only-posts "$ids" > "$log" 2>&1
             rc=$?
             python3 .github/scripts/safe_log_filter.py "$log"
             if grep -q "MODEL_PROBE_FALLBACK:" "$log"; then
@@ -405,15 +422,19 @@ jobs:
             fi
           }
 
-          choose_mode() {  # final-QA fix 5: alerts per mode, then ONE mode to run (least recently run with work)
-            # Sets chosen / chosen_batch / chosen_safe, and more_waiting=true when another batch must wait.
-            chosen=""; chosen_last=""; chosen_batch=""; chosen_safe=0
+          choose_mode() {  # QA5 N-08: alerts per mode, then ONE run: the most urgent batch across ALL modes
+            # Sets chosen / chosen_batch / chosen_safe, and more_waiting=true when another batch must wait. One global
+            # urgency queue: the batch whose first post closes soonest goes, whatever its mode; a tie (or no close
+            # time) goes to the mode run least recently. The loop re-polls at once, so the waiting batch is re-read
+            # fresh before it runs.
+            chosen=""; chosen_last=""; chosen_batch=""; chosen_safe=0; chosen_close=""
             for mode in tournament minibench; do
               jq -e --arg m "$mode" '.modes[$m] and (.modes[$m].error | not)' "$PLAN" >/dev/null 2>&1 || continue
               # QA1-14: one run of at most RUN_BATCH_SIZE posts, soonest-closing first; the rest wait for the
               # next poll, which re-orders. Only the batch is marked attempted.
               batch=$(jq -r --arg m "$mode" '(.modes[$m].next_batch // []) | map(tostring) | join(",")' "$PLAN")
               batch_safe=$(jq -r --arg m "$mode" '.modes[$m].next_batch_safe // 0' "$PLAN")
+              batch_close=$(jq -r --arg m "$mode" '.modes[$m].next_close // "9999-12-31T23:59:59+00:00"' "$PLAN")
               if [ "$(jq -r --arg m "$mode" '(.modes[$m].deferred_to_next_poll // []) | length' "$PLAN")" -gt 0 ]; then
                 more_waiting=true
               fi
@@ -421,16 +442,18 @@ jobs:
                 alert "abandoned-${pid}" "Post ${pid} (${mode}) failed 4 forecast attempts; the loop stopped spending on it. It has no forecast from the bot and will score 0 unless the cause is fixed before close."
               done
               for pid in $(jq -r --arg m "$mode" '(.modes[$m].unknown_alert // [])[]' "$PLAN"); do
-                alert "unknown-${pid}" "Post ${pid} (${mode}): the API did not return the bot's forecast state (my_forecasts), so the loop will not forecast it (fail-shut). Check the token and the API."
+                alert "unknown-${pid}" "Post ${pid} (${mode}): the bot's forecast state could not be established (my_forecasts missing, or an unknown publish outcome whose history could not be read), so the loop will not forecast it (fail-shut). Check the token and the API."
               done
               for pid in $(jq -r --arg m "$mode" '.modes[$m].closing_soon_unforecast[]' "$PLAN"); do
                 alert "closing-${pid}" "Post ${pid} (${mode}) closes within 30 minutes and has no forecast from the bot."
               done
               if [ -n "$batch" ]; then
                 last_run=$(cat "$CACHE_DIR/last_run_${mode}" 2>/dev/null || echo 0)
-                if [ -z "$chosen" ] || [ "$last_run" -lt "$chosen_last" ]; then
+                if [ -z "$chosen" ] || [[ "$batch_close" < "$chosen_close" ]] \
+                    || { [ "$batch_close" = "$chosen_close" ] && [ "$last_run" -lt "$chosen_last" ]; }; then
                   [ -n "$chosen" ] && more_waiting=true
                   chosen=$mode; chosen_last=$last_run; chosen_batch=$batch; chosen_safe=$batch_safe
+                  chosen_close=$batch_close
                 else
                   more_waiting=true
                 fi
@@ -462,19 +485,22 @@ jobs:
           if [ "${SEASON_STATUS}" != "ok" ]; then
             alert "season-end-${SEASON_STATUS}-${SEASON_END_RESOLVED}" "Season end '${SEASON_END_RESOLVED}' for slug '${SEASONAL_SLUG}' is ${SEASON_STATUS} (missing, passed, or not in the slug's season). The cost governor is pacing over an assumed 120-day season with the tier capped at LEAN. Update vars.SEASONAL_SLUG and vars.SEASON_END_DATE."
           fi
-          # QA1-07: without the bot's user id the comment-repair pass never runs and an uncommented
-          # forecast raises no alert at all.
-          if [ -z "${METACULUS_BOT_USER_ID}" ]; then
-            alert "bot-user-id-unset" "vars.METACULUS_BOT_USER_ID is unset: queued comments are never re-posted and a forecast left without its required comment is never reported."
+          # QA1-07 / QA5 N-21: the bot's user id is DERIVED from /users/me with the run's own token, and the run fails
+          # closed without it: no id (or a configured vars.METACULUS_BOT_USER_ID that is not the token's user) means
+          # no forecast this run, and an alert. The comment-repair pass and the in-run comment check use this id.
+          if ! BOT_USER_ID=$(python3 .github/scripts/poll_open_questions.py whoami --expect "${METACULUS_BOT_USER_ID:-}"); then
+            alert "bot-user-id-unverified-$(date -u +%Y%m%d)" "The bot's user id could not be derived from /users/me, or vars.METACULUS_BOT_USER_ID does not match the token's user (BOT_ID_ERROR in the console). The loop made NO forecasts this run. Check METACULUS_TOKEN and the variable." bot-user-id
+            echo "healthy=false" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
+          export METACULUS_BOT_USER_ID="$BOT_USER_ID"
+          echo "LOOP: bot user id ${BOT_USER_ID} (from /users/me)"
 
           if [ "${LEGACY_CACHES_LEFT:-0}" != "0" ]; then
             alert "legacy-plaintext-cache-${LEGACY_CACHES_LEFT}" "Plaintext forecast caches from before encryption are still listed (${LEGACY_CACHES_LEFT} left after the delete step). Delete them: gh cache list --key forecast-cache- (keep only forecast-cache-enc-*)." legacy-plaintext-cache
           fi
           # Final-QA fix 6 and the user-id minor: a slug that 404s, or a bot user id that is not the token's own user.
-          preflight_args=("${modes[@]}")
-          [ -n "${METACULUS_BOT_USER_ID}" ] && preflight_args+=(--bot-user-id "$METACULUS_BOT_USER_ID")
-          alert_lines < <(python3 .github/scripts/poll_open_questions.py preflight "${preflight_args[@]}")
+          alert_lines < <(python3 .github/scripts/poll_open_questions.py preflight "${modes[@]}")
 
           while [ "$(date +%s)" -lt "$SOFT_END" ]; do
             iter_start=$(date +%s)
@@ -490,7 +516,7 @@ jobs:
 
             # Final-QA minor: a failed poll never reuses the previous iteration's plan (it would re-run a stale batch).
             rm -f "$PLAN"
-            if python3 .github/scripts/poll_open_questions.py poll "${modes[@]}" --ledger "$LEDGER" --out "$PLAN" \
+            if python3 .github/scripts/poll_open_questions.py poll "${modes[@]}" --out "$PLAN" --state "$QSTATE" \
                 --explanations-dir "$CACHE_DIR/explanations"; then
               poll_failures=0
               poll_ok=1
@@ -517,24 +543,31 @@ jobs:
               if [ -n "$chosen" ]; then
                 date +%s > "$CACHE_DIR/last_run_${chosen}"
                 run_bot "$chosen" "$chosen_batch" "$chosen_safe"
+                snapshot_cache
               fi
             fi
 
             # QA5 N-03: the queue is repaired every iteration, whatever the poll returned; with no fresh plan each
             # queued entry is reconciled against its own post.
             [ -s "$PLAN" ] || echo '{"modes": {}}' > "$PLAN"
-            if [ -n "${METACULUS_BOT_USER_ID}" ]; then
+            if [ -n "${BOT_USER_ID}" ]; then
               # Every forecast needs its private comment. Re-post a queued comment the publish wrapper
               # could not confirm; alert on a forecast with no comment and no saved text.
+              # QA5 privacy: the repair pass's output (both streams) goes to the PRIVATE audit log, and the console gets
+              # only the lines the same allowlist as the bot's own log passes (ids, statuses, error class names).
+              repair_log="$CACHE_DIR/logs/comment_repair_${GITHUB_RUN_ID}_$(date -u +%Y%m%dT%H%M%SZ).log"
               python3 .github/scripts/poll_open_questions.py repair-comments --plan "$PLAN" \
-                --explanations-dir "$CACHE_DIR/explanations" --bot-user-id "$METACULUS_BOT_USER_ID" \
-                --fallback-dir "$RUNNER_TEMP/explanations_fallback" \
-                | tee -a "$CACHE_DIR/logs/comment_audit_${GITHUB_RUN_ID}.log"
-              case "${PIPESTATUS[0]}" in
+                --explanations-dir "$CACHE_DIR/explanations" --bot-user-id "$BOT_USER_ID" \
+                --fallback-dir "$CACHE_DIR/explanations_fallback" > "$repair_log" 2>&1
+              repair_rc=$?
+              cat "$repair_log" >> "$CACHE_DIR/logs/comment_audit_${GITHUB_RUN_ID}.log"
+              python3 .github/scripts/safe_log_filter.py "$repair_log"
+              case "$repair_rc" in
                 0) ;;
                 5) alert "comment-orphan-$(date -u +%Y%m%d%H)" "A published forecast had no bot comment and no saved explanation, so the loop posted a short value-free placeholder comment on it (COMMENT_PLACEHOLDER_POSTED in the comment audit log). No action is needed. Do not forecast it again: each question takes one forecast." comment-orphan ;;
                 *) alert "comment-repair-$(date -u +%Y%m%d%H)" "A forecast is published and the POST of its comment (repair or placeholder) failed (COMMENT_REPAIR_FAILED / COMMENT_PLACEHOLDER_FAILED in the run log). A comment that may have landed is not sent again; check the post on Metaculus and, if the comment is missing, post one by hand. Do not forecast it again." comment-repair ;;
               esac
+              snapshot_cache
             fi
             next=$(( iter_start + POLL_SECONDS ))
             now=$(date +%s)
@@ -579,7 +612,8 @@ jobs:
         run: bash .github/scripts/cache_encrypt.sh
 
       - name: Save the private cache (encrypted blob only)
-        if: always() && steps.encrypt.outputs.ready == 'true'
+        # QA5 N-05 round 2: also when the final encrypt failed but a mid-run snapshot exists.
+        if: always() && (steps.encrypt.outputs.ready == 'true' || hashFiles('.forecast_cache.tar.enc') != '')
         uses: actions/cache/save@v4
         timeout-minutes: 10
         with:

@@ -179,19 +179,22 @@ def test_qa1_08_unknown_forecast_state_is_surfaced_for_alerting() -> None:
     )
 
 
-def test_qa1_09_a_held_post_closing_soon_still_alerts() -> None:
+def test_qa1_09_an_unknown_question_closing_soon_alerts_and_is_not_run() -> None:
+    """QA5 N-09 replaced the near-close bypass: an unknown state is alerted, never run because the close is near."""
     poll = _load_poll()
     now = datetime(2027, 1, 10, 12, tzinfo=UTC)
     post = {
         "id": 6,
         "question": {
+            "id": 60,
             "my_forecasts": {"latest": None},
             "scheduled_close_time": (now + timedelta(minutes=12)).isoformat(),
         },
     }
-    plan = poll.plan_mode([post], {}, now, recently_published={6})
-    assert plan["closing_soon_unforecast"] == [6], "the visibility hold swallowed the last-chance alert"
-    assert plan["normal"] == [6], "a post closing within the hold window must be retried, not held"
+    states = {"60": {"post": 6, "state": "unknown", "updated": now.timestamp() - 60}}
+    plan = poll.plan_mode([post], {}, now, states)  # no reconcile possible: it stays unknown
+    assert plan["normal"] == [] and plan["next_batch"] == []
+    assert plan["awaiting_visibility"] == [6]
 
 
 # ------------------------------------------------------------ QA1-12: test_questions only on the test area

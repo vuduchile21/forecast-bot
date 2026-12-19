@@ -19,8 +19,11 @@ from forecasting_tools import GeneralLlm, NumericQuestion
 from forecasting_tools.ai_models import general_llm as ft_general_llm
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
 
+from metaculus_bot.ci_privacy import emit_result
 from metaculus_bot.llm_configs import FORECASTER_LLMS, FORECASTER_MODEL_NAMES
+from metaculus_bot.llm_transport import install_transport_guard
 from metaculus_bot.numeric.utils import bound_messages
+from metaculus_bot.probe_guard import refuse_live_competition_question
 from metaculus_bot.prompts import numeric_prompt
 from metaculus_bot.structured_output_schema import parse_structured_block
 from scripts.download_research import SOURCE_ARTIFACT, record_source
@@ -53,6 +56,7 @@ def load_probe_input(qid: int, archive_dir: Path = ARCHIVE_DIR) -> tuple[Numeric
     question = METACULUS_CLIENT.get_question_by_url(record["page_url"])
     if not isinstance(question, NumericQuestion) or question.id_of_question != qid:
         raise ValueError("Archive question must identify a numeric Metaculus question")
+    refuse_live_competition_question(question)  # QA5 N-14: never preview a live competition question
     upper, lower = bound_messages(question, stated_tail_fields=True)
     return question, numeric_prompt(question, record["research_text"], lower, upper)
 
@@ -95,7 +99,8 @@ def main() -> None:
     args = parse_args()
     _, prompt = load_probe_input(args.qid)
     llm = FORECASTER_LLMS[FORECASTER_MODEL_NAMES.index(args.model)]
-    print(json.dumps(asyncio.run(run_probe(llm, prompt)), indent=2))
+    install_transport_guard()  # QA5 N-14: donated key only, spend caps, at the shared transport
+    emit_result(asyncio.run(run_probe(llm, prompt)), label="forecaster_timing_probe")  # QA5 privacy
 
 
 if __name__ == "__main__":

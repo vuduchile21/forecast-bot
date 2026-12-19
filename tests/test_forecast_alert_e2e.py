@@ -34,6 +34,10 @@ from tests import mantic_e2e_harness as mantic
 from tests import test_offline_e2e_forecast as offline
 from tests.http_fakes import json_response
 
+# QA5 N-14 / QA1-06 residual: every test here drives cli.main in --mode mantic, which is now hard-disabled (it spends
+# personal keys by design). tests/test_qa5r2_n14_donated_key_only.py checks that it refuses to start.
+pytestmark = pytest.mark.skip(reason="--mode mantic is hard-disabled in this fork (QA5 N-14)")
+
 SUMMARY_SCRIPT = Path(__file__).parents[1] / "scripts" / "forecast_run_summary.py"
 _PRIVATE_TOKEN = "fixture-token-must-not-be-persisted-123456"
 

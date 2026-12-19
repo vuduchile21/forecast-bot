@@ -55,7 +55,7 @@ def test_ten_open_questions_split_into_a_semaphore_wide_batch_and_the_rest_defer
         }
         for i in range(10)
     ]
-    plan = plan_mode(posts, {}, now, set())
+    plan = plan_mode(posts, {}, now, {})
     assert plan["next_batch"] == [100 + i for i in range(DEFAULT_MAX_CONCURRENT_RESEARCH)]
     assert plan["deferred_to_next_poll"] == [100 + i for i in range(DEFAULT_MAX_CONCURRENT_RESEARCH, 10)]
 

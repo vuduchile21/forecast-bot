@@ -528,7 +528,7 @@ class TestRoleSpendTracker:
 
         monkeypatch.setattr(ft_general_llm, "acompletion", mocked_acompletion)
         llm = build_llm_with_openrouter_fallback("openrouter/openai/gpt-5.6-luna", role="parser", allowed_tries=1)
-        assert isinstance(llm, FallbackOpenRouterLlm)
+        assert not isinstance(llm, FallbackOpenRouterLlm)  # QA5 N-14: the donated key only, no personal fallback
 
         assert await llm.invoke("hi") == "ok"
         await drain_litellm_callbacks()

@@ -72,10 +72,13 @@ def _legal_numeric_cdf(question: Any) -> list[float]:
 
 
 class TestBinaryClip:
-    @pytest.mark.parametrize(("raw", "posted"), [(0.999, 0.98), (0.001, 0.02), (0.5, 0.5), (0.98, 0.98)])
-    def test_single_clip_at_publish(self, raw: float, posted: float) -> None:
+    @pytest.mark.parametrize(
+        ("raw", "posted", "status"),
+        [(0.999, 0.98, "clipped"), (0.001, 0.02, "clipped"), (0.5, 0.5, "ok"), (0.98, 0.98, "ok")],
+    )
+    def test_single_clip_at_publish(self, raw: float, posted: float, status: str) -> None:
         report = _binary_report(raw)
-        assert validate_and_repair(report).status == "ok"
+        assert validate_and_repair(report).status == status  # QA1-04 residual: a clip is reported (for the note)
         assert report.prediction == pytest.approx(posted)
 
     def test_nan_is_floored_to_the_prior(self) -> None:

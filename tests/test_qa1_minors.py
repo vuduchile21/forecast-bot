@@ -51,7 +51,7 @@ def test_qa1_20_validator_lines_naming_an_exception_class_reach_the_console() ->
 
 def test_qa1_16_the_bot_process_never_inherits_the_actions_token() -> None:
     run = next(s for s in yaml.safe_load(LOOP.read_text())["jobs"]["loop"]["steps"] if s.get("id") == "loop")["run"]
-    assert "env -u GH_TOKEN uv run --frozen --no-dev python main.py" in run
+    assert "env -u GH_TOKEN -u CACHE_KEY_FOR_SNAPSHOT uv run --frozen --no-dev python main.py" in run
 
 
 def test_qa1_22_the_heartbeat_also_re_enables_the_workflow_by_api() -> None:

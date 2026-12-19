@@ -45,7 +45,7 @@ from metaculus_bot.quant.core import legalize_cdf
 
 logger = logging.getLogger(__name__)
 
-Status = Literal["ok", "repaired", "floored", "unrepairable"]
+Status = Literal["ok", "clipped", "repaired", "floored", "unrepairable"]
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ class RepairResult:
 NumericCheck = Callable[[float], list[str]]
 _NUMERIC_CHECKS: dict[int, NumericCheck] = {}
 _COUNTS_LOCK = threading.Lock()
-_COUNTS: dict[str, int] = {"repaired": 0, "floored": 0, "unrepairable": 0}
+_COUNTS: dict[str, int] = {"clipped": 0, "repaired": 0, "floored": 0, "unrepairable": 0}
 
 
 def register_numeric_check(qid: int, check: NumericCheck) -> None:
@@ -105,7 +105,12 @@ def validate_and_repair(report: Any) -> RepairResult:
 def final_validation_note(result: RepairResult) -> str:
     """The comment addendum for a forecast the validator changed (QA1-04). Carries no forecast value."""
     rules = ", ".join(result.reasons) or "unspecified"
-    if result.status == "floored":
+    if result.status == "clipped":
+        what = (
+            f"the forecast described above lies outside the posting range [{PUBLISH_BINARY_MIN:.0%}, "
+            f"{PUBLISH_BINARY_MAX:.0%}] and was clipped to the nearest bound before posting"
+        )
+    elif result.status == "floored":
         what = (
             "the forecast described above failed the final publish checks and was REPLACED by a fixed, "
             "uninformed prior before posting"
@@ -138,9 +143,11 @@ def _validate_binary(report: Any, question: BinaryQuestion) -> RepairResult:
         return _floor(report, question, "binary_not_finite")
     clipped = min(PUBLISH_BINARY_MAX, max(PUBLISH_BINARY_MIN, float(value)))
     report.prediction = clipped
-    # the clip is the publish rule, not a repair: report it only for out-of-[0,1] garbage
     if float(value) < 0.0 or float(value) > 1.0:
         return RepairResult("repaired", ("binary_out_of_unit_interval",))
+    if clipped != float(value):
+        # QA1-04 residual: ordinary clipping changes the posted value too, so the comment must say so.
+        return RepairResult("clipped", ("binary_clipped_to_publish_range",))
     return RepairResult("ok")
 
 

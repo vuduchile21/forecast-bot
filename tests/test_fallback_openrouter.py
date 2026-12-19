@@ -1,8 +1,9 @@
 import asyncio
 import logging
+import os
 import threading
 import time
-from typing import ClassVar
+from typing import Any, ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -887,7 +888,7 @@ class TestBuilder:
         monkeypatch.setenv("OAI_ANTH_OPENROUTER_KEY", "special")
         monkeypatch.setenv("OPENROUTER_API_KEY", "general")
         llm = build_llm_with_openrouter_fallback("openrouter/openai/gpt-5.1")
-        assert isinstance(llm, FallbackOpenRouterLlm)
+        assert _donated_only(llm)  # QA5 N-14: no personal-key wrapper any more
 
     def test_builder_plain_when_only_general(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("OAI_ANTH_OPENROUTER_KEY", raising=False)
@@ -922,7 +923,7 @@ class TestBuilder:
         monkeypatch.setenv("OPENROUTER_API_KEY", "general")
         monkeypatch.setenv("GEMINI_USE_DONATED_OPENROUTER_KEY", "true")
         llm = build_llm_with_openrouter_fallback("openrouter/google/gemini-3.5-flash")
-        assert isinstance(llm, FallbackOpenRouterLlm)
+        assert _donated_only(llm)  # QA5 N-14: no personal-key wrapper any more
 
     @pytest.mark.parametrize("model", ["gemini-3.1-pro-preview", "gemini-4-argon", "gemini-4-carbon"])
     def test_builder_plain_for_google_pro_blocklisted_when_toggle_on(
@@ -944,7 +945,7 @@ class TestBuilder:
         assert isinstance(pro, GeneralLlm)
         assert not isinstance(pro, FallbackOpenRouterLlm)
         flash = build_llm_with_openrouter_fallback("openrouter/google/gemini-3.5-flash")
-        assert isinstance(flash, FallbackOpenRouterLlm)
+        assert _donated_only(flash)  # QA5 N-14: no personal-key wrapper any more
 
     def test_builder_plain_for_google_when_donated_toggle_off(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """With the donated-key toggle off, ALL Google calls bypass the donated
@@ -971,7 +972,7 @@ class TestBuilder:
         monkeypatch.setenv("OPENROUTER_API_KEY", "general")
         monkeypatch.delenv("GEMINI_USE_DONATED_OPENROUTER_KEY", raising=False)
         llm = build_llm_with_openrouter_fallback("openrouter/google/gemini-3.5-flash")
-        assert isinstance(llm, FallbackOpenRouterLlm)
+        assert _donated_only(llm)  # QA5 N-14: no personal-key wrapper any more
 
     def test_builder_plain_personal_when_master_switch_off(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """With DONATED_OPENROUTER_KEY_ENABLED=false and BOTH keys present, the builder returns a
@@ -1002,25 +1003,20 @@ class TestRoleTagging:
     with the key that instance actually bills — the ledger's join onto ``CREDIT_SPEND key=``
     depends on the alias being right per branch, not just present."""
 
-    def test_wrapper_tags_primary_donated_and_secondary_personal(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_qa5_n14_the_builder_never_arms_a_personal_fallback(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("OAI_ANTH_OPENROUTER_KEY", "special")
         monkeypatch.setenv("OPENROUTER_API_KEY", "general")
         llm = build_llm_with_openrouter_fallback("openrouter/openai/gpt-5.1", role="parser")
-        assert isinstance(llm, FallbackOpenRouterLlm)
+        assert _donated_only(llm)
         assert llm.litellm_kwargs["metadata"] == llm_call_metadata("parser", DONATED_KEY_ALIAS)
-        assert llm._secondary_llm is not None
-        assert llm._secondary_llm.litellm_kwargs["metadata"] == llm_call_metadata("parser", PERSONAL_KEY_ALIAS)
 
-    def test_single_key_branch_tags_whichever_key_it_uses(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_qa5_n14_without_the_donated_key_the_personal_key_is_still_not_used(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("OAI_ANTH_OPENROUTER_KEY", raising=False)
         monkeypatch.setenv("OPENROUTER_API_KEY", "general")
-        personal_only = build_llm_with_openrouter_fallback("openrouter/openai/gpt-5.1", role="summarizer")
-        assert personal_only.litellm_kwargs["metadata"] == llm_call_metadata("summarizer", PERSONAL_KEY_ALIAS)
-
-        monkeypatch.setenv("OAI_ANTH_OPENROUTER_KEY", "special")
-        monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-        donated_only = build_llm_with_openrouter_fallback("openrouter/openai/gpt-5.1", role="summarizer")
-        assert donated_only.litellm_kwargs["metadata"] == llm_call_metadata("summarizer", DONATED_KEY_ALIAS)
+        llm = build_llm_with_openrouter_fallback("openrouter/openai/gpt-5.1", role="summarizer")
+        assert llm.litellm_kwargs.get("api_key") != "general"
 
     def test_plain_branch_tags_personal_for_openrouter_and_direct_otherwise(
         self, monkeypatch: pytest.MonkeyPatch
@@ -1771,3 +1767,10 @@ class TestStatuslessDigitEchoIsNotAStatus:
         """
         assert fallback_openrouter._without_prompt_echo(message) == message
         assert should_retry_with_general_key(Exception(message)) is falls_back, message
+
+
+def _donated_only(llm: Any) -> bool:
+    """QA5 N-14 / QA1-06 residual: a plain LLM on the donated key, with no personal-key secondary."""
+    return not isinstance(llm, FallbackOpenRouterLlm) and llm.litellm_kwargs.get("api_key") == os.environ.get(
+        "OAI_ANTH_OPENROUTER_KEY"
+    )

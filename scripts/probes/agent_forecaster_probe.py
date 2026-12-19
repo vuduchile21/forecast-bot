@@ -25,6 +25,7 @@ from forecasting_tools.ai_models import general_llm as ft_general_llm
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
 
 from metaculus_bot.aggregation_strategies import AggregationStrategy
+from metaculus_bot.ci_privacy import emit_result
 from metaculus_bot.cli import _forecast_with_callback_drain
 from metaculus_bot.constants import CONTINUATION_MAX_PYTHON_CALLS
 from metaculus_bot.credit_telemetry import (
@@ -44,6 +45,8 @@ from metaculus_bot.llm_configs import (
     STACKER_LLM,
     SUMMARIZER_LLM,
 )
+from metaculus_bot.llm_transport import install_transport_guard
+from metaculus_bot.probe_guard import refuse_live_competition_question
 from metaculus_bot.research import agentic_gap_fill
 from metaculus_bot.research.agentic import llm as agentic_llm
 from metaculus_bot.research.agentic import peer_transcript as peer_transcript_renderer
@@ -140,6 +143,7 @@ def load_question_by_qid(qid: int, archive_dir: Path = ARCHIVE_DIR) -> Metaculus
     question = METACULUS_CLIENT.get_question_by_url(record["page_url"])
     if question.id_of_question != qid:
         raise ValueError(f"Requested question {qid}, but archive URL resolved to {question.id_of_question}")
+    refuse_live_competition_question(question)  # QA5 N-14: never preview a live competition question
     return question
 
 
@@ -147,6 +151,7 @@ def load_question_by_post_id(post_id: int) -> MetaculusQuestion:
     question = METACULUS_CLIENT.get_question_by_post_id(post_id)
     if question.id_of_post != post_id:
         raise ValueError(f"Requested post {post_id}, but API returned post {question.id_of_post}")
+    refuse_live_competition_question(question)  # QA5 N-14: never preview a live competition question
     return question
 
 
@@ -531,8 +536,9 @@ def main() -> None:
         questions.extend(load_question_by_post_id(post_id) for post_id in args.post_ids)
         bot = build_forecaster(loop_only=args.loop_only, research_sink=partial(archive_research, output_dir))
     install_role_spend_tracker()
+    install_transport_guard()  # QA5 N-14: donated key only, spend caps, at the shared transport
     result = asyncio.run(run_questions(bot, questions, output_dir=output_dir, max_usd=args.max_usd, replay=replay))
-    print(json.dumps({**result, "output_dir": str(output_dir)}, indent=2))
+    emit_result({**result, "output_dir": str(output_dir)}, label="agent_forecaster_probe")  # QA5 privacy
 
 
 if __name__ == "__main__":

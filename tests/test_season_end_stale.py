@@ -121,4 +121,4 @@ def test_the_loop_alerts_on_every_stale_state() -> None:
     assert 'if [ "${SEASON_STATUS}" != "ok" ]' in run
     assert 'alert "season-end-unset"' in run
     assert 'alert "seasonal-slug-unset"' in run
-    assert 'alert "bot-user-id-unset"' in run
+    assert "bot-user-id-unverified" in run  # QA5 N-21: derived from /users/me, fail closed

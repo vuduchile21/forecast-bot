@@ -7,6 +7,7 @@ import os
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -15,12 +16,14 @@ from unittest.mock import MagicMock
 import pytest
 from forecasting_tools import BinaryQuestion, GeneralLlm, MetaculusQuestion
 from forecasting_tools.ai_models import general_llm
+from forecasting_tools.data_models.questions import QuestionState
 from litellm.types.utils import Choices, Message, ModelResponse, Usage
 
 from metaculus_bot import forecaster
 from metaculus_bot.aggregation_strategies import AggregationStrategy
 from metaculus_bot.constants import CONTINUATION_MAX_PYTHON_CALLS
 from metaculus_bot.llm_configs import ASTRA_FORECASTER, OPUS_FORECASTER, SOL_FORECASTER
+from metaculus_bot.probe_guard import LiveCompetitionQuestionError
 from metaculus_bot.research import agentic_gap_fill
 from metaculus_bot.research.agentic import llm as agentic_llm
 from metaculus_bot.research.agentic.tool_schemas import PRIVATE_FORECAST
@@ -135,6 +138,8 @@ class TestAgentForecasterProbe:
             page_url="https://www.metaculus.com/questions/34/",
             id_of_question=12,
             id_of_post=34,
+            state=QuestionState.RESOLVED,  # QA5 N-14: probes run only on closed or resolved questions
+            close_time=datetime(2026, 1, 1, tzinfo=UTC),
         )
         (tmp_path / "12.jsonl").write_text(
             json.dumps({"qid": 12, "page_url": question.page_url, "timestamp": "2026-12-01"})
@@ -148,6 +153,55 @@ class TestAgentForecasterProbe:
         )
 
         assert load_question_by_qid(12, tmp_path) == question
+        assert load_question_by_post_id(34) == question
+
+    @pytest.mark.parametrize("state", [QuestionState.OPEN, QuestionState.UPCOMING, None])
+    def test_qa5_n14_a_live_competition_question_is_refused(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: QuestionState | None
+    ) -> None:
+        question = BinaryQuestion(
+            question_text="Will it happen?",
+            page_url="https://www.metaculus.com/questions/34/",
+            id_of_question=12,
+            id_of_post=34,
+            state=state,
+            close_time=datetime.now(UTC) + timedelta(hours=3),
+            tournament_slugs=["spring-futureeval-2027"],
+        )
+        monkeypatch.setattr(
+            "scripts.probes.agent_forecaster_probe.METACULUS_CLIENT.get_question_by_post_id", lambda post_id: question
+        )
+        with pytest.raises(LiveCompetitionQuestionError):
+            load_question_by_post_id(34)
+
+    def test_qa5_n14_a_closed_question_whose_close_time_is_ahead_is_still_refused(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        question = BinaryQuestion(
+            question_text="x",
+            id_of_question=12,
+            id_of_post=34,
+            state=QuestionState.CLOSED,
+            close_time=datetime.now(UTC) + timedelta(hours=3),
+        )
+        monkeypatch.setattr(
+            "scripts.probes.agent_forecaster_probe.METACULUS_CLIENT.get_question_by_post_id", lambda post_id: question
+        )
+        with pytest.raises(LiveCompetitionQuestionError):
+            load_question_by_post_id(34)
+
+    def test_qa5_n14_the_test_area_is_allowed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        question = BinaryQuestion(
+            question_text="x",
+            id_of_question=12,
+            id_of_post=34,
+            state=QuestionState.OPEN,
+            close_time=datetime.now(UTC) + timedelta(hours=3),
+            tournament_slugs=["bot-testing-area"],
+        )
+        monkeypatch.setattr(
+            "scripts.probes.agent_forecaster_probe.METACULUS_CLIENT.get_question_by_post_id", lambda post_id: question
+        )
         assert load_question_by_post_id(34) == question
 
     @pytest.mark.parametrize("threshold", [0.5, 0.6])
@@ -450,6 +504,7 @@ class TestProbePipeline:
         monkeypatch.setattr(sys, "argv", ["probe", "--replay-peers", str(path), "--i-accept-spend"])
         monkeypatch.setattr(probe, "DEFAULT_OUTPUT_DIR", tmp_path)
         monkeypatch.setattr(probe, "install_role_spend_tracker", lambda: None)
+        monkeypatch.setattr(probe, "install_transport_guard", lambda: None)  # this test is about replay, not keys
         requests = []
 
         async def completion(**kwargs: Any) -> ModelResponse:

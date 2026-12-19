@@ -5,9 +5,7 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -23,7 +21,6 @@ from poll_open_questions import (
     missing_comment_posts,
     plan_mode,
     post_state,
-    recently_published_posts,
 )
 
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
@@ -87,20 +84,6 @@ def test_mark_attempted_increments(tmp_path):
     a.ids = "11"
     cmd_mark_attempted(a)
     assert json.loads(ledger.read_text()) == {"11": 2, "12": 1}
-
-
-def test_recently_published_post_is_held_not_reforecast(tmp_path):
-    (tmp_path / "1.md").write_text("x")
-    (tmp_path / "2.confirmed").write_text("x")
-    old = tmp_path / "3.md"
-    old.write_text("x")
-    stale = time.time() - 3600
-    os.utime(old, (stale, stale))
-    recent = recently_published_posts(tmp_path, time.time())
-    assert recent == {1, 2}
-    plan = plan_mode([_post(1, {"history": []}), _post(3, {"history": []})], {}, NOW, recent)
-    assert plan["awaiting_visibility"] == [1]
-    assert plan["normal"] == [3]
 
 
 def test_forecast_without_comment_and_without_saved_text():

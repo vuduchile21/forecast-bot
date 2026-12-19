@@ -11,6 +11,7 @@ from forecasting_tools.helpers.metaculus_client import MetaculusClient
 
 from metaculus_bot.aggregation_strategies import AggregationStrategy
 from metaculus_bot.api_preflight import verify_api_identity, verify_metaculus_api_identity
+from metaculus_bot.ci_privacy import install_ci_log_privacy
 from metaculus_bot.constants import (
     CREDIT_ALERT_RESUME_DATE,
     DONATED_OPENROUTER_KEY_ENABLED_ENV,
@@ -69,6 +70,7 @@ from metaculus_bot.llm_configs import (
     SUMMARIZER_LLM,
     mantic_forecasters,
 )
+from metaculus_bot.llm_transport import install_transport_guard
 from metaculus_bot.mantic import (
     build_mantic_client,
     get_post_drop_count,
@@ -138,12 +140,9 @@ PAID_FALLBACK_KEY_ENVS: tuple[str, ...] = (
 def _assert_no_paid_fallback_keys(run_mode: RunMode) -> None:
     """Chair decision 19 (QA1-06): every Metaculus mode refuses to start while any paid key is present.
 
-    Mantic mode keeps nostream's own guard instead (_assert_personal_keys_only: the donated key must be
-    off). It is a different competition that spends only personal keys by design; this fork has no Mantic
-    workflow and no make target for it, so it runs only when the operator starts it by hand.
+    QA5 N-14 / QA1-06 residual: Mantic mode no longer has an exemption (it is hard-disabled in
+    ``_configure_process``, and the shared transport refuses every non-donated call anyway).
     """
-    if run_mode == "mantic":
-        return
     present = [name for name in PAID_FALLBACK_KEY_ENVS if os.environ.get(name, "").strip()]
     if present:
         raise RuntimeError(
@@ -164,6 +163,8 @@ def _configure_process(run_mode: RunMode) -> None:
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
+    # QA5 privacy: a run in CI outside the forecast loop's private log keeps only allowlisted lines on the console.
+    install_ci_log_privacy()
     # Final-QA fix 7: the numeric floor profile follows the run mode, not a slug regex.
     seasonal_floor.set_run_mode(run_mode)
 
@@ -185,6 +186,9 @@ def _configure_process(run_mode: RunMode) -> None:
     # A single hung publish POST would block the whole batch. See docs/architecture.md "CLI startup wiring".
     apply_publish_hardening()
 
+    # QA5 N-13/N-14: every model call (ensemble, floor, M3, research loop) goes through the shared transport guard.
+    install_transport_guard()
+
     # One transient 403/429/5xx would otherwise kill the run. See docs/architecture.md "CLI startup wiring".
     apply_fetch_hardening()
 
@@ -196,10 +200,11 @@ def _configure_process(run_mode: RunMode) -> None:
 
     # One-shot and unauthenticated, so no token reaches a hijacked host. See docs/architecture.md "CLI startup wiring".
     if run_mode == "mantic":
-        _assert_personal_keys_only()
+        # QA5 N-14 / QA1-06 residual: Mantic spends personal keys by design, so it is hard-disabled here; no
+        # environment variable turns it back on (the shared transport would refuse its calls regardless).
+        raise RuntimeError("--mode mantic is hard-disabled in this fork: only the donated Metaculus key may be spent")
         verify_api_identity(MANTIC_API_BASE_URL)
-    else:
-        verify_metaculus_api_identity()
+    verify_metaculus_api_identity()
 
 
 def _parse_post_ids(text: str) -> frozenset[int]:

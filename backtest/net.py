@@ -138,6 +138,15 @@ class Http:
             )
             tmp.replace(p)
 
+    def cache_get_json(self, key: str) -> Any | None:
+        """A JSON value stored under ``key`` by ``cache_put_json`` (or None)."""
+        hit = self._cache_read(key)
+        return json.loads(hit.text) if hit is not None else None
+
+    def cache_put_json(self, key: str, value: Any) -> None:
+        """QA5 N-15: store a value the CALLER built (e.g. sanitized records), never a raw response."""
+        self._cache_write(key, Response(200, json.dumps(value)))
+
     # -- pacing ---------------------------------------------------------------------------------
     def _pace(self, host: str) -> None:
         interval = self.host_intervals.get(host, self.min_interval)

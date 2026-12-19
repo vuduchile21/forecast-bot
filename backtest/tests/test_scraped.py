@@ -263,10 +263,10 @@ def test_pull_fills_matched_and_reports_unmatched(tmp_path):
     )
     assert [q["question_id"] for q in res["questions"]] == [101]
     assert res["n_scraped_resolutions"] == 1 and res["scraped_by_tournament"] == {"minibench-2026-11-16": 1}
-    assert res["dropped"] == {"scraped_unmatched": 2}
+    # QA5 N-15: the still-open post never reaches extraction (or the cache): only closed/resolved records are kept
+    assert res["dropped"] == {"scraped_unmatched": 1}
     assert res["scraped_unmatched"] == [
         {"tournament": "minibench-2026-11-16", "post_id": 300, "question_id": 301},
-        {"tournament": "minibench-2026-11-16", "post_id": 400, "question_id": 401},
     ]
     assert "still open" not in json.dumps(res)  # nothing about an unmatched (maybe open) question but its ids
 

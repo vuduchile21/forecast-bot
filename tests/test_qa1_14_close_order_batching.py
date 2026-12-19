@@ -91,7 +91,14 @@ class TestPollPlan:
             "next_batch": [],
             "next_batch_safe": 0,
             "deferred_to_next_poll": [],
+            "next_close": None,
         }
+
+    def test_qa5_n08_the_plan_carries_the_batch_close_for_the_cross_mode_queue(self) -> None:
+        posts = [_post(1, NOW + timedelta(hours=5)), _post(2, NOW + timedelta(hours=1))]
+        plan = plan_mode(posts, {}, NOW)
+        assert plan["next_batch"][0] == 2
+        assert datetime.fromisoformat(plan["next_close"]) == NOW + timedelta(hours=1)
 
     def test_only_the_batch_is_marked_attempted(self, tmp_path: Path) -> None:
         """The loop passes ``next_batch`` to run_bot, which marks exactly those ids; a deferred post keeps a clean ledger."""

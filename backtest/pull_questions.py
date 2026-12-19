@@ -64,6 +64,7 @@ from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -121,22 +122,98 @@ class MetaculusClient:
             logger.warning("probe %s: %s", slug, e)
             return None
 
-    def resolved_posts(self, slug: str) -> list[dict]:
+    def resolved_posts(self, slug: str, *, now: datetime | None = None) -> list[dict]:
+        """Every resolved post of ``slug``, SANITIZED (QA5 N-15).
+
+        The listing is read under the bot's token, so a raw page carries the bot's own forecasts and, on a group
+        post, sibling sub-questions that may still be open. Raw pages are never cached: each page is fetched with
+        the cache off, reduced by ``sanitize_post`` to closed or resolved questions with every user-specific field
+        dropped, and only that reduced page is cached (re-pulled once a day).
+        """
+        now = now or datetime.now(UTC)
         posts: list[dict] = []
         offset = 0
+        day = now.date().isoformat()
         while True:
-            data = self.get(
-                "/posts/",
-                {"tournaments": slug, "statuses": "resolved", "with_cp": "true", "limit": PAGE_SIZE, "offset": offset},
-                cache_extra=f"#day={datetime.now(UTC).date().isoformat()}",
-            )  # re-pulled once a day
-            results = data.get("results", [])
-            posts.extend(results)
-            logger.info("%s: offset=%d got %d posts", slug, offset, len(results))
-            if not results or data.get("next") is None:
+            params = {
+                "tournaments": slug,
+                "statuses": "resolved",
+                "with_cp": "true",
+                "limit": PAGE_SIZE,
+                "offset": offset,
+            }
+            key = f"sanitized:{self.base_url}/posts/?{urlencode(sorted(params.items()))}#day={day}"
+            page: dict[str, Any] | None = self.http.cache_get_json(key)
+            if page is None:
+                data = self.get("/posts/", params, cache=False)
+                raw = data.get("results", [])
+                page = {
+                    "results": [p for p in (sanitize_post(r, now) for r in raw) if p is not None],
+                    "raw_count": len(raw),
+                    "has_next": data.get("next") is not None,
+                }
+                self.http.cache_put_json(key, page)
+            posts.extend(page["results"])
+            logger.info("%s: offset=%d got %d posts (%d kept)", slug, offset, page["raw_count"], len(page["results"]))
+            if not page["raw_count"] or not page["has_next"]:
                 break
             offset += PAGE_SIZE
         return posts
+
+
+# QA5 N-15: fields that describe the reading USER (the bot's token), never the question; dropped before caching.
+_USER_FIELD_PREFIXES = ("my_", "user_")
+_USER_FIELDS = frozenset({"subscriptions", "vote", "is_current_user_author", "unread_comment_count"})
+_DONE_STATUSES = frozenset({"resolved", "closed"})
+
+
+def _strip_user_fields(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {
+            k: _strip_user_fields(v)
+            for k, v in obj.items()
+            if k not in _USER_FIELDS and not k.startswith(_USER_FIELD_PREFIXES)
+        }
+    if isinstance(obj, list):
+        return [_strip_user_fields(v) for v in obj]
+    return obj
+
+
+def _parse_dt(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def question_is_done(q: dict, now: datetime) -> bool:
+    """Closed or resolved, with its close time in the past (a missing or future close is not done)."""
+    if q.get("status") not in _DONE_STATUSES:
+        return False
+    close = _parse_dt(q.get("actual_close_time") or q.get("scheduled_close_time"))
+    return close is not None and close <= now
+
+
+def sanitize_post(post: dict, now: datetime) -> dict | None:
+    """The post with only its closed-or-resolved questions and no user-specific fields; None if none is left.
+
+    On a group post an open (or upcoming) sibling sub-question is dropped, not kept beside its resolved siblings.
+    """
+    clean = _strip_user_fields(post)
+    group = clean.get("group_of_questions")
+    if isinstance(group, dict):
+        kept = [q for q in group.get("questions") or [] if isinstance(q, dict) and question_is_done(q, now)]
+        if not kept:
+            return None
+        clean["group_of_questions"] = {**group, "questions": kept}
+        return clean
+    q = clean.get("question")
+    if not isinstance(q, dict) or not question_is_done(q, now):
+        return None
+    return clean
 
 
 def questions_on_post(post: dict) -> list[dict]:
@@ -329,7 +406,7 @@ def pull(
             if ex is None:
                 unknown.append(slug)
         try:
-            posts = client.resolved_posts(slug)
+            posts = client.resolved_posts(slug, now=now)
         except HttpError as e:
             logger.warning("%s: %s", slug, e)
             unknown.append(slug)

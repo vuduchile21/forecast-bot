@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from forecasting_tools import NumericQuestion
 from forecasting_tools.ai_models import general_llm as ft_general_llm
+from forecasting_tools.data_models.questions import QuestionState
 from litellm.types.utils import Choices, Message, ModelResponse, Usage
 
 from metaculus_bot.llm_configs import FORECASTER_LLMS, FORECASTER_MODEL_NAMES
@@ -26,6 +27,8 @@ def test_archive_research_builds_production_prompt(tmp_path: Path, monkeypatch: 
         page_url="https://www.metaculus.com/questions/456/",
         id_of_question=123,
         id_of_post=456,
+        state=QuestionState.RESOLVED,  # QA5 N-14: probes run only on closed or resolved questions
+        close_time=datetime(2026, 6, 1, tzinfo=UTC),
         resolution_criteria="A count",
         fine_print="",
         background_info="Context",

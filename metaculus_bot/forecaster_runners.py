@@ -257,6 +257,13 @@ def build_pmf_parse_notes(grid: PmfGrid) -> str:
     )
 
 
+# QA1-04 residual: value-free, like the final-validation note.
+MEMBER_CLIP_NOTE = (
+    f"Note: the probability stated above is outside the allowed range [{BINARY_PROB_MIN:.0%}, {BINARY_PROB_MAX:.0%}], "
+    "so this forecaster's value was moved to the nearest bound."
+)
+
+
 async def run_binary_forecast(
     question: BinaryQuestion,
     research: str,
@@ -278,6 +285,9 @@ async def run_binary_forecast(
 
     result = await binary_prediction_from_reply(question, reasoning, parser_llm, model_name=forecaster_llm.model)
     logger.info(f"Forecasted URL {question.page_url} with prediction: {result.prediction}")
+    if result.clipped:
+        # QA1-04 residual: the reasoning states a value outside the clamp; say that the value used differs.
+        reasoning = f"{reasoning}\n\n{MEMBER_CLIP_NOTE}"
     return ReasonedPrediction(prediction_value=result.prediction, reasoning=reasoning)
 
 
@@ -286,6 +296,7 @@ class ReplyPrediction[T]:
     prediction: T
     rung: str
     block_present: bool
+    clipped: bool = False  # QA1-04 residual: the stated value was outside the member clamp and was moved to its bound
 
 
 @dataclass(frozen=True)
@@ -319,7 +330,7 @@ async def binary_prediction_from_reply(
         )
     )
 
-    return ReplyPrediction(decimal_pred, outcome.rung, outcome.block_present)
+    return ReplyPrediction(decimal_pred, outcome.rung, outcome.block_present, clipped=decimal_pred != outcome.value)
 
 
 async def run_mc_forecast(

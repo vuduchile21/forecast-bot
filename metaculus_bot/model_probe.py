@@ -18,6 +18,7 @@ forecast loop's many short bot runs probe about once a day. The cache holds mode
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -29,7 +30,12 @@ from typing import Any, Literal
 
 import httpx
 
-from metaculus_bot.constants import FORECAST_CACHE_DIR_ENV, OAI_ANTH_OPENROUTER_KEY_ENV
+from metaculus_bot.constants import (
+    FORECAST_CACHE_DIR_ENV,
+    OAI_ANTH_OPENROUTER_KEY_ENV,
+    TOURNAMENT_ID,
+    TOURNAMENT_SLUG_ENV,
+)
 from metaculus_bot.llm_configs import PROBE_FALLBACK_MODEL
 from metaculus_bot.tier_profiles import rebuild_tier_profiles, tier_models
 
@@ -111,7 +117,18 @@ def _cache_path() -> Path | None:
     return Path(raw) / "model_probe.json" if raw else None
 
 
-def _read_cache(path: Path | None, now: float) -> dict[str, ProbeStatus]:
+def cache_binding(api_key: str | None, season: str | None = None) -> str:
+    """QA5 N-19: what a cached probe result is valid for: a non-secret fingerprint of the key and the season.
+
+    The fingerprint is a 12-hex-digit SHA-256 prefix (never the key). A rotated key or a new season's slug reads
+    a different binding, so the cache is ignored and the models are probed again.
+    """
+    digest = hashlib.sha256(api_key.encode()).hexdigest()[:12] if api_key else "nokey"
+    season = season if season is not None else (os.getenv(TOURNAMENT_SLUG_ENV, "").strip() or TOURNAMENT_ID)
+    return f"key={digest};season={season}"
+
+
+def _read_cache(path: Path | None, now: float, binding: str = "") -> dict[str, ProbeStatus]:
     if path is None or not path.is_file():
         return {}
     try:
@@ -120,17 +137,20 @@ def _read_cache(path: Path | None, now: float) -> dict[str, ProbeStatus]:
         return {}
     if not isinstance(data, dict) or now - float(data.get("checked_at", 0)) > MODEL_PROBE_TTL_S:
         return {}
+    if data.get("binding") != binding:
+        return {}  # QA5 N-19: probed with another key or for another season
     statuses = data.get("statuses", {})
     return {str(k): v for k, v in statuses.items() if v in ("served", "not_served")}
 
 
-def _write_cache(path: Path | None, results: Iterable[ProbeResult], now: float) -> None:
+def _write_cache(path: Path | None, results: Iterable[ProbeResult], now: float, binding: str = "") -> None:
     if path is None:
         return
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         statuses = {r.model: r.status for r in results if r.status != "unknown"}
-        path.write_text(json.dumps({"checked_at": now, "statuses": statuses}, sort_keys=True), encoding="utf-8")
+        payload = {"checked_at": now, "binding": binding, "statuses": statuses}
+        path.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
     except OSError as exc:
         logger.warning("MODEL_PROBE_CACHE_WRITE_FAILED: error=%s", type(exc).__name__)
 
@@ -142,10 +162,12 @@ def probe_models(
     poster: Poster = default_poster,
     cache_path: Path | None = None,
     clock: Callable[[], float] = time.time,
+    season: str | None = None,
 ) -> list[ProbeResult]:
-    """Probe each model once (or reuse a fresh cached status). Never raises."""
+    """Probe each model once (or reuse a fresh cached status for the same key and season). Never raises."""
     now = clock()
-    cached = _read_cache(cache_path, now)
+    binding = cache_binding(api_key, season)
+    cached = _read_cache(cache_path, now, binding)
     results: list[ProbeResult] = []
     for model in dict.fromkeys(m.removeprefix("openrouter/") for m in models):
         if model in cached:
@@ -156,7 +178,7 @@ def probe_models(
             results.append(ProbeResult(model=model, status="unknown"))
         else:
             results.append(probe_model(model, api_key=api_key, poster=poster))
-    _write_cache(cache_path, results, now)
+    _write_cache(cache_path, results, now, binding)
     return results
 
 

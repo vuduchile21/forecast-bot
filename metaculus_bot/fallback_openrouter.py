@@ -15,7 +15,6 @@ from forecasting_tools import GeneralLlm
 from metaculus_bot.constants import (
     CREDIT_ALERT_RESUME_DATE,
     OAI_ANTH_OPENROUTER_KEY_ENV,
-    OPENROUTER_API_KEY_ENV,
     credit_alerts_active,
     donated_openrouter_key_enabled,
     gemini_use_donated_openrouter_key,
@@ -622,23 +621,12 @@ def build_llm_with_openrouter_fallback(model: str, *, role: str | None = None, *
     use). Pass it at every production call site; a missing role books as ``untagged``.
     """
     if should_route_via_donated_key(model):
+        # QA5 N-14 / QA1-06 residual: the donated key only. The personal OPENROUTER_API_KEY is never read here, so
+        # no environment variable can arm a personal-key fallback (the shared transport refuses one regardless).
         special_key = os.getenv(OAI_ANTH_OPENROUTER_KEY_ENV)
-        general_key = os.getenv(OPENROUTER_API_KEY_ENV)
-
-        # If both keys exist and are distinct, use the fallback wrapper
-        if special_key and general_key and special_key != general_key:
-            return FallbackOpenRouterLlm(
-                model=model,
-                primary_api_key=special_key,
-                secondary_api_key=general_key,
-                role=role,
-                **kwargs,
-            )
-
-        # Else fall back to whichever key is available (no runtime fallback possible)
-        api_key = special_key or general_key
-        key_alias = DONATED_KEY_ALIAS if special_key else PERSONAL_KEY_ALIAS
-        return MultimodalLlm(model=model, api_key=api_key, metadata=llm_call_metadata(role, key_alias), **kwargs)
+        return MultimodalLlm(
+            model=model, api_key=special_key, metadata=llm_call_metadata(role, DONATED_KEY_ALIAS), **kwargs
+        )
 
     # Every other slug: keyless, so litellm reads OPENROUTER_API_KEY from the environment.
     return MultimodalLlm(model=model, metadata=llm_call_metadata(role, plain_llm_key_alias(model)), **kwargs)
