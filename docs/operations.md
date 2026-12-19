@@ -3229,3 +3229,31 @@ pooling of member MC vectors; free). A sampled arm runs in the background after 
 drains arms before exit, bounded by its deadline. Score them after resolution with
 `make score_shadow RESOLVED=resolved.json CACHE=<decrypted cache> OUT=report.md` (paired mean difference in spot-peer
 points, 95% bootstrap CI, and the switch rule: n >= 40, mean >= 0, CI lower > -1).
+
+## Forecast loop: owner configuration and alerts (final QA, Dec 2026)
+
+The loop (`.github/workflows/forecast-loop.yml`) forecasts nothing until the owner sets these. Each has a
+fail-safe default, so a missing one degrades or stops the loop rather than mis-posting.
+
+| Kind | Name | Needed for |
+|---|---|---|
+| repo variable | `FORECAST_LOOP_ENABLED=true` | master switch; anything else and the run does nothing and does not chain |
+| repo variable | `SEASONAL_ENABLED=true`, `SEASONAL_SLUG`, `SEASON_END_DATE` | the seasonal tournament; an unset, 404ing or stale slug or end date opens an alert |
+| repo variable | `METACULUS_BOT_USER_ID` | the comment-repair pass; checked against `/users/me` at loop start |
+| repo variable | `MINIBENCH_ENABLED` (stays `false` until G4), `MINIBENCH_SLUG` | MiniBench |
+| repo variable | `GOV_SEASON_BUDGET_USD`, optional `GOV_QUESTIONS_PER_DAY` | governor pacing; unset, the rate is 7.1/day, or 11.4/day (seasonal + MiniBench) when MiniBench is enabled |
+| secret | `METACULUS_TOKEN`, `OAI_ANTH_OPENROUTER_KEY`, `FORECAST_CACHE_KEY` | polling and posting, the donated key, the encrypted private cache |
+| secret | `ASKNEWS_CLIENT_ID`, `ASKNEWS_SECRET`, `FRED_API_KEY`, `SEC_EDGAR_CONTACT_EMAIL`, optional `BLS_API_KEY`, `CONGRESS_API_KEY` | research providers (each skips itself without its key) |
+
+Alerts are GitHub issues labelled `forecast-loop-alert` and assigned to the repo owner, ONE open issue per
+condition (`forecast-loop alert: <condition>`), one comment per dedup key. Conditions: `gov-credit-exhausted`,
+`floor-prior-posted`, `floor-forecasts` (more than `FLOOR_ALERT_THRESHOLD` in one run), `credit-floor`,
+`never-skip-late` (the text names what was actually posted), `poll-error-<mode>` (one mode failing for 3 polls or
+an hour), `no-open-posts-<mode>` (an enabled mode listing nothing for 72 hours), `tournament-slug-404-<mode>`,
+`bot-user-id-mismatch`, `comment-orphan` (a placeholder comment was posted) and `comment-repair`. No alert ever
+advises a second forecast: each question takes one, and `--force-posts` is refused in every tournament mode.
+
+Run timing: one bot run per poll, for the mode that ran least recently; a run needs `MIN_RUN_SECONDS` (a full,
+non-fast-path budget) and is capped at `MAX_RUN_SECONDS` (45 min); the loop hands over to its successor as soon as
+no full run fits. `tests/test_final_qa_run_timing.py` simulates the worst case on pessimistic setup times: a fresh
+question is done within about 2 hours with one mode enabled and under 2 h 50 min with both.

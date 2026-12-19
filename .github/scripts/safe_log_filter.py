@@ -27,10 +27,12 @@ ALLOWED: tuple[re.Pattern[str], ...] = tuple(
         rf"COMMENT_POST_FAILED: post={_ID} attempt=\d+/\d+ error=\w+",
         rf"PUBLISH_SKIPPED_CLOSED: question={_ID} reason={_WORD}",
         rf"FLOOR_FORECAST: question={_ID} reason={_WORD}",
+        rf"FORECAST_RECONCILED: post={_ID} question={_ID} landed=true",
+        rf"FORECAST_STATE_UNKNOWN: post={_ID} question={_ID}; not posting again",
         rf"FLOOR_PRIOR_POSTED: question={_ID} reason={_WORD}",
         rf"FLOOR_FORECAST_LLM_FAILED: question={_ID} error=\w+",
         rf"NEVER_SKIP: question={_ID} pipeline failed \(\w+\); running the floor forecast",
-        rf"NEVER_SKIP_LATE: post={_ID} question={_ID} stage=[a-z_]+ error=\w+ action=(?:floor|prior|none_no_time)",
+        rf"NEVER_SKIP_LATE: post={_ID} question={_ID} stage=[a-z_]+ error=\w+ action=(?:floor|prior|prior_disabled|none_no_time)",
         rf"TIER: question={_ID} tier=[A-Z_]+ est=\d+\.\d+ allowance=-?(?:\d+\.\d+|nan) reason={_WORD}",
         rf"QUANT_ROUTE: question={_ID} class={_WORD} series={_WORD}(?:-[A-Z]+)? route={_WORD} reason={_WORD}",
         rf"QUANT_DEFER: question={_ID} reason={_WORD}",
@@ -51,6 +53,8 @@ ALLOWED: tuple[re.Pattern[str], ...] = tuple(
         r"status=(?:scheduled|skipped|saved|unsaved|failed) reason=[A-Za-z_]+ est=\d+\.\d{4}",
         # edges-2: publish-time numeric repairs, the anchor-date check and the US-government sources (names only).
         rf"NUMERIC_REPAIR: question={_ID} actions=[a-z_,]+",
+        rf"FLOOR_PROFILE_MISMATCH: question={_ID} mode_profile=(?:seasonal|minibench|none) "
+        r"slug_profile=(?:seasonal|minibench|none)",
         rf"ANCHOR_CHECK: question={_ID} status=[A-Za-z_]+",
         rf"US_GOV_SOURCE: question={_ID} provider=(?:congress_gov|federal_register) status=(?:ok|empty|skipped|error) "
         r"reason=[A-Za-z_]+",

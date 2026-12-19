@@ -251,6 +251,8 @@ def test_publish_hardening_retries_on_timeout_and_succeeds(monkeypatch):
     # Reset sentinel + use small budgets.
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_TIMEOUT", 0.05)
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_RETRIES", 1)
+    # QA5 N-02: an ambiguous forecast failure is retried only after the read-back says nothing landed.
+    monkeypatch.setattr(publish_hardening, "_own_forecast_state", lambda *_a: False)
 
     n_calls = {"n": 0}
 
@@ -271,6 +273,8 @@ def test_publish_hardening_gives_up_after_retry_exhausted(monkeypatch):
 
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_TIMEOUT", 0.05)
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_RETRIES", 1)
+    # QA5 N-02: an ambiguous forecast failure is retried only after the read-back says nothing landed.
+    monkeypatch.setattr(publish_hardening, "_own_forecast_state", lambda *_a: False)
 
     n_calls = {"n": 0}
 
@@ -289,6 +293,8 @@ def test_publish_hardening_retries_on_request_exception(monkeypatch):
     """Connection error: retried, succeeds on 2nd attempt."""
 
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_RETRIES", 1)
+    # QA5 N-02: an ambiguous forecast failure is retried only after the read-back says nothing landed.
+    monkeypatch.setattr(publish_hardening, "_own_forecast_state", lambda *_a: False)
 
     n_calls = {"n": 0}
 
@@ -405,6 +411,8 @@ def test_publish_hardening_unwraps_upstream_retry_so_it_is_the_single_layer(monk
 
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_TIMEOUT", 0.5)
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_RETRIES", 1)
+    # QA5 N-02: an ambiguous forecast failure is retried only after the read-back says nothing landed.
+    monkeypatch.setattr(publish_hardening, "_own_forecast_state", lambda *_a: False)
 
     # Snapshot + restore the patched methods and clear the sentinel.
     for name in publish_hardening._PATCHED_METHODS:

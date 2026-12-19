@@ -19,9 +19,13 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -45,10 +49,13 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:
+          persist-credentials: false
           # test_performance_analysis_eras.py pins each config-era boundary to its merge
           # commit's committer timestamp, and skips itself when the object is absent; the
           # default shallow fetch would silently drop the whole gate. 23 MB of history.
@@ -72,6 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          persist-credentials: false
           # The action scans a commit RANGE (`<base>^..<head>`), so the base commit's
           # parent has to be in the clone; the default shallow fetch breaks it.
           fetch-depth: 0
@@ -95,9 +103,13 @@ jobs:
   # than uvx.
   audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: google/osv-scanner-action/osv-scanner-action@v2.3.8
         with:
           scan-args: |-

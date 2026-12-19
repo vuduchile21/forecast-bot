@@ -26,7 +26,7 @@ import logging
 import os
 from pathlib import Path
 
-from metaculus_bot.constants import FORECAST_EXPLANATIONS_DIR_ENV
+from metaculus_bot.constants import FORECAST_EXPLANATIONS_DIR_ENV, FORECAST_EXPLANATIONS_FALLBACK_DIR_ENV
 
 logger = logging.getLogger(__name__)
 
@@ -52,36 +52,63 @@ def question_marker(question_id: int) -> str:
     return f"{QUESTION_MARKER_PREFIX}{question_id} -->"
 
 
+class CommentPersistError(OSError):
+    """QA5 N-04: the comment text could not be written anywhere, so the forecast POST must not go out."""
+
+
+def fallback_dir() -> Path | None:
+    raw = os.getenv(FORECAST_EXPLANATIONS_FALLBACK_DIR_ENV, "").strip()
+    return Path(raw) if raw else None
+
+
+def _write(directory: Path, name: str, text: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / name
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+    if path.read_text(encoding="utf-8") != text:  # read back: a silent short write is a failure too
+        raise OSError(f"read-back mismatch for {path.name}")
+    return path
+
+
 def save_pending(
     post_id: int, text: str, directory: Path | None = None, *, question_id: int | None = None
 ) -> Path | None:
-    """Write the comment text before anything is posted. Best-effort: a disk error never blocks a publish."""
-    directory = directory if directory is not None else explanations_dir()
-    if directory is None:
+    """Write the comment text before anything is posted; returns where it landed.
+
+    QA5 N-04: no longer best-effort. The primary directory is tried, then the fallback directory; if a
+    directory is configured and neither write lands, ``CommentPersistError`` is raised so the caller does
+    not POST a forecast whose comment could be lost. ``None`` only when no directory is configured at all
+    (local runs and tests that do not exercise the queue).
+    """
+    primary = directory if directory is not None else explanations_dir()
+    fallback = fallback_dir() if directory is None else None
+    targets = [d for d in (primary, fallback) if d is not None]
+    if not targets:
         return None
-    try:
-        directory.mkdir(parents=True, exist_ok=True)
-        path = directory / f"{queue_key(post_id, question_id)}{PENDING_SUFFIX}"
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(path)
-        return path
-    except OSError as exc:
-        logger.warning("COMMENT_QUEUE_WRITE_FAILED: post=%s error=%s", post_id, type(exc).__name__)
-        return None
+    name = f"{queue_key(post_id, question_id)}{PENDING_SUFFIX}"
+    errors: list[str] = []
+    for target in targets:
+        try:
+            return _write(target, name, text)
+        except OSError as exc:
+            errors.append(type(exc).__name__)
+            logger.warning("COMMENT_QUEUE_WRITE_FAILED: post=%s error=%s", post_id, type(exc).__name__)
+    logger.error("COMMENT_PERSIST_FAILED: post=%s question=%s errors=%s", post_id, question_id, ",".join(errors))
+    raise CommentPersistError(f"post {post_id}: comment text could not be persisted ({','.join(errors)})")
 
 
 def confirm(post_id: int, directory: Path | None = None, *, question_id: int | None = None) -> None:
     """Retire THIS question's queued text; a sibling sub-question's file is never touched."""
-    directory = directory if directory is not None else explanations_dir()
-    if directory is None:
-        return
-    path = directory / f"{queue_key(post_id, question_id)}{PENDING_SUFFIX}"
-    try:
-        if path.exists():
-            path.replace(path.with_suffix(CONFIRMED_SUFFIX))
-    except OSError as exc:
-        logger.warning("COMMENT_QUEUE_CONFIRM_FAILED: post=%s error=%s", post_id, type(exc).__name__)
+    dirs = [directory] if directory is not None else [d for d in (explanations_dir(), fallback_dir()) if d]
+    for d in dirs:
+        path = d / f"{queue_key(post_id, question_id)}{PENDING_SUFFIX}"
+        try:
+            if path.exists():
+                path.replace(path.with_suffix(CONFIRMED_SUFFIX))
+        except OSError as exc:
+            logger.warning("COMMENT_QUEUE_CONFIRM_FAILED: post=%s error=%s", post_id, type(exc).__name__)
 
 
 def pending_post_ids(directory: Path | None = None) -> list[int]:

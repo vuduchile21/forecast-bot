@@ -29,6 +29,7 @@ decided that default is ``scripts/seasonal_floor_replay.py`` (free, offline); nu
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from collections.abc import Iterable
@@ -56,6 +57,8 @@ from metaculus_bot.numeric.config import (
 )
 from metaculus_bot.numeric.out_of_range_floor import floor_out_of_range_tails
 from metaculus_bot.question_platform import question_platform
+
+logger = logging.getLogger(__name__)
 
 SEASONAL_FLOOR_ENABLED_ENV = "SEASONAL_NUMERIC_FLOOR_ENABLED"
 NUMERIC_FLOOR_PROFILE_ENV = "NUMERIC_FLOOR_PROFILE"
@@ -138,14 +141,49 @@ def classify_tournament(slugs: Iterable[str]) -> str:
     return PROFILE_NONE
 
 
+# Final-QA fix 7: the run mode decides the profile; the slug regex is a cross-check only. Set once by the CLI.
+_MODE_PROFILES: dict[str, str] = {"tournament": PROFILE_SEASONAL, "minibench": PROFILE_MINIBENCH}
+_RUN_MODE: dict[str, str] = {}  # {"profile": ...} once bound; empty = unbound (tests, backtests)
+_mismatch_logged: set[object] = set()
+
+
+def set_run_mode(run_mode: str | None) -> None:
+    """Bind the floor profile to the CLI's ``--mode``: tournament -> seasonal, minibench -> minibench, else none."""
+    _RUN_MODE.clear()
+    if run_mode is not None:
+        _RUN_MODE["profile"] = _MODE_PROFILES.get(run_mode, PROFILE_NONE)
+    _mismatch_logged.clear()
+
+
 def numeric_floor_profile(question: MetaculusQuestion) -> str:
-    """The floor profile for ``question``: the override, else its tournament; ``none`` on Mantic and dates."""
+    """The floor profile for ``question``: the override, else the run mode, else its tournament slugs.
+
+    ``none`` on Mantic and dates. With a run mode bound, the slugs only cross-check it: a disagreement is logged
+    once per question (``FLOOR_PROFILE_MISMATCH``) and the mode wins, except that a post the slugs place in
+    MiniBench never gets the seasonal floor (the plan's one hard "do not", which fails safe to no floor).
+    """
     if question_platform(question) == PLATFORM_MANTIC or isinstance(question, DateQuestion):
         return PROFILE_NONE
     override = os.getenv(NUMERIC_FLOOR_PROFILE_ENV, "").strip().lower()
     if override in _PROFILES:
         return override
-    return classify_tournament(_slugs(question))
+    by_slug = classify_tournament(_slugs(question))
+    mode_profile = _RUN_MODE.get("profile")
+    if mode_profile is None:
+        return by_slug
+    if by_slug != mode_profile:
+        key: object = getattr(question, "id_of_question", None) or id(question)
+        if key not in _mismatch_logged:
+            _mismatch_logged.add(key)
+            logger.warning(
+                "FLOOR_PROFILE_MISMATCH: question=%s mode_profile=%s slug_profile=%s",
+                getattr(question, "id_of_question", None),
+                mode_profile,
+                by_slug,
+            )
+        if mode_profile == PROFILE_SEASONAL and by_slug == PROFILE_MINIBENCH:
+            return PROFILE_MINIBENCH
+    return mode_profile
 
 
 def is_growing_count(text: object) -> bool:
@@ -202,4 +240,5 @@ __all__ = [
     "is_growing_count",
     "numeric_floor_profile",
     "seasonal_floor_enabled",
+    "set_run_mode",
 ]

@@ -263,6 +263,17 @@ LATE_STAGE_COMMENT_BUILD = "comment_build"
 LATE_STAGE_VALIDATION = "validation"
 
 
+def _late_fallback_explanation(
+    question: MetaculusQuestion, report_type: type[ForecastReport], value: Any, *, reasoning: str, stage: str
+) -> str:
+    """The never-skip-after-aggregation comment (both rungs): a fixed template independent of the comment builder."""
+    return (
+        f"# SUMMARY\n*Question*: {question.question_text}\n"
+        f"*Final Prediction*: {report_type.make_readable_prediction(value)}\n\n"
+        f"# FORECASTS\n{reasoning}\n\n{_late_never_skip_note(stage)}\n"
+    )
+
+
 def _late_never_skip_note(stage: str) -> str:
     """The comment section a never-skip-after-aggregation publish carries. Holds no forecast value."""
     return (
@@ -487,6 +498,8 @@ class TemplateForecaster(CompactLoggingForecastBot):
         self._floor_forecasts_used: int = 0
         # QA1-17: qid -> how far the per-question pipeline got after the members returned (never-skip layer 2).
         self._late_stage: dict[int, str] = {}
+        # Final-QA minor: the members' research, kept for the late never-skip floor's one call.
+        self._late_research: dict[int, str] = {}
         # QA1-17: questions the never-skip layer after aggregation answered with the floor (alerted by the loop).
         self._late_never_skip_used: int = 0
 
@@ -883,6 +896,7 @@ class TemplateForecaster(CompactLoggingForecastBot):
         qid = getattr(question, "id_of_question", None)  # a spec'd test double may not carry it
         if qid is not None:
             self._late_stage.pop(qid, None)
+            self._late_research.pop(qid, None)
         forget_publish_stage(question)
         try:
             report = await super()._run_individual_question(question)
@@ -890,6 +904,9 @@ class TemplateForecaster(CompactLoggingForecastBot):
             raise
         except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: re-raised unless the layer may answer
             report = await self._never_skip_after_aggregation(question, exc)
+        finally:
+            if qid is not None:
+                self._late_research.pop(qid, None)
         if self.publish_reports_to_metaculus:
             marker = format_close_margin_marker(question, datetime.now(UTC))
             if marker is not None:
@@ -904,6 +921,8 @@ class TemplateForecaster(CompactLoggingForecastBot):
         collection = await self._research_and_make_predictions_never_skip(question)
         if question.id_of_question is not None:
             self._late_stage[question.id_of_question] = LATE_STAGE_AGGREGATION
+            if collection.research_report:
+                self._late_research[question.id_of_question] = collection.research_report
         return collection
 
     async def _research_and_make_predictions_never_skip(
@@ -1023,14 +1042,17 @@ class TemplateForecaster(CompactLoggingForecastBot):
                     if publish_stage(question) == STAGE_POSTING:
                         raise
                     reason = f"{reason}+floor_failed:{type(floor_exc).__name__}"
+            # Final-QA minor: the marker names the action actually taken, so the loop's alert says what posted.
+            prior_on = floor_prior_enabled()
             logger.error(
-                "NEVER_SKIP_LATE: post=%s question=%s stage=%s error=%s action=prior",
+                "NEVER_SKIP_LATE: post=%s question=%s stage=%s error=%s action=%s",
                 question.id_of_post,
                 qid,
                 stage,
                 type(exc).__name__,
+                "prior" if prior_on else "prior_disabled",
             )
-            if not floor_prior_enabled():
+            if not prior_on:
                 raise exc
             return await self._publish_late_prior(
                 question, reason=reason, stage=stage, report_type=report_type, started=started
@@ -1053,12 +1075,15 @@ class TemplateForecaster(CompactLoggingForecastBot):
         budget = QuestionTimeBudget(
             total_s=window, started_at=started, close_time=question.close_time, close_limited=True
         )
-        collection = await self._floor_forecast(question, None, reason, budget)
-        if qid is not None:
-            self._comment_notes.setdefault(qid, []).append(_late_never_skip_note(stage))
+        # Final-QA minor: the floor's one call reads the members' research, not an empty bundle.
+        research = self._late_research.get(qid) if qid is not None else None
+        collection = await self._floor_forecast(question, research, reason, budget)
         aggregated = await self._aggregate_predictions([p.prediction_value for p in collection.predictions], question)
         minutes = (time.monotonic() - started) / 60
-        explanation = self._create_unified_explanation(question, [collection], aggregated, 0.0, minutes)
+        # 19-#1: a minimal template of its own, never the comment builder, which may be the step that failed (a
+        # comment-writer bug would fail rung 1 the same way and drop it to the prior).
+        reasoning = collection.predictions[0].reasoning if collection.predictions else ""
+        explanation = _late_fallback_explanation(question, report_type, aggregated, reasoning=reasoning, stage=stage)
         report = report_type(
             question=question,
             prediction=aggregated,
@@ -1083,11 +1108,7 @@ class TemplateForecaster(CompactLoggingForecastBot):
         prior = prior_prediction(question, reason)
         value = prior_value(question)
         # The fixed template only, never the comment builder (rung 1 may have failed inside it).
-        explanation = (
-            f"# SUMMARY\n*Question*: {question.question_text}\n"
-            f"*Final Prediction*: {report_type.make_readable_prediction(value)}\n\n"
-            f"# FORECASTS\n{prior.reasoning}\n\n{_late_never_skip_note(stage)}\n"
-        )
+        explanation = _late_fallback_explanation(question, report_type, value, reasoning=prior.reasoning, stage=stage)
         report = report_type(
             question=question,
             prediction=value,

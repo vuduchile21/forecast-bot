@@ -140,6 +140,7 @@ import concurrent.futures
 import functools
 import logging
 import threading
+import time
 from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -341,6 +342,51 @@ def _wrap_post_with_timeout[**P](
     return post_with_timeout
 
 
+class ForecastStateUnknownError(RuntimeError):
+    """QA5 N-02: a forecast POST failed ambiguously and the bot's own forecast could not be read back."""
+
+
+# Seconds to let a possibly-landed forecast become visible before reading it back (QA5 N-02).
+FORECAST_RECONCILE_WAIT_S: float = 3.0
+
+
+def _ambiguous(exc: BaseException) -> bool:
+    """A failure after which the POST may have been stored: a timeout, a transport error or a 5xx answer."""
+    status = http_status_from_exception(exc)
+    return status is None or status >= 500
+
+
+def _own_forecast_state(client: Any, post_id: int | None, question_id: int | None) -> bool | None:
+    """Did the bot's forecast on ``question_id`` land? True / False, or None when it cannot be read.
+
+    Reads the post with the bot's token: the question's ``my_forecasts`` block (latest or history) is the
+    bot's own forecast. Any read failure, a missing block or a question not on the post is None (unknown).
+    """
+    if post_id is None or question_id is None:
+        return None
+    try:
+        response = requests.get(
+            f"{client.base_url}/posts/{post_id}/",
+            timeout=PUBLISH_POST_TIMEOUT,
+            **client._get_auth_headers(),
+        )
+        response.raise_for_status()
+        data = response.json()
+    except Exception:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: unreadable is "unknown", never "absent"
+        return None
+    questions = [data.get("question")] if isinstance(data.get("question"), dict) else []
+    group = data.get("group_of_questions")
+    if isinstance(group, dict):
+        questions += [q for q in group.get("questions") or [] if isinstance(q, dict)]
+    for q in questions:
+        if q.get("id") == question_id:
+            mine = q.get("my_forecasts")
+            if not isinstance(mine, dict):
+                return None
+            return bool(mine.get("latest")) or bool(mine.get("history"))
+    return None
+
+
 def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> Callable[..., Any]:
     """Return a sync wrapper that runs ``original`` on a worker thread with timeout + retry.
 
@@ -360,10 +406,37 @@ def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> 
         publish_kind = "comments" if "comment" in method_name.lower() else "forecasts"
         RUN_STATUS.record_publish_attempt(publish_kind)
         executor = _get_executor()
-        attempts = PUBLISH_POST_RETRIES + 1  # read at call time so tests' monkeypatch is honored
+        # read at call time so tests' monkeypatch is honored; QA1-15: one attempt for a queued comment POST
+        attempts = 1 if _SINGLE_ATTEMPT.get() else PUBLISH_POST_RETRIES + 1
 
         last_exc: BaseException = RuntimeError(f"PUBLISH_HARDENING: {method_name} loop exited without running")
         for attempt in range(1, attempts + 1):
+            if attempt > 1 and publish_kind == "forecasts" and _ambiguous(last_exc):
+                # QA5 N-02: the last POST may have been stored. Read the bot's own forecast back before any
+                # further POST: landed -> done; absent -> retry; unreadable -> post nothing more.
+                scope = _PUBLISH_SCOPE.get()
+                time.sleep(FORECAST_RECONCILE_WAIT_S)
+                state = _own_forecast_state(
+                    args[0] if args else None,
+                    scope.post_id if scope is not None else None,
+                    scope.question_id if scope is not None else None,
+                )
+                if state is True:
+                    logger.warning(
+                        "FORECAST_RECONCILED: post=%s question=%s landed=true",
+                        scope.post_id if scope is not None else None,
+                        scope.question_id if scope is not None else None,
+                    )
+                    RUN_STATUS.record_publish_success(publish_kind)
+                    return None
+                if state is None:
+                    logger.error(
+                        "FORECAST_STATE_UNKNOWN: post=%s question=%s; not posting again",
+                        scope.post_id if scope is not None else None,
+                        scope.question_id if scope is not None else None,
+                    )
+                    last_exc = ForecastStateUnknownError(f"{method_name}: forecast state unknown after {last_exc!r}")
+                    break
             future = executor.submit(original, *args, **kwargs)
             try:
                 result = future.result(timeout=PUBLISH_POST_TIMEOUT)
@@ -469,6 +542,8 @@ def _wrap_publish_off_the_loop(original: Callable[..., Any]) -> Callable[..., An
             report.explanation = f"{report.explanation}\n{question_marker(question_id)}"
         if post_id is not None:
             # 03c C6: the comment text is on disk BEFORE the prediction POST, keyed per question (QA1-11).
+            # QA5 N-04: fail closed. CommentPersistError propagates here, before any POST: a forecast whose
+            # comment could be lost is not sent (the loop's retry ledger tries the question again).
             save_pending(post_id, report.explanation, question_id=question_id)
         scope = PublishScope(post_id=post_id, question_id=question_id)
 
@@ -544,6 +619,8 @@ class PublishScope:
 
 
 _PUBLISH_SCOPE: ContextVar[PublishScope | None] = ContextVar("_PUBLISH_SCOPE", default=None)
+# QA1-15: set while a queued comment POST runs, so the timeout/retry layer sends it once.
+_SINGLE_ATTEMPT: ContextVar[bool] = ContextVar("_SINGLE_ATTEMPT", default=False)
 
 _COMMENTS_QUEUED: int = 0
 
@@ -584,20 +661,30 @@ def _wrap_comment_with_queue(hardened: Callable[..., Any]) -> Callable[..., Any]
         if scope is None:
             return hardened(*args, **kwargs)
         scope.comment_attempted = True
-        for attempt in range(1, COMMENT_POST_ATTEMPTS + 1):
-            try:
-                result = hardened(*args, **kwargs)
-            except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: a lost comment is queued, not raised
-                logger.warning(
-                    "COMMENT_POST_FAILED: post=%s attempt=%d/%d error=%s",
-                    scope.post_id,
-                    attempt,
-                    COMMENT_POST_ATTEMPTS,
-                    type(exc).__name__,
-                )
-                continue
-            scope.comment_ok = True
-            return result
+        # QA1-15: a comment POST is not idempotent. A timeout or a 5xx may still have stored it, so the run sends it
+        # ONCE (the timeout layer's own retry is off here) and leaves any retry to the loop's repair pass, which reads
+        # the bot's comments first and sends it at most once more: never more than two copies. Only a 429, which
+        # stores nothing, is retried in-run.
+        token = _SINGLE_ATTEMPT.set(True)
+        try:
+            for attempt in range(1, COMMENT_POST_ATTEMPTS + 1):
+                try:
+                    result = hardened(*args, **kwargs)
+                except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: a lost comment is queued, not raised
+                    logger.warning(
+                        "COMMENT_POST_FAILED: post=%s attempt=%d/%d error=%s",
+                        scope.post_id,
+                        attempt,
+                        COMMENT_POST_ATTEMPTS,
+                        type(exc).__name__,
+                    )
+                    if http_status_from_exception(exc) == 429:
+                        continue
+                    break
+                scope.comment_ok = True
+                return result
+        finally:
+            _SINGLE_ATTEMPT.reset(token)
         return None
 
     # Re-application must unwrap to ft's undecorated original, exactly as it does for the timeout layer.

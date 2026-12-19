@@ -104,7 +104,7 @@ class TestPollPlan:
         assert set(map(int, marked)) == set(plan["next_batch"])
         assert not set(map(int, marked)) & set(plan["deferred_to_next_poll"])
         workflow = (REPO / ".github/workflows/forecast-loop.yml").read_text()
-        assert 'run_bot "$mode" "$batch" "$batch_safe"' in workflow
+        assert 'run_bot "$chosen" "$chosen_batch" "$chosen_safe"' in workflow  # final-QA fix 5: one mode per poll
         assert ".modes[$m].normal | map(tostring)" not in workflow, "the whole normal list is no longer one run"
 
 

@@ -166,6 +166,9 @@ class ResearchOrchestrator:
             return cached, None
 
         async with self._concurrency_limiter:
+            # Final-QA fix 2: the research window starts here, once a slot is held, not at intake.
+            if time_budget is not None:
+                time_budget.begin_research()
             cache_key, cached = self._lookup_research_cache(question)
             if cached is not None:
                 logger.info(f"Using cached research for question {cache_key} (double-check)")

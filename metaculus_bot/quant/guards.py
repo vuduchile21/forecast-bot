@@ -33,7 +33,7 @@ from metaculus_bot.m3.checker import ResolutionSpec, check_numeric_forecast
 # Count sources: the model counts events with a query issued at ``now``, so no observation time exists.
 LIVE_QUERY_PREFIXES: frozenset[str] = frozenset({"usgs", "launch"})
 # An observation stamped this far after the fetch clock is a clock or timestamp-unit error, not fresh data.
-FUTURE_TOLERANCE = timedelta(hours=1)
+FUTURE_TOLERANCE = timedelta(minutes=5)  # QA5 minor: clock skew only, not an hour of "future" data
 # A binary threshold this many times above or below the last observed level is read as a units slip.
 SCALE_BAND = 20.0
 # Classes whose binary threshold is a LEVEL of the series, so its ratio to the last value is meaningful.

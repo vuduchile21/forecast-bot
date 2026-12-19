@@ -23,6 +23,7 @@ import metaculus_bot.forecaster as forecaster_module
 from metaculus_bot import publish_hardening
 from metaculus_bot.constants import FLOOR_BINARY_PRIOR, PUBLISH_RESERVE_SECONDS
 from metaculus_bot.llm_configs import FLOOR_LUNA_FORECASTER
+from metaculus_bot.publish_hardening import ForecastStateUnknownError
 from tests.quant.test_quant_e2e import FakeHttp, FakePost, _bot, _btc_binary
 from tests.quant.test_quant_e2e import wire as wire  # fixture re-export
 
@@ -124,21 +125,46 @@ class TestSecondRungIsThePrior:
         assert "Never-skip fallback" in comment
         assert any("floor_failed:ValueError" in e for e in report.errors)
 
-    async def test_a_broken_comment_builder_posts_the_prior(self, wire: FakePost, monkeypatch) -> None:
+    async def test_a_broken_comment_builder_still_posts_the_floor(self, wire: FakePost, monkeypatch) -> None:
+        # 19-#1: the late floor's comment is its own minimal template, so a comment-writer bug that broke the
+        # ensemble's comment cannot break rung 1 the same way and drop the question to the prior.
         bot = _bot({}, FakeHttp(), llm_value=LLM_VALUE)
         monkeypatch.setattr(forecaster_module, "build_unified_explanation", _always_fail)
         await bot._run_individual_question(_btc_binary(7412))
 
-        assert _posted_probabilities(wire) == [pytest.approx(FLOOR_BINARY_PRIOR)]
+        assert _posted_probabilities(wire) == [pytest.approx(LLM_VALUE)]
         assert len(wire.comments) == 1
+        assert "Never-skip fallback" in _comment_texts(wire)[0]
 
-    async def test_prior_disabled_reraises_the_original_failure(self, wire: FakePost, monkeypatch) -> None:
+    async def test_the_late_floor_reads_the_members_research(self, wire: FakePost, monkeypatch) -> None:
+        bot = _bot({}, FakeHttp(), llm_value=LLM_VALUE)
+        seen: list[str] = []
+        original = bot._make_prediction
+
+        async def spy(question: Any, research: str, llm: Any) -> Any:
+            seen.append(research)
+            return await original(question, research, llm)
+
+        monkeypatch.setattr(bot, "_make_prediction", spy)
+        monkeypatch.setattr(bot, "_aggregate_predictions", _fail_first(bot._aggregate_predictions))
+        await bot._run_individual_question(_btc_binary(7414))
+        assert len(seen) >= 2, "the members, then the late floor's one call"
+        assert seen[-1], "the floor got research, not an empty bundle"
+        assert seen[-1] == seen[0], "the floor got the members' research"
+        assert bot._late_research == {}, "nothing kept after the question"
+
+    async def test_prior_disabled_reraises_the_original_failure(self, wire: FakePost, monkeypatch, caplog) -> None:
         monkeypatch.setenv("FLOOR_POST_PRIOR", "false")
         bot = _bot({}, FakeHttp(), llm_value=LLM_VALUE)
         monkeypatch.setattr(bot, "_aggregate_predictions", _always_fail)
-        with pytest.raises(ValueError, match="every call"):
+        with caplog.at_level("ERROR"), pytest.raises(ValueError, match="every call"):
             await bot._run_individual_question(_btc_binary(7413))
         assert wire.forecasts == []
+        # Final-QA minor: the marker (and so the loop's alert) says nothing was posted, not "prior".
+        late = [r.getMessage() for r in caplog.records if r.getMessage().startswith("NEVER_SKIP_LATE")]
+        assert late
+        assert late[-1].endswith("action=prior_disabled")
+        assert not any(m.endswith("action=prior") for m in late)
 
 
 class TestNeverDoublePosts:
@@ -151,11 +177,12 @@ class TestNeverDoublePosts:
             raise requests.ConnectionError("forecast endpoint down")
 
         monkeypatch.setattr(requests, "post", forecast_down)
-        with pytest.raises(requests.ConnectionError):
+        # QA5 N-02: the state cannot be read back here, so the hardening posts nothing more after the first try.
+        with pytest.raises(ForecastStateUnknownError):
             await bot._run_individual_question(_btc_binary(7421))
         assert FLOOR_LUNA_FORECASTER.model not in bot.llm_calls, "no floor after a POST was attempted"
         assert all(u.endswith("/questions/forecast/") for u in attempts)
-        assert len(attempts) == publish_hardening.PUBLISH_POST_RETRIES + 1, "only the hardening's own retries"
+        assert len(attempts) == 1, "one POST; no blind retry"
         assert bot._late_never_skip_used == 0
 
     async def test_a_failure_after_the_post_landed_is_not_reposted(self, wire: FakePost, monkeypatch) -> None:
@@ -178,9 +205,9 @@ class TestNeverDoublePosts:
             raise requests.ConnectionError("forecast endpoint down")
 
         monkeypatch.setattr(requests, "post", forecast_down)
-        with pytest.raises(requests.ConnectionError):
+        with pytest.raises(ForecastStateUnknownError):
             await bot._run_individual_question(_btc_binary(7423))
-        assert len(seen) == publish_hardening.PUBLISH_POST_RETRIES + 1, "the floor's POST only; no prior POST after it"
+        assert len(seen) == 1, "the floor's one POST only; no retry, no prior POST after it"
 
 
 class TestDeadlines:
@@ -254,4 +281,5 @@ def test_the_marker_passes_the_safe_log_filter_and_the_loop_alerts_on_it() -> No
     assert list(module.safe_lines([line])) == [line.split(" - ERROR - ", 1)[1]]
     assert list(module.safe_lines([line + " p=0.61"])) == [], "nothing may ride along"
     workflow = (REPO / ".github/workflows/forecast-loop.yml").read_text()
-    assert 'alert "never-skip-late-${late}"' in workflow
+    # Final-QA fix 1: the loop alerts through the run-log scanner, one issue per condition.
+    assert "loop_alerts.py scan-run" in workflow

@@ -49,6 +49,7 @@ from forecasting_tools.helpers.metaculus_client import MetaculusClient
 from metaculus_bot import publish_hardening
 from metaculus_bot.constants import MANTIC_API_BASE_URL, PUBLISH_POST_RETRIES
 from metaculus_bot.http_status import http_status_from_exception
+from metaculus_bot.publish_hardening import ForecastStateUnknownError
 from scripts.telemetry.markers import parse_log_text
 
 # A real Metaculus publish URL: the forced-timeout override is scoped to the Metaculus
@@ -429,7 +430,7 @@ class TestNonRetryable4xxIsNotRetried:
             'closed to forecasting !"}. Response JSON: None.'
         )
 
-    def _count_attempts(self, exc: BaseException) -> int:
+    def _count_attempts(self, exc: BaseException, raises: type[BaseException] | None = None) -> int:
         attempts: list[int] = []
 
         def always_raises(*_args: Any, **_kwargs: Any) -> None:
@@ -439,7 +440,7 @@ class TestNonRetryable4xxIsNotRetried:
         wrapped = publish_hardening._wrap_with_timeout_retry("_post_question_prediction", always_raises)
         publish_hardening.reset_publish_attempt_failures()
         try:
-            with pytest.raises(type(exc)):
+            with pytest.raises(raises or type(exc)):
                 wrapped()
             # Either way the terminal counter fires exactly once — only the attempt
             # count changes, never the telemetry or the raise.
@@ -459,14 +460,16 @@ class TestNonRetryable4xxIsNotRetried:
     def test_transient_4xx_statuses_still_retry(self, status: int) -> None:
         assert self._count_attempts(self._ft_style_error(status)) == PUBLISH_POST_RETRIES + 1
 
+    # QA5 N-02: a 5xx or a statusless transport error may have stored the forecast, so a forecast POST is retried
+    # only after reading the bot's own forecast back (tests/test_qa5_n02_forecast_idempotent.py). Without a publish
+    # scope there is nothing to read, so it is never retried blind.
     @pytest.mark.parametrize("status", [500, 502, 503])
-    def test_5xx_still_retries(self, status: int) -> None:
-        assert self._count_attempts(self._ft_style_error(status)) == PUBLISH_POST_RETRIES + 1
+    def test_5xx_is_not_retried_blind(self, status: int) -> None:
+        assert self._count_attempts(self._ft_style_error(status), raises=ForecastStateUnknownError) == 1
 
-    def test_statusless_transport_error_still_retries(self) -> None:
-        # Unclassifiable means retry: transport flakiness is what the budget is FOR,
-        # and refusing to retry something we couldn't read would be the regression.
-        assert self._count_attempts(requests.ConnectionError("connection reset by peer")) == PUBLISH_POST_RETRIES + 1
+    def test_statusless_transport_error_is_not_retried_blind(self) -> None:
+        exc = requests.ConnectionError("connection reset by peer")
+        assert self._count_attempts(exc, raises=ForecastStateUnknownError) == 1
 
     def test_status_is_read_off_a_real_response_when_present(self) -> None:
         # Belt and braces for a caller that doesn't route through ft's re-raise: a

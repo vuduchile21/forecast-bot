@@ -18,7 +18,7 @@ from litellm.litellm_core_utils.logging_worker import GLOBAL_LOGGING_WORKER
 # checkout is fine. See `_block_native_egress` for why the guard needs this class specifically.
 from playwright._impl._browser_type import BrowserType as PlaywrightBrowserType
 
-from metaculus_bot import model_probe
+from metaculus_bot import model_probe, publish_hardening
 from metaculus_bot.cost_governor import set_active_governor
 from metaculus_bot.credit_telemetry import reset_donated_key_state_cache
 from metaculus_bot.fallback_openrouter import (
@@ -33,6 +33,7 @@ from metaculus_bot.final_validation import reset_final_validation_counts
 from metaculus_bot.llm_configs import PARSER_LLM, RESEARCHER_LLM, SUMMARIZER_LLM
 from metaculus_bot.mantic import reset_post_drop_count
 from metaculus_bot.model_probe import reset_probe_state
+from metaculus_bot.numeric import seasonal_floor
 from metaculus_bot.publish_gate import reset_publish_skipped_closed
 from metaculus_bot.publish_hardening import reset_comments_queued, reset_publish_attempt_failures
 from metaculus_bot.research import gemini_search as gsp
@@ -44,6 +45,19 @@ from scripts import gha_artifacts
 
 _OPEN = datetime(2026, 1, 1)
 _RESOLVE = datetime(2026, 5, 1)
+
+
+@pytest.fixture(autouse=True)
+def _no_forecast_reconcile_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """QA5 N-02: the read-back's settle wait is real time; tests run it at zero."""
+    monkeypatch.setattr(publish_hardening, "FORECAST_RECONCILE_WAIT_S", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def _unbind_floor_run_mode() -> Iterator[None]:
+    """Final-QA fix 7: a test that runs the CLI's process setup binds the floor profile's run mode; unbind it."""
+    yield
+    seasonal_floor.set_run_mode(None)
 
 
 @pytest.fixture(autouse=True)

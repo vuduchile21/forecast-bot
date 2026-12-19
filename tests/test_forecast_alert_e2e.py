@@ -26,7 +26,7 @@ from requests.adapters import HTTPAdapter
 from metaculus_bot import api_preflight, cli
 from metaculus_bot import forecaster as forecaster_module
 from metaculus_bot.api_preflight import ApiIdentityError, ApiUnreachableError
-from metaculus_bot.constants import COMMENT_POST_ATTEMPTS, DONATED_OPENROUTER_KEY_ENABLED_ENV, MANTIC_TOKEN_ENV
+from metaculus_bot.constants import DONATED_OPENROUTER_KEY_ENABLED_ENV, MANTIC_TOKEN_ENV
 from metaculus_bot.llm_configs import FORECASTER_LLMS
 from metaculus_bot.research.market_retrieval.venues import POLYMARKET_MAX_ATTEMPTS
 from metaculus_bot.run_status import RUN_STATUS
@@ -381,8 +381,8 @@ def test_model_timeout_keeps_survivors_publishing_and_cli_red(monkeypatch: pytes
 def test_comment_failure_after_forecast_success_is_reported_and_cli_red(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """tony-bot M1 (03a 4.2(3), 03c C6): a comment that fails after its forecast landed is retried
-    COMMENT_POST_ATTEMPTS times, then left in the retry queue (the saved ``<post_id>.md``) instead of
+    """tony-bot M1 (03a 4.2(3), 03c C6): a comment that fails after its forecast landed is sent once
+    (QA1-15: a non-429 failure may have stored it), then left in the retry queue (the saved ``<post_id>.md``) instead of
     raising; the run still goes red through the ``comments_queued`` alertable counter."""
     explanations = tmp_path / "explanations"
     monkeypatch.setenv("FORECAST_EXPLANATIONS_DIR", str(explanations))
@@ -395,9 +395,10 @@ def test_comment_failure_after_forecast_success_is_reported_and_cli_red(
     status = _read_runtime_status(status_path)
     assert status["outcome"] == "degraded"
     assert status["publishing"]["forecasts"] == {"attempted": 1, "succeeded": 1, "failed": 0}
-    assert status["publishing"]["comments"]["attempted"] == COMMENT_POST_ATTEMPTS
+    # QA1-15: a failed comment POST that may have landed is sent once in-run; repair-comments sends it at most once more.
+    assert status["publishing"]["comments"]["attempted"] == 1
     assert status["publishing"]["comments"]["succeeded"] == 0
-    assert status["publishing"]["comments"]["failed"] == COMMENT_POST_ATTEMPTS
+    assert status["publishing"]["comments"]["failed"] == 1
     queued = sorted(p.name for p in explanations.iterdir())
     assert len(queued) == 1
     assert queued[0].endswith(".md"), "the unposted comment must stay queued for repair"
@@ -411,7 +412,7 @@ def test_comment_failure_after_forecast_success_is_reported_and_cli_red(
 
     summary, output, annotation = _render_notification(tmp_path, status_path, outcome="failure")
     assert "Forecasts: 1/1 succeeded" in summary
-    assert f"Comments: 0/{COMMENT_POST_ATTEMPTS} succeeded, {COMMENT_POST_ATTEMPTS} failed" in summary
+    assert "Comments: 0/1 succeeded, 1 failed" in summary
     assert "Publication failed" in output
     assert "::error" in annotation
 

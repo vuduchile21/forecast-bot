@@ -38,6 +38,7 @@ from metaculus_bot.constants import (
     METACULUS_CLOSE_WINDOW_SECONDS,
     PER_QUESTION_WALL_CLOCK_DEADLINE,
     PUBLISH_RESERVE_SECONDS,
+    TIME_BUDGET_FAST_PATH_THRESHOLD,
     TIME_BUDGET_MIN_VIABLE_S,
     WALL_CLOCK_STACKING_MIN_BUDGET,
 )
@@ -177,8 +178,13 @@ class TestRunBotCapRespectsTheBotsOwnContract:
     def test_the_contract_is_still_the_one_hour_cycle(self) -> None:
         assert PER_QUESTION_WALL_CLOCK_DEADLINE + WALL_CLOCK_STACKING_MIN_BUDGET == METACULUS_CLOSE_WINDOW_SECONDS
 
-    def test_the_per_run_cap_exceeds_the_per_question_contract(self) -> None:
-        assert int(self._env()["MAX_RUN_SECONDS"]) > METACULUS_CLOSE_WINDOW_SECONDS
+    def test_the_per_run_cap_still_grants_a_full_budget(self) -> None:
+        # Final-QA fix 5: the cap is 45 minutes, not the old one-hour contract, so a run never blocks a freshly
+        # opened question for long; RUN_DEADLINE_EPOCH folds the cap into every question's budget, which stays
+        # above the fast-path threshold (the full pipeline's configured worst case) after a startup allowance.
+        cap = int(self._env()["MAX_RUN_SECONDS"])
+        assert cap - 90 - PUBLISH_RESERVE_SECONDS - 120 >= TIME_BUDGET_FAST_PATH_THRESHOLD
+        assert cap <= 45 * 60
 
     def test_a_hung_bot_run_costs_far_less_than_a_question_window(self) -> None:
         assert int(self._env()["MAX_RUN_SECONDS"]) <= _MAX_TOLERABLE_JOB_CAP_MINUTES * 60

@@ -76,6 +76,7 @@ from metaculus_bot.mantic import (
     reset_post_drop_count,
 )
 from metaculus_bot.model_probe import last_probe_fallbacks, run_startup_probe
+from metaculus_bot.numeric import seasonal_floor
 from metaculus_bot.publish_hardening import apply_publish_hardening, comments_queued, reset_comments_queued
 from metaculus_bot.quant.forecaster import QuantForecaster
 from metaculus_bot.research.persistence import ResearchPersistenceWriter
@@ -87,6 +88,10 @@ METACULUS_CLIENT = MetaculusClient()
 
 
 RunMode = Literal["tournament", "minibench", "quarterly_cup", "metaculus_cup", "test_questions", "mantic"]
+# Every mode whose forecasts are scored; --force-posts is refused in all of them (final-QA fix 4).
+TOURNAMENT_RUN_MODES: frozenset[str] = frozenset(
+    {"tournament", "minibench", "quarterly_cup", "metaculus_cup", "mantic"}
+)
 
 
 class CliArgs(NamedTuple):
@@ -159,6 +164,8 @@ def _configure_process(run_mode: RunMode) -> None:
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
+    # Final-QA fix 7: the numeric floor profile follows the run mode, not a slug regex.
+    seasonal_floor.set_run_mode(run_mode)
 
     # Suppress LiteLLM logging
     litellm_logger = logging.getLogger("LiteLLM")
@@ -235,14 +242,19 @@ def _parse_cli_args() -> CliArgs:
         default=None,
         metavar="POST_IDS",
         help=(
-            "Comma-separated post ids to forecast even though the bot already forecast them (the by-hand "
-            "re-forecast for a forecast whose comment was lost, 03c C6). Implies --only-posts for these ids."
+            "Refused in every tournament mode (final-QA fix 4): a second forecast on an already-forecast question "
+            "breaks the one-forecast-per-question rule. A lost comment is re-posted by the loop's repair pass."
         ),
     )
     args = parser.parse_args()
     run_mode: RunMode = args.mode
     only_posts: frozenset[int] | None = args.only_posts
     force_posts: frozenset[int] = args.force_posts or frozenset()
+    if force_posts and run_mode in TOURNAMENT_RUN_MODES:
+        parser.error(
+            f"--force-posts is refused in --mode {run_mode}: it would post a second forecast on a question the bot "
+            "already forecast. A lost comment is re-posted by the forecast loop's repair-comments pass."
+        )
     if force_posts:
         only_posts = (only_posts or frozenset()) | force_posts
     if only_posts is not None and run_mode == "test_questions":

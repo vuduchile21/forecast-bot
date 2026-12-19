@@ -102,7 +102,8 @@ def test_failures_alert_the_owner_through_an_assigned_issue() -> None:
     assert alert["needs"] == ["loop", "chain"]
     assert "failure" in alert["if"]
     assert '--assignee "$GITHUB_REPOSITORY_OWNER"' in alert["steps"][0]["run"]
-    assert _loop()["permissions"]["issues"] == "write"
+    assert _loop()["jobs"]["alert"]["permissions"] == {"issues": "write"}
+    assert _loop()["jobs"]["loop"]["permissions"]["issues"] == "write"
 
 
 def test_scripts_live_under_dot_github() -> None:

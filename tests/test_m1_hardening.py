@@ -33,7 +33,7 @@ from forecasting_tools.helpers.metaculus_client import MetaculusClient
 
 from metaculus_bot import cli, fetch_hardening, final_validation, publish_hardening
 from metaculus_bot.aggregation_strategies import AggregationStrategy
-from metaculus_bot.constants import COMMENT_POST_ATTEMPTS, FLOOR_BINARY_PRIOR, MAX_QUESTIONS_PER_RUN
+from metaculus_bot.constants import FLOOR_BINARY_PRIOR, MAX_QUESTIONS_PER_RUN
 from metaculus_bot.cost_governor import CostGovernor, GovernorConfig
 from metaculus_bot.final_validation import register_numeric_check, validate_and_repair
 from metaculus_bot.llm_configs import FLOOR_LUNA_FORECASTER
@@ -234,7 +234,8 @@ class TestCommentRetryQueue:
         await report.publish_report_to_metaculus(MetaculusClient(token="t"))  # must not raise
         assert fake.events[0] == "forecast", "the comment text is on disk before the prediction POST"
         assert fake.forecast_payloads[0][0]["probability_yes"] == 0.98, "validated and clipped before the POST"
-        assert fake.events.count("comment") == COMMENT_POST_ATTEMPTS
+        # QA1-15: a failure that may have stored the comment is not retried in-run; repair-comments sends it once more.
+        assert fake.events.count("comment") == 1
         assert publish_hardening.comments_queued() == 1
         # QA1-11: keyed per question, the text ending in its value-free question marker
         assert (hardened_publish / "11001_1001.md").read_text().startswith(EXPLANATION), (
@@ -435,11 +436,12 @@ class TestSafeModeAndSoloFallback:
 
 
 class TestForcePostsAndCap:
-    def test_cli_parses_force_posts_and_narrows_to_them(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(sys, "argv", ["cli", "--mode", "tournament", "--force-posts", "11001,11002"])
-        args = cli._parse_cli_args()
-        assert args.force_posts == frozenset({11001, 11002})
-        assert args.only_posts == frozenset({11001, 11002})
+    @pytest.mark.parametrize("mode", sorted(cli.TOURNAMENT_RUN_MODES))
+    def test_cli_refuses_force_posts_in_every_tournament_mode(self, monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
+        # Final-QA fix 4: a second forecast on an already-forecast question breaks one-forecast-per-question.
+        monkeypatch.setattr(sys, "argv", ["cli", "--mode", mode, "--force-posts", "11001,11002"])
+        with pytest.raises(SystemExit):
+            cli._parse_cli_args()
 
     async def test_forced_post_bypasses_the_skip_guard_only_for_itself(self) -> None:
         bot = _floor_bot(force_post_ids=frozenset({11001}))

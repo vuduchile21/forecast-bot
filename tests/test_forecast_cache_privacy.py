@@ -69,7 +69,9 @@ def test_only_the_encrypted_blob_is_cached_and_plaintext_caches_are_purged() -> 
             assert step["with"]["path"] == ".forecast_cache.tar.enc"
             assert step["with"]["key"].startswith("forecast-cache-enc-")
     encrypt = next(s for s in steps if s.get("id") == "encrypt")
-    assert "openssl enc -aes-256-cbc -pbkdf2" in encrypt["run"]
+    assert (
+        encrypt["run"] == "bash .github/scripts/cache_encrypt.sh"
+    )  # QA5 N-05: tests/test_qa5_n05_cache_fail_shut.py runs it
     assert encrypt["env"]["FORECAST_CACHE_KEY"] == "${{ secrets.FORECAST_CACHE_KEY }}"
     purge = next(s for s in steps if s.get("name") == "Delete legacy plaintext caches")
     assert 'startswith("forecast-cache-enc-") | not' in purge["run"]

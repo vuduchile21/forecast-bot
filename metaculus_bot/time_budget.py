@@ -41,9 +41,10 @@ exactly the old static budget.
 
 from __future__ import annotations
 
+import math
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from forecasting_tools.data_models.questions import MetaculusQuestion
@@ -72,14 +73,51 @@ class QuestionTimeBudget:
     started_at: float
     close_time: datetime | None
     close_limited: bool
+    # Final-QA fix 2: what the HARD deadlines (the close and RUN_DEADLINE_EPOCH, each less the publish reserve)
+    # allow, in seconds from ``started_at`` (None: neither applies), and the static per-question cap. Both are
+    # set only on a close-aware budget; without ``static_s`` the research-start rebase is a no-op.
+    hard_limit_s: float | None = None
+    static_s: float | None = None
+    # The rebased ends (seconds from ``started_at``), written once by ``begin_research``.
+    _rebased: dict[str, float] = field(default_factory=dict, compare=False, repr=False)
 
     def elapsed_s(self) -> float:
         """Seconds spent on this question so far (monotonic, so clock-step safe)."""
         return time.monotonic() - self.started_at
 
+    def _end_s(self) -> float:
+        return self._rebased.get("end", self.total_s)
+
     def remaining_s(self) -> float:
         """Seconds of budget left; goes negative once the budget is overrun."""
-        return self.total_s - self.elapsed_s()
+        return self._end_s() - self.elapsed_s()
+
+    def begin_research(self) -> None:
+        """Start the research window when the research semaphore is acquired, not at intake (final-QA fix 2).
+
+        A question queued behind the research semaphore used to burn its research window waiting, so the
+        questions past the semaphore's width lost the gap-fill loop. Rebasing is strictly safer on every
+        deadline, so only the static cap moves:
+
+        - the new end is ``min(now + static cap, hard limit)``: never past the close or the run deadline (each
+          already less the publish reserve), so the close-time gate still wins;
+        - the forecast keeps at least the ``1 - RESEARCH_PHASE_BUDGET_SHARE`` share of the budget it was
+          granted at intake: research ends no later than ``new end - that share``;
+        - research never ends earlier than it would have without the rebase.
+
+        ``fast_path`` and ``total_s`` stay as granted at intake. Idempotent: the first call wins.
+        """
+        if self.static_s is None or self._rebased:
+            return
+        now = self.elapsed_s()
+        hard = math.inf if self.hard_limit_s is None else self.hard_limit_s
+        end = min(now + self.static_s, hard)
+        if end <= self.total_s:
+            return
+        forecast_share_s = (1.0 - RESEARCH_PHASE_BUDGET_SHARE) * self.total_s
+        research_end = min(now + RESEARCH_PHASE_BUDGET_SHARE * (end - now), end - forecast_share_s)
+        self._rebased["end"] = end
+        self._rebased["research_end"] = max(research_end, self.total_s * RESEARCH_PHASE_BUDGET_SHARE)
 
     @property
     def is_exhausted(self) -> bool:
@@ -131,7 +169,8 @@ class QuestionTimeBudget:
         the research phase's 1155 s configured worst case, so on a roomy question
         the deadline never fires and behavior is unchanged.
         """
-        return max(0.0, self.total_s * RESEARCH_PHASE_BUDGET_SHARE - self.elapsed_s())
+        research_end = self._rebased.get("research_end", self.total_s * RESEARCH_PHASE_BUDGET_SHARE)
+        return max(0.0, research_end - self.elapsed_s())
 
 
 def build_question_time_budget(
@@ -176,15 +215,20 @@ def build_question_time_budget(
             started_at=started_at,
             close_time=None,
             close_limited=run_limited,
+            hard_limit_s=deadline_allows_s,
+            static_s=static_deadline_s,
         )
 
     close_allows_s = (close_utc - moment).total_seconds() - PUBLISH_RESERVE_SECONDS
     close_limited = close_allows_s < static_deadline_s or run_limited
+    hard = close_allows_s if deadline_allows_s is None else min(close_allows_s, deadline_allows_s)
     return QuestionTimeBudget(
         total_s=min(static_or_run_s, close_allows_s),
         started_at=started_at,
         close_time=close_utc,
         close_limited=close_limited,
+        hard_limit_s=hard,
+        static_s=static_deadline_s,
     )
 
 

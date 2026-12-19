@@ -42,12 +42,16 @@ concurrency:
 jobs:
   g2:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     # LL2 (launches) allows ~15 requests/hour anonymously; a cold cache can take about an hour on that host alone.
     timeout-minutes: 300
     env:
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:

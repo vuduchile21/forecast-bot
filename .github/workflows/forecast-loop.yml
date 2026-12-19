@@ -38,20 +38,25 @@ concurrency:
   group: forecast-loop
   cancel-in-progress: false
 
-permissions:
-  contents: write # heartbeat commit (keeps the 60-day schedule alive)
-  actions: write # dispatch the successor run; save the private cache
-  issues: write # failure alerts (issue assigned to the repo owner => email)
+# QA1-16 remainder: nothing by default; each job asks for only what it uses.
+permissions: {}
 
 env:
-  LOOP_MINUTES: "320" # stop STARTING bot runs after this many minutes of looping
-  HARD_MINUTES: "330" # no bot run may still be running after this many minutes
+  # Final-QA minor: both ends count from the JOB's start (JOB_START_EPOCH, set by the job's first step), not the
+  # loop step's, so setup time can never push the loop past the point where the cache save still fits in the
+  # job's 355-minute cap (330 + the 60 s kill-after + the always() steps' caps of 2 + 5 + 10 minutes).
+  LOOP_MINUTES: "320" # stop STARTING poll iterations this many minutes after the job started
+  HARD_MINUTES: "330" # no bot run may still be running this many minutes after the job started
   POLL_SECONDS: "540" # 9-minute poll cadence
   CHAIN_AFTER_SECONDS: "1800" # dispatch the successor once this run has been healthy for 30 min
-  MIN_RUN_SECONDS: "1500" # do not start a bot run with less than 25 min to the hard end
-  MAX_RUN_SECONDS: "4200" # nostream's own contract: 60 min/question cycle + publish headroom
+  # Final-QA fix 5: a run starts only with room for a FULL (non-fast-path) budget, and no run holds the loop for
+  # more than 45 minutes, so a freshly opened question waits at most one run per enabled mode before its own
+  # full-budget run, well inside its 3-hour window (tests/test_final_qa_run_timing.py simulates the worst case).
+  MIN_RUN_SECONDS: "2100" # TIME_BUDGET_FAST_PATH_THRESHOLD (1815) + the 90 s deadline offset + the 60 s reserve + startup
+  MAX_RUN_SECONDS: "2700" # 45 minutes; still a full budget (research 1155 s + fan-out 600 s configured worst case)
   HEARTBEAT_DAYS: "20" # commit a heartbeat if the default branch is older than this
   ALERT_LABEL: forecast-loop-alert
+  FLOOR_ALERT_THRESHOLD: "2" # more FLOOR forecasts than this in one bot run opens an alert
   CACHE_DIR: .forecast_cache
   CACHE_KEEP_DAYS: "21" # prune private files older than this before saving the cache
   SHADOW_KEEP_DAYS: "400" # shadow forecasts wait for resolution (seasonal questions resolve months later)
@@ -61,6 +66,10 @@ jobs:
     # Master switch. Unset or anything but 'true' => the run does nothing and does not chain.
     if: vars.FORECAST_LOOP_ENABLED == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # heartbeat commit (keeps the 60-day schedule alive)
+      actions: write # dispatch the successor run; save the private cache
+      issues: write # failure alerts (issue assigned to the repo owner => email)
     # GitHub-hosted jobs are terminated at 6 h (360 min). 355 leaves the always() steps room.
     timeout-minutes: 355
     outputs:
@@ -81,7 +90,9 @@ jobs:
       COST_GOVERNOR_ENABLED: "true"
       GOV_SEASON_END: ${{ vars.SEASON_END_DATE }}
       GOV_SEASON_BUDGET_USD: ${{ vars.GOV_SEASON_BUDGET_USD || '100' }}
-      GOV_QUESTIONS_PER_DAY: ${{ vars.GOV_QUESTIONS_PER_DAY || '7.1' }}
+      # The governor paces one calendar: seasonal 7.1/day, plus MiniBench's 4.3/day when it shares the key
+      # (GOV_DEFAULT_QUESTIONS_PER_DAY + GOV_MINIBENCH_QUESTIONS_PER_DAY). vars.GOV_QUESTIONS_PER_DAY overrides.
+      GOV_QUESTIONS_PER_DAY: ${{ vars.GOV_QUESTIONS_PER_DAY || (vars.MINIBENCH_ENABLED == 'true' && '11.4' || '7.1') }}
       GOV_QUANT_SHARE: ${{ vars.GOV_QUANT_SHARE || '0' }}
       # --- M2: every class SHADOW unless a class passed G2 and is listed here (chair decision 6) ---
       QUANT_ENABLED: "true"
@@ -154,9 +165,17 @@ jobs:
       PERSIST_RESEARCH_ENABLED: "false"
       RAW_RESEARCH_LOG_ENABLED: "false"
     steps:
+      - name: Record the job start
+        timeout-minutes: 1
+        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Check out repository
         uses: actions/checkout@v5
         timeout-minutes: 5
+        with:
+          # QA1-16 remainder: no token in .git/config, where the bot's agentic Python tool could read it. The
+          # heartbeat step below passes the token for its one push only.
+          persist-credentials: false
 
       - name: Heartbeat commit (keeps scheduled workflows enabled)
         # A commit every 20 quiet days resets GitHub's 60-day schedule auto-disable. It carries a
@@ -175,7 +194,9 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add .bot/heartbeat.json
             git commit -m "chore: forecast-loop heartbeat"
-            git push || { git pull --rebase && git push; }
+            # The checkout keeps no credentials; this push authenticates with a one-shot header only.
+            auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git -c http.extraheader="$auth" push || { git -c http.extraheader="$auth" pull --rebase && git -c http.extraheader="$auth" push; }
           fi
           # QA1-22: the documented way to keep a scheduled workflow from GitHub's 60-day auto-disable.
           gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/forecast-loop.yml/enable" >/dev/null || true
@@ -202,21 +223,20 @@ jobs:
           gh cache list --repo "$GITHUB_REPOSITORY" --key forecast-cache- --limit 100 --json id,key \
             --jq '.[] | select(.key | startswith("forecast-cache-enc-") | not) | .id' |
             while read -r id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true; done
+          # QA5 N-05: verify none is left; the loop alerts on a remainder (the count, never a key's contents).
+          left=$(gh cache list --repo "$GITHUB_REPOSITORY" --key forecast-cache- --limit 100 --json key \
+            --jq '[.[] | select(.key | startswith("forecast-cache-enc-") | not)] | length' || echo unknown)
+          echo "LEGACY_CACHES_LEFT=${left}" >> "$GITHUB_ENV"
 
       - name: Decrypt the private cache
+        # QA5 N-05: fail SHUT. Without the key the comment queue and publication state cannot be read or saved, so
+        # the run must not forecast; a blob that fails authentication or decryption stops it too (set
+        # vars.FORECAST_CACHE_RESET=true for one run to start empty on purpose). The failed job opens an alert.
         timeout-minutes: 3
         env:
           FORECAST_CACHE_KEY: ${{ secrets.FORECAST_CACHE_KEY }}
-        run: |
-          if [ -z "$FORECAST_CACHE_KEY" ]; then
-            echo "::error::secrets.FORECAST_CACHE_KEY is unset; the private cache cannot be read or saved"
-            exit 0
-          fi
-          if [ -f .forecast_cache.tar.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FORECAST_CACHE_KEY \
-              -in .forecast_cache.tar.enc | tar -xzf - || echo "::warning::private cache could not be decrypted; starting empty"
-            rm -f .forecast_cache.tar.enc
-          fi
+          FORECAST_CACHE_RESET: ${{ vars.FORECAST_CACHE_RESET || 'false' }}
+        run: bash .github/scripts/cache_decrypt.sh
 
       - uses: astral-sh/setup-uv@v7
         timeout-minutes: 5
@@ -290,8 +310,9 @@ jobs:
           set -uo pipefail
           mkdir -p "$CACHE_DIR/explanations" "$CACHE_DIR/logs" "$CACHE_DIR/quant_shadow" "$CACHE_DIR/shadow_arms"
           START=$(date +%s)
-          SOFT_END=$(( START + LOOP_MINUTES * 60 ))
-          HARD_END=$(( START + HARD_MINUTES * 60 ))
+          JOB_START="${JOB_START_EPOCH:-$START}"
+          SOFT_END=$(( JOB_START + LOOP_MINUTES * 60 ))
+          HARD_END=$(( JOB_START + HARD_MINUTES * 60 ))
           LEDGER="$RUNNER_TEMP/attempts.json"
           PLAN="$RUNNER_TEMP/plan.json"
           ALERTED="$RUNNER_TEMP/alerted.txt"; touch "$ALERTED"
@@ -300,23 +321,38 @@ jobs:
           bot_runs=0
           bot_failures=0
 
-          alert() {  # alert <dedup-key> <message>: one comment per key per run on the open alert issue
-            local key="$1" msg="$2"
+          alert() {  # alert <dedup-key> <message> [condition]
+            # Final-QA fix 1: ONE open issue per condition ("forecast-loop alert: <condition>"; no condition = the
+            # shared "forecast-loop alert" issue), and one comment per dedup key on it, across runs: the key rides in
+            # a hidden marker, so a condition that persists over many runs does not open or comment once per run.
+            local key="$1" msg="$2" cond="${3:-}"
             grep -qxF "$key" "$ALERTED" && return 0
             echo "$key" >> "$ALERTED"
             echo "::error title=forecast-loop alert::$msg"
             gh label create "$ALERT_LABEL" --color B60205 --force >/dev/null 2>&1 || true
-            local num
-            num=$(gh issue list --label "$ALERT_LABEL" --state open --limit 1 --json number --jq '.[0].number' 2>/dev/null)
-            local stamp body
+            local title="forecast-loop alert" marker="<!-- alert-key: ${key} -->" num stamp body
+            [ -n "$cond" ] && title="forecast-loop alert: ${cond}"
+            num=$(gh issue list --label "$ALERT_LABEL" --state open --limit 100 --json number,title 2>/dev/null \
+              | jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // empty' 2>/dev/null)
             stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-            body="$msg"$'\n\n'"Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (generation ${GEN}), ${stamp}"
+            body="$msg"$'\n\n'"Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (generation ${GEN}), ${stamp}"$'\n'"${marker}"
             if [ -n "$num" ]; then
+              if gh issue view "$num" --json body,comments --jq '([.body] + [.comments[].body]) | join("\n")' 2>/dev/null \
+                  | grep -qF "$marker"; then
+                return 0
+              fi
               gh issue comment "$num" --body "$body" || true
             else
-              gh issue create --title "forecast-loop alert" --label "$ALERT_LABEL" \
+              gh issue create --title "$title" --label "$ALERT_LABEL" \
                 --assignee "$GITHUB_REPOSITORY_OWNER" --body "$body" || true
             fi
+          }
+
+          alert_lines() {  # read "<condition>\t<key>\t<message>" lines from stdin and alert each
+            local cond key msg
+            while IFS=$'\t' read -r cond key msg; do
+              [ -n "$key" ] && alert "$key" "$msg" "$cond"
+            done
           }
 
           dispatch_successor() {
@@ -343,6 +379,7 @@ jobs:
             log="$CACHE_DIR/logs/run_${GITHUB_RUN_ID}_${bot_runs}_${mode}_$(date -u +%Y%m%dT%H%M%SZ).log"
             echo "LOOP: ${mode} run ${bot_runs} posts=${ids} safe_mode=${safe} cap=${cap}s"
             # The bot's output is forecast-bearing: it goes to the private log only (chair decision 3).
+            FORECAST_EXPLANATIONS_FALLBACK_DIR="$RUNNER_TEMP/explanations_fallback" \
             FORECAST_SAFE_MODE="$safe" \
             RUN_DEADLINE_EPOCH=$(( now + cap - 90 )) \
             FORECAST_RUN_STATUS_PATH="$CACHE_DIR/logs/status_${GITHUB_RUN_ID}_${bot_runs}.json" \
@@ -353,11 +390,10 @@ jobs:
             if grep -q "MODEL_PROBE_FALLBACK:" "$log"; then
               alert "model-probe-$(date -u +%Y%m%d)" "The donated key does not serve a configured tier model; it was swapped for its fallback (MODEL_PROBE_FALLBACK in the console above). Check the OpenRouter key's model access or update llm_configs."
             fi
-            # QA1-17: a failure after the members returned was answered by the floor (or the prior), not lost.
-            late=$(grep -oE "NEVER_SKIP_LATE: post=[0-9]+" "$log" | sed 's/.*post=//' | sort -u | paste -sd, -)
-            if [ -n "$late" ]; then
-              alert "never-skip-late-${late}" "Posts ${late} (${mode}): a step after the ensemble finished failed (aggregation, comment build or final validation), so the floor forecast or the fixed prior was posted instead, with a comment saying so (NEVER_SKIP_LATE in the console above). Check the private log; re-forecast by hand only if the bug is fixed before close."
-            fi
+            # Final-QA fix 1 (and QA1-17's late layer): degraded forecasting opens its own alert issue rather than
+            # a ::warning only. The scanner reads the PRIVATE log and prints marker names, ids and counts only.
+            alert_lines < <(python3 .github/scripts/loop_alerts.py scan-run --log "$log" --mode "$mode" \
+              --floor-threshold "$FLOOR_ALERT_THRESHOLD")
             if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
               bot_failures=$(( bot_failures + 1 ))
               alert "killed-${mode}-${ids}" "Bot run for ${mode} posts ${ids} hit the loop's time cap (${cap}s) and was killed."
@@ -369,9 +405,44 @@ jobs:
             fi
           }
 
+          choose_mode() {  # final-QA fix 5: alerts per mode, then ONE mode to run (least recently run with work)
+            # Sets chosen / chosen_batch / chosen_safe, and more_waiting=true when another batch must wait.
+            chosen=""; chosen_last=""; chosen_batch=""; chosen_safe=0
+            for mode in tournament minibench; do
+              jq -e --arg m "$mode" '.modes[$m] and (.modes[$m].error | not)' "$PLAN" >/dev/null 2>&1 || continue
+              # QA1-14: one run of at most RUN_BATCH_SIZE posts, soonest-closing first; the rest wait for the
+              # next poll, which re-orders. Only the batch is marked attempted.
+              batch=$(jq -r --arg m "$mode" '(.modes[$m].next_batch // []) | map(tostring) | join(",")' "$PLAN")
+              batch_safe=$(jq -r --arg m "$mode" '.modes[$m].next_batch_safe // 0' "$PLAN")
+              if [ "$(jq -r --arg m "$mode" '(.modes[$m].deferred_to_next_poll // []) | length' "$PLAN")" -gt 0 ]; then
+                more_waiting=true
+              fi
+              for pid in $(jq -r --arg m "$mode" '.modes[$m].abandoned[]' "$PLAN"); do
+                alert "abandoned-${pid}" "Post ${pid} (${mode}) failed 4 forecast attempts; the loop stopped spending on it. It has no forecast from the bot and will score 0 unless the cause is fixed before close."
+              done
+              for pid in $(jq -r --arg m "$mode" '(.modes[$m].unknown_alert // [])[]' "$PLAN"); do
+                alert "unknown-${pid}" "Post ${pid} (${mode}): the API did not return the bot's forecast state (my_forecasts), so the loop will not forecast it (fail-shut). Check the token and the API."
+              done
+              for pid in $(jq -r --arg m "$mode" '.modes[$m].closing_soon_unforecast[]' "$PLAN"); do
+                alert "closing-${pid}" "Post ${pid} (${mode}) closes within 30 minutes and has no forecast from the bot."
+              done
+              if [ -n "$batch" ]; then
+                last_run=$(cat "$CACHE_DIR/last_run_${mode}" 2>/dev/null || echo 0)
+                if [ -z "$chosen" ] || [ "$last_run" -lt "$chosen_last" ]; then
+                  [ -n "$chosen" ] && more_waiting=true
+                  chosen=$mode; chosen_last=$last_run; chosen_batch=$batch; chosen_safe=$batch_safe
+                else
+                  more_waiting=true
+                fi
+              fi
+            done
+          }
+
           modes=()
-          [ "$SEASONAL_ENABLED" = "true" ] && modes+=(--mode "tournament=${SEASONAL_SLUG}")
-          [ "$MINIBENCH_ENABLED" = "true" ] && modes+=(--mode "minibench=${MINIBENCH_SLUG}")
+          mode_names=""
+          [ "$SEASONAL_ENABLED" = "true" ] && modes+=(--mode "tournament=${SEASONAL_SLUG}") && mode_names+="tournament,"
+          [ "$MINIBENCH_ENABLED" = "true" ] && modes+=(--mode "minibench=${MINIBENCH_SLUG}") && mode_names+="minibench,"
+          HEALTH="$CACHE_DIR/loop_health.json" # per-mode poll-error and empty-listing clocks; survives job boundaries
           if [ "${#modes[@]}" -eq 0 ]; then
             echo "No tournament enabled (vars.SEASONAL_ENABLED / vars.MINIBENCH_ENABLED); not looping, not chaining."
             echo "healthy=false" >> "$GITHUB_OUTPUT"
@@ -397,60 +468,74 @@ jobs:
             alert "bot-user-id-unset" "vars.METACULUS_BOT_USER_ID is unset: queued comments are never re-posted and a forecast left without its required comment is never reported."
           fi
 
+          if [ "${LEGACY_CACHES_LEFT:-0}" != "0" ]; then
+            alert "legacy-plaintext-cache-${LEGACY_CACHES_LEFT}" "Plaintext forecast caches from before encryption are still listed (${LEGACY_CACHES_LEFT} left after the delete step). Delete them: gh cache list --key forecast-cache- (keep only forecast-cache-enc-*)." legacy-plaintext-cache
+          fi
+          # Final-QA fix 6 and the user-id minor: a slug that 404s, or a bot user id that is not the token's own user.
+          preflight_args=("${modes[@]}")
+          [ -n "${METACULUS_BOT_USER_ID}" ] && preflight_args+=(--bot-user-id "$METACULUS_BOT_USER_ID")
+          alert_lines < <(python3 .github/scripts/poll_open_questions.py preflight "${preflight_args[@]}")
+
           while [ "$(date +%s)" -lt "$SOFT_END" ]; do
             iter_start=$(date +%s)
+            # Final-QA fix 5: once no full-budget run fits before the hard end, hand over at once. The successor
+            # (already pending in the concurrency group) starts as soon as this job ends, instead of idling here.
+            if [ $(( HARD_END - iter_start )) -lt "$MIN_RUN_SECONDS" ]; then
+              echo "LOOP: no full-budget run fits before the hard end; handing over to the successor"
+              break
+            fi
             if [ "$dispatched" = false ] && [ $(( iter_start - START )) -ge "$CHAIN_AFTER_SECONDS" ]; then
               dispatch_successor
             fi
 
+            # Final-QA minor: a failed poll never reuses the previous iteration's plan (it would re-run a stale batch).
+            rm -f "$PLAN"
             if python3 .github/scripts/poll_open_questions.py poll "${modes[@]}" --ledger "$LEDGER" --out "$PLAN" \
                 --explanations-dir "$CACHE_DIR/explanations"; then
               poll_failures=0
+              poll_ok=1
             else
               poll_failures=$(( poll_failures + 1 ))
+              poll_ok=0
               echo "::warning::poll failed (${poll_failures} in a row)"
               if [ "$poll_failures" -ge 3 ]; then
                 alert "poll-down-$(date -u +%Y%m%d%H)" "Polling Metaculus failed ${poll_failures} times in a row (token revoked, API down or slug wrong)."
               fi
             fi
+            # Final-QA fixes 3 and 6: one mode's poll erroring while the other is fine, or an enabled mode listing no
+            # open post for days, is alerted (the plain poll-down alert above only fires when every mode fails).
+            alert_lines < <(python3 .github/scripts/loop_alerts.py poll-health --plan "$PLAN" --state "$HEALTH" \
+              --modes "$mode_names" --poll-ok "$poll_ok")
 
             more_waiting=false
             runs_at_iter_start=$bot_runs
-            if [ -s "$PLAN" ]; then
-              for mode in tournament minibench; do
-                jq -e --arg m "$mode" '.modes[$m] and (.modes[$m].error | not)' "$PLAN" >/dev/null 2>&1 || continue
-                # QA1-14: one run of at most RUN_BATCH_SIZE posts, soonest-closing first; the rest wait for the
-                # next poll, which re-orders. Only the batch is marked attempted.
-                batch=$(jq -r --arg m "$mode" '(.modes[$m].next_batch // []) | map(tostring) | join(",")' "$PLAN")
-                batch_safe=$(jq -r --arg m "$mode" '.modes[$m].next_batch_safe // 0' "$PLAN")
-                if [ "$(jq -r --arg m "$mode" '(.modes[$m].deferred_to_next_poll // []) | length' "$PLAN")" -gt 0 ]; then
-                  more_waiting=true
-                fi
-                for pid in $(jq -r --arg m "$mode" '.modes[$m].abandoned[]' "$PLAN"); do
-                  alert "abandoned-${pid}" "Post ${pid} (${mode}) failed 4 forecast attempts; the loop stopped spending on it. It will score 0 unless fixed by hand before close."
-                done
-                for pid in $(jq -r --arg m "$mode" '(.modes[$m].unknown_alert // [])[]' "$PLAN"); do
-                  alert "unknown-${pid}" "Post ${pid} (${mode}): the API did not return the bot's forecast state (my_forecasts), so the loop will not forecast it (fail-shut). Check the token and the API."
-                done
-                for pid in $(jq -r --arg m "$mode" '.modes[$m].closing_soon_unforecast[]' "$PLAN"); do
-                  alert "closing-${pid}" "Post ${pid} (${mode}) closes within 30 minutes and has no forecast from the bot."
-                done
-                [ -n "$batch" ] && run_bot "$mode" "$batch" "$batch_safe"
-              done
-              if [ -n "${METACULUS_BOT_USER_ID}" ]; then
-                # Every forecast needs its private comment. Re-post a queued comment the publish wrapper
-                # could not confirm; alert on a forecast with no comment and no saved text.
-                python3 .github/scripts/poll_open_questions.py repair-comments --plan "$PLAN" \
-                  --explanations-dir "$CACHE_DIR/explanations" --bot-user-id "$METACULUS_BOT_USER_ID" \
-                  | tee -a "$CACHE_DIR/logs/comment_audit_${GITHUB_RUN_ID}.log"
-                case "${PIPESTATUS[0]}" in
-                  0) ;;
-                  5) alert "comment-orphan-$(date -u +%Y%m%d%H)" "A published forecast has no bot comment and no saved explanation to repair it with (see COMMENT_MISSING_NO_TEXT in this run's log). Re-forecast those posts by hand: python main.py --mode tournament --force-posts <ids>" ;;
-                  *) alert "comment-repair-$(date -u +%Y%m%d%H)" "A forecast is published without its required comment and the repair POST failed; see the run log." ;;
-                esac
+            if [ "$poll_ok" -eq 1 ] && [ -s "$PLAN" ]; then
+              # Final-QA fix 5: ONE bot run per poll, for the mode that ran least recently among those with work; the
+              # other mode's batch makes the loop re-poll at once. Two modes back to back used to hold a fresh
+              # question behind both runs and a stale plan; now it waits for at most one other run.
+              choose_mode
+              if [ -n "$chosen" ]; then
+                date +%s > "$CACHE_DIR/last_run_${chosen}"
+                run_bot "$chosen" "$chosen_batch" "$chosen_safe"
               fi
             fi
 
+            # QA5 N-03: the queue is repaired every iteration, whatever the poll returned; with no fresh plan each
+            # queued entry is reconciled against its own post.
+            [ -s "$PLAN" ] || echo '{"modes": {}}' > "$PLAN"
+            if [ -n "${METACULUS_BOT_USER_ID}" ]; then
+              # Every forecast needs its private comment. Re-post a queued comment the publish wrapper
+              # could not confirm; alert on a forecast with no comment and no saved text.
+              python3 .github/scripts/poll_open_questions.py repair-comments --plan "$PLAN" \
+                --explanations-dir "$CACHE_DIR/explanations" --bot-user-id "$METACULUS_BOT_USER_ID" \
+                --fallback-dir "$RUNNER_TEMP/explanations_fallback" \
+                | tee -a "$CACHE_DIR/logs/comment_audit_${GITHUB_RUN_ID}.log"
+              case "${PIPESTATUS[0]}" in
+                0) ;;
+                5) alert "comment-orphan-$(date -u +%Y%m%d%H)" "A published forecast had no bot comment and no saved explanation, so the loop posted a short value-free placeholder comment on it (COMMENT_PLACEHOLDER_POSTED in the comment audit log). No action is needed. Do not forecast it again: each question takes one forecast." comment-orphan ;;
+                *) alert "comment-repair-$(date -u +%Y%m%d%H)" "A forecast is published and the POST of its comment (repair or placeholder) failed (COMMENT_REPAIR_FAILED / COMMENT_PLACEHOLDER_FAILED in the run log). A comment that may have landed is not sent again; check the post on Metaculus and, if the comment is missing, post one by hand. Do not forecast it again." comment-repair ;;
+              esac
+            fi
             next=$(( iter_start + POLL_SECONDS ))
             now=$(date +%s)
             if [ "$next" -gt "$SOFT_END" ]; then next=$SOFT_END; fi
@@ -478,8 +563,10 @@ jobs:
         run: |
           if [ -d "$CACHE_DIR" ]; then
             # Shadow forecasts (quant SHADOW, shadow arms) are kept until their questions can resolve and be scored.
+            # QA5 N-03: a queued comment (explanations/*.md) is never pruned for age; only its repair retires it.
             find "$CACHE_DIR" -type f -mtime "+${CACHE_KEEP_DAYS}" \
-              -not -path "$CACHE_DIR/quant_shadow/*" -not -path "$CACHE_DIR/shadow_arms/*" -delete
+              -not -path "$CACHE_DIR/quant_shadow/*" -not -path "$CACHE_DIR/shadow_arms/*" \
+              -not -path "$CACHE_DIR/explanations/*.md" -delete
             find "$CACHE_DIR/quant_shadow" "$CACHE_DIR/shadow_arms" -type f -mtime "+${SHADOW_KEEP_DAYS}" -delete 2>/dev/null || true
           fi
 
@@ -489,15 +576,7 @@ jobs:
         timeout-minutes: 5
         env:
           FORECAST_CACHE_KEY: ${{ secrets.FORECAST_CACHE_KEY }}
-        run: |
-          rm -f .forecast_cache.tar.enc
-          if [ -z "$FORECAST_CACHE_KEY" ] || [ ! -d "$CACHE_DIR" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          tar -czf - "$CACHE_DIR" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
-            -pass env:FORECAST_CACHE_KEY -out .forecast_cache.tar.enc
-          echo "ready=true" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/cache_encrypt.sh
 
       - name: Save the private cache (encrypted blob only)
         if: always() && steps.encrypt.outputs.ready == 'true'
@@ -513,6 +592,8 @@ jobs:
     needs: loop
     if: always() && vars.FORECAST_LOOP_ENABLED == 'true' && needs.loop.outputs.dispatched != 'true' && needs.loop.outputs.healthy == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write # dispatch the successor run
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
@@ -532,6 +613,8 @@ jobs:
     needs: [loop, chain]
     if: always() && (needs.loop.result == 'failure' || needs.chain.result == 'failure')
     runs-on: ubuntu-latest
+    permissions:
+      issues: write # the alert issue
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}

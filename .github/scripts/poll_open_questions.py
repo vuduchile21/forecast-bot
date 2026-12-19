@@ -22,6 +22,7 @@ Read-only except ``repair-comments`` (one comment POST per missing comment) and 
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import sys
@@ -46,9 +47,32 @@ SAFE_MODE_AFTER_ATTEMPTS = 2  # attempts 1-2 normal; 3-4 safe mode
 ABANDON_AFTER_ATTEMPTS = 4  # after 4 failed attempts, stop spending and alert
 CLOSING_ALERT_S = 30 * 60
 VISIBILITY_HOLD_S = 20 * 60  # a post published here this recently is not re-forecast on an API lag
-# QA1-14: at most this many posts per bot run, soonest-closing first. 50 at once all started their per-question
-# budgets together behind 6 research slots, so the late ones were cut by soft deadlines and floored.
-RUN_BATCH_SIZE = 12
+
+
+def _constant_from_constants_py(name: str) -> int:
+    """An int constant read from ``metaculus_bot/constants.py`` without importing the package (stdlib only).
+
+    Fails SHUT: a missing file or name raises at import, so the poll exits non-zero rather than guessing.
+    """
+    path = Path(__file__).resolve().parents[2] / "metaculus_bot" / "constants.py"
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.AnnAssign):
+            target, expr = node.target, node.value
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target, expr = node.targets[0], node.value
+        else:
+            continue
+        if isinstance(target, ast.Name) and target.id == name and expr is not None:
+            value = ast.literal_eval(expr)
+            if isinstance(value, int) and value > 0:
+                return value
+    raise RuntimeError(f"{name} not found as a positive int literal in {path}")
+
+
+# QA1-14 / final-QA fix 2: at most this many posts per bot run, soonest-closing first, and that many is the
+# research semaphore's width (DEFAULT_MAX_CONCURRENT_RESEARCH, derived, never restated): a batch of 12 behind 6
+# slots left the back half waiting while its research window ran down, so it lost the gap-fill loop.
+RUN_BATCH_SIZE = _constant_from_constants_py("DEFAULT_MAX_CONCURRENT_RESEARCH")
 
 
 # ---------------------------------------------------------------------------
@@ -98,9 +122,24 @@ def post_state(post: Mapping[str, Any]) -> str:
     return FORECAST_PRESENT
 
 
-def post_close_time(post: Mapping[str, Any]) -> datetime | None:
-    times = [_parse_ts(q.get("scheduled_close_time")) for q in questions_on_post(post)]
-    times = [t for t in times if t is not None]
+def post_close_time(post: Mapping[str, Any], now: datetime | None = None) -> datetime | None:
+    """The close that bounds this post's next run.
+
+    QA5 N-06: with ``now``, only sub-questions still open and not yet forecast count, so a group with one closed
+    (or already forecast) sub and one open sub is ranked by the open one instead of looking closed.
+    """
+    subs = questions_on_post(post)
+    if now is not None:
+        eligible = [
+            t
+            for q in subs
+            if (t := _parse_ts(q.get("scheduled_close_time"))) is not None
+            and t > now
+            and bot_forecast_state(q) != FORECAST_PRESENT
+        ]
+        if eligible:
+            return min(eligible)
+    times = [t for q in subs if (t := _parse_ts(q.get("scheduled_close_time"))) is not None]
     if times:
         return min(times)
     return _parse_ts(post.get("scheduled_close_time"))
@@ -164,7 +203,7 @@ def plan_mode(
             plan["unknown"].append(pid)
             plan["unknown_alert"].append(pid)
             continue
-        close = post_close_time(post)
+        close = post_close_time(post, now)
         closes[pid] = close
         if close is not None and close <= now:
             continue  # closed between list and read; nothing to do
@@ -299,9 +338,13 @@ def _request(method: str, path: str, token: str, params: Mapping[str, Any] | Non
             last_error = exc
             if exc.code in (401, 403, 404):
                 raise
+            if method != "GET" and exc.code != 429:
+                raise  # QA1-15: a POST that may have landed is never retried here (a 429 stored nothing)
             time.sleep(min(30, 5 * (attempt + 1)) if exc.code == 429 else 2 * (attempt + 1))
         except (urllib.error.URLError, TimeoutError) as exc:
             last_error = exc
+            if method != "GET":
+                raise  # QA1-15: a timed-out POST may have been stored; never send it twice
             time.sleep(2 * (attempt + 1))
     assert last_error is not None
     raise last_error
@@ -430,6 +473,46 @@ def _load_queue(directory: Path) -> tuple[dict[QueueKey, Path], set[int]]:
     return saved, any_text
 
 
+def _reconcile_queued_off_plan(
+    token: str,
+    saved: Mapping[QueueKey, Path],
+    present: list[int],
+    present_questions: set[str],
+    groups: set[int],
+) -> None:
+    """QA5 N-03: read the forecast state of each queued post the poll did not report as forecast.
+
+    One GET per post. A read failure leaves the entry queued (unknown is never "absent" and never "present").
+    """
+    known = set(present) | {int(k.split("_", 1)[0]) for k in present_questions}
+    for pid in sorted({pid for pid, _qid in saved} - known):
+        try:
+            post = _request("GET", f"/posts/{pid}/", token) or {}
+        except Exception as exc:  # noqa: BLE001 - unknown: keep it queued, try again next poll
+            print(f"COMMENT_QUEUE_STATE_UNKNOWN: post={pid} error={type(exc).__name__}", file=sys.stderr)
+            continue
+        if is_group_post(post):
+            groups.add(pid)
+        for q in questions_on_post(post):
+            if bot_forecast_state(q) == FORECAST_PRESENT and q.get("id") is not None:
+                present_questions.add(f"{pid}_{int(q['id'])}")
+        if post_state(post) == FORECAST_PRESENT:
+            present.append(pid)
+        time.sleep(REQUEST_SPACING_S)
+
+
+def _load_queues(directory: Path, fallback_dir: str | None) -> tuple[dict[QueueKey, Path], set[int]]:
+    """QA5 N-04: the primary queue plus the publish wrapper's fallback directory (primary wins on a clash)."""
+    saved, any_text = _load_queue(directory)
+    fallback = Path(fallback_dir) if fallback_dir else None
+    if fallback is not None and fallback.is_dir():
+        more, more_text = _load_queue(fallback)
+        for key, path in more.items():
+            saved.setdefault(key, path)
+        any_text |= more_text
+    return saved, any_text
+
+
 def _plan_presence(plan: Mapping[str, Any]) -> tuple[list[int], set[str], set[int]]:
     present: list[int] = []
     present_questions: set[str] = set()
@@ -460,43 +543,131 @@ def repairs_needed(
     return todo
 
 
+# Final-QA fix 4: the comment for a published forecast whose explanation was never saved. Value-free on purpose:
+# the loop has no explanation to post, and a re-forecast to regenerate one would break one-forecast-per-question.
+ORPHAN_PLACEHOLDER = (
+    "This forecast was published by an automated forecasting bot. Its written explanation could not be saved "
+    "or recovered, so this note stands in for it. The forecast itself is unchanged."
+)
+
+
+def _rejected(exc: BaseException) -> bool:
+    """A 4xx answer: the server refused the comment, so nothing was stored and a later retry is safe."""
+    return isinstance(exc, urllib.error.HTTPError) and 400 <= exc.code < 500
+
+
+def _post_comment(token: str, pid: int, text: str) -> None:
+    _request(
+        "POST",
+        "/comments/create/",
+        token,
+        body={"on_post": pid, "text": text, "is_private": True, "included_forecast": True},
+    )
+
+
 def cmd_repair_comments(args: argparse.Namespace) -> int:
     token = os.environ.get(args.token_env, "")
     directory = Path(args.explanations_dir)
     if not token:
         return 0
     directory.mkdir(parents=True, exist_ok=True)
-    saved, any_text = _load_queue(directory)
+    saved, any_text = _load_queues(directory, getattr(args, "fallback_dir", None))
     present, present_questions, groups = _plan_presence(json.loads(Path(args.plan).read_text()))
+    # QA5 N-03: every queued entry is reconciled by its own post, whatever the open-question poll returned (a
+    # post that closed, or a mode whose poll failed, keeps its queued comment working).
+    _reconcile_queued_off_plan(token, saved, present, present_questions, groups)
     if not present and not present_questions:
         return 0
     own = fetch_own_comments(token, args.bot_user_id)
     orphans = forecast_without_comment(present, set(own), any_text)
+    failed = 0
     for pid in orphans:
         print(f"COMMENT_MISSING_NO_TEXT: post={pid}")
-    todo = repairs_needed(saved, own, set(present), present_questions, groups)
-    posted = 0
-    for (pid, qid), path in todo:
-        text = path.read_text()
+        # Final-QA fix 4: post a value-free placeholder comment ONCE, never a new prediction. The marker file is
+        # written first, so a crash after the POST cannot post it again (it counts as saved text from now on).
+        marker = directory / f"{pid}.orphan"
+        marker.write_text(ORPHAN_PLACEHOLDER)
         try:
-            _request(
-                "POST",
-                "/comments/create/",
-                token,
-                body={"on_post": pid, "text": text, "is_private": True, "included_forecast": True},
-            )
+            _post_comment(token, pid, ORPHAN_PLACEHOLDER)
         except Exception as exc:  # noqa: BLE001
+            failed += 1
+            marker.rename(marker.with_suffix(".orphan_failed"))
+            print(f"COMMENT_PLACEHOLDER_FAILED: post={pid} error={type(exc).__name__}", file=sys.stderr)
+            continue
+        print(f"COMMENT_PLACEHOLDER_POSTED: post={pid}")
+        time.sleep(REQUEST_SPACING_S)
+    todo = repairs_needed(saved, own, set(present), present_questions, groups)
+    for (pid, qid), path in todo:
+        try:
+            _post_comment(token, pid, path.read_text())
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            if not _rejected(exc):
+                # QA1-15: the POST may have been stored. Retire the file so the comment is never sent a third time
+                # (the publish wrapper's one in-run POST plus this one); the loop alerts on the failure.
+                path.rename(path.with_suffix(".repair_failed"))
             print(
                 f"COMMENT_REPAIR_FAILED: post={pid} question={qid} error={type(exc).__name__}: {exc}", file=sys.stderr
             )
             continue
         path.rename(path.with_suffix(".repaired"))
-        posted += 1
         print(f"COMMENT_REPAIRED: post={pid} question={qid}")
         time.sleep(REQUEST_SPACING_S)
-    if posted != len(todo):
+    if failed:
         return 4
     return 5 if orphans else 0
+
+
+def preflight_alerts(specs: Sequence[str], token: str, bot_user_id: int | None) -> list[tuple[str, str, str]]:
+    """Final-QA fix 6 and the user-id minor: checks made once at loop start, as alert lines (value-free).
+
+    A slug that 404s polls an empty tournament forever and looks like "nothing open". A METACULUS_BOT_USER_ID that
+    is not the token's own user makes the comment-repair pass read someone else's comments, so a lost comment is
+    never seen. Any other error says nothing here: the per-mode poll-health alert covers a dead API.
+    """
+    out: list[tuple[str, str, str]] = []
+    for spec in specs:
+        mode, slug = spec.split("=", 1)
+        try:
+            _request("GET", f"/projects/tournaments/{urllib.parse.quote(slug, safe='')}/", token)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                out.append(
+                    (
+                        f"tournament-slug-404-{mode}",
+                        f"tournament-slug-404-{mode}-{slug}",
+                        f"The {mode} tournament slug '{slug}' returns 404 from Metaculus, so the loop polls a "
+                        "tournament that does not exist and forecasts nothing. Fix the repo variable.",
+                    )
+                )
+        except Exception:  # noqa: BLE001, S110 - a dead API is the poll-health alert's job
+            pass
+    if bot_user_id is not None:
+        try:
+            me = _request("GET", "/users/me", token) or {}
+        except Exception:  # noqa: BLE001
+            me = {}
+        actual = me.get("id") if isinstance(me, dict) else None
+        if actual is not None and int(actual) != bot_user_id:
+            out.append(
+                (
+                    "bot-user-id-mismatch",
+                    f"bot-user-id-mismatch-{bot_user_id}-{actual}",
+                    f"vars.METACULUS_BOT_USER_ID is {bot_user_id} but the token belongs to user {actual}: the "
+                    "comment-repair pass reads the wrong user's comments, so a lost comment is never re-posted or "
+                    "reported. Set the variable to the token's user id.",
+                )
+            )
+    return out
+
+
+def cmd_preflight(args: argparse.Namespace) -> int:
+    token = os.environ.get(args.token_env, "")
+    if not token:
+        return 0
+    for cond, key, msg in preflight_alerts(args.mode, token, args.bot_user_id):
+        print(f"{cond}\t{key}\t{msg}")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -517,8 +688,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.add_argument("--plan", required=True)
     r.add_argument("--explanations-dir", required=True)
     r.add_argument("--bot-user-id", type=int, required=True)
+    r.add_argument("--fallback-dir", default=None, help="the publish wrapper's fallback comment directory")
     r.add_argument("--token-env", default="METACULUS_TOKEN")
     r.set_defaults(func=cmd_repair_comments)
+    f = sub.add_parser("preflight")
+    f.add_argument("--mode", action="append", required=True, help="mode=slug")
+    f.add_argument("--bot-user-id", type=int, default=None)
+    f.add_argument("--token-env", default="METACULUS_TOKEN")
+    f.set_defaults(func=cmd_preflight)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

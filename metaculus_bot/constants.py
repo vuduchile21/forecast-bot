@@ -857,6 +857,8 @@ FORECAST_SAFE_MODE_ENV: str = "FORECAST_SAFE_MODE"
 # Where the publish wrapper saves each comment before posting it (the comment-retry queue). The workflow
 # persists this directory with actions/cache, never as a public artifact (chair decision 3).
 FORECAST_EXPLANATIONS_DIR_ENV: str = "FORECAST_EXPLANATIONS_DIR"
+# QA5 N-04: a second directory (another filesystem, e.g. $RUNNER_TEMP) tried when the primary write fails.
+FORECAST_EXPLANATIONS_FALLBACK_DIR_ENV: str = "FORECAST_EXPLANATIONS_FALLBACK_DIR"
 # Private per-run cache root (quant SHADOW forecasts, private run logs); also actions/cache only.
 FORECAST_CACHE_DIR_ENV: str = "FORECAST_CACHE_DIR"
 # Run-level cap on questions per process. Raised from nostream's 10: FLOOR and QUANT_ONLY are cheap, and the
@@ -887,6 +889,9 @@ GOV_QUESTIONS_PER_DAY_ENV: str = "GOV_QUESTIONS_PER_DAY"
 GOV_QUANT_SHARE_ENV: str = "GOV_QUANT_SHARE"  # expected share of questions answered by quant override
 GOV_DEFAULT_SEASON_BUDGET_USD: float = 100.0
 GOV_DEFAULT_QUESTIONS_PER_DAY: float = 7.1  # seasonal: 850 questions over ~120 days
+# MiniBench: ~60 questions per two-week round. The governor paces ONE calendar, so with MiniBench enabled on the
+# same donated key the forecast loop defaults GOV_QUESTIONS_PER_DAY to the sum (final-QA Section B).
+GOV_MINIBENCH_QUESTIONS_PER_DAY: float = 4.3
 GOV_FLOOR_RESERVE_PER_Q_USD: float = 0.005
 GOV_FLOOR_RESERVE_BASE_USD: float = 2.0
 GOV_SAFETY_MARGIN_USD: float = 3.0  # covers the limit_remaining settlement lag (~40% trailing)
