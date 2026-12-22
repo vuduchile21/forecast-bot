@@ -16,7 +16,6 @@ is the single retry layer on each path. See `metaculus_bot/publish_hardening.py`
 """
 
 import asyncio
-import concurrent.futures
 import functools
 import time
 from datetime import datetime, timedelta
@@ -245,10 +244,9 @@ async def test_tight_budget_under_stacking_forces_fallback_mean(monkeypatch, moc
 # ---------------------------------------------------------------------------
 
 
-def test_publish_hardening_retries_on_timeout_and_succeeds(monkeypatch):
-    """First call times out, retry succeeds: net effect is success, one warning."""
+def test_publish_hardening_waits_for_a_timed_out_post_instead_of_resending(monkeypatch):
+    """QA6 M1: the first POST times out caller-side but is still running; it is waited for, never sent twice."""
 
-    # Reset sentinel + use small budgets.
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_TIMEOUT", 0.05)
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_RETRIES", 1)
     # QA5 N-02: an ambiguous forecast failure is retried only after the read-back says nothing landed.
@@ -259,21 +257,20 @@ def test_publish_hardening_retries_on_timeout_and_succeeds(monkeypatch):
     def fake_post(*args, **kwargs):
         n_calls["n"] += 1
         if n_calls["n"] == 1:
-            time.sleep(0.5)  # exceeds 0.05s timeout
+            time.sleep(0.5)  # exceeds 0.05s timeout, then succeeds
         return
 
     wrapped = publish_hardening._wrap_with_timeout_retry("fake", fake_post)
-    # Should succeed on retry (returns None).
     assert wrapped("dummy") is None
-    assert n_calls["n"] == 2  # 1 attempt timed out, 1 retry succeeded
+    assert n_calls["n"] == 1, "the timed-out POST landed on its worker; no second POST"
 
 
 def test_publish_hardening_gives_up_after_retry_exhausted(monkeypatch):
-    """Both attempts time out: outermost call raises TimeoutError."""
+    """QA6 M1: a POST still running past the orphan bound leaves the state unknown, and nothing more is sent."""
 
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_TIMEOUT", 0.05)
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_RETRIES", 1)
-    # QA5 N-02: an ambiguous forecast failure is retried only after the read-back says nothing landed.
+    monkeypatch.setattr(publish_hardening, "FORECAST_ORPHAN_WAIT_S", 0.1)
     monkeypatch.setattr(publish_hardening, "_own_forecast_state", lambda *_a: False)
 
     n_calls = {"n": 0}
@@ -284,9 +281,9 @@ def test_publish_hardening_gives_up_after_retry_exhausted(monkeypatch):
         return
 
     wrapped = publish_hardening._wrap_with_timeout_retry("fake", fake_post)
-    with pytest.raises(concurrent.futures.TimeoutError):
+    with pytest.raises(publish_hardening.ForecastStateUnknownError):
         wrapped("dummy")
-    assert n_calls["n"] == 2  # initial + 1 retry
+    assert n_calls["n"] == 1
 
 
 def test_publish_hardening_retries_on_request_exception(monkeypatch):

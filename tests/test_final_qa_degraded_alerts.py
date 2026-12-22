@@ -41,11 +41,14 @@ class TestScanRun:
         assert _conds(alerts) == ["gov-credit-exhausted"]
         assert alerts[0][1] == "gov-credit-exhausted-20270110", "one comment per condition per day"
 
-    def test_the_prior_posted_alerts_with_its_questions(self) -> None:
+    def test_the_prior_posted_alerts_with_a_count_only(self) -> None:
+        """QA6 m2: the public issue never names a question that got the (public) fixed prior."""
         lines = [P + "FLOOR_PRIOR_POSTED: question=7 reason=x", P + "FLOOR_PRIOR_POSTED: question=5 reason=y"]
         alerts = scan_run(lines, "tournament", floor_threshold=2, now=NOW)
         assert _conds(alerts) == ["floor-prior-posted"]
-        assert alerts[0][1] == "floor-prior-5,7"
+        _cond, key, msg = alerts[0]
+        assert "2 question(s)" in msg
+        assert not any(i in key + msg for i in ("=5", "=7", " 5,", "5,7"))
 
     @pytest.mark.parametrize(("n", "alerted"), [(2, False), (3, True)])
     def test_floor_forecasts_alert_only_above_the_threshold(self, n: int, alerted: bool) -> None:
@@ -106,8 +109,9 @@ def test_the_cli_prints_tab_separated_lines(tmp_path: Path, capsys: pytest.Captu
     log = tmp_path / "run.log"
     log.write_text(P + "FLOOR_PRIOR_POSTED: question=7 reason=x\n")
     assert alerts_main(["scan-run", "--log", str(log), "--mode", "tournament"]) == 0
-    cond, key, msg = capsys.readouterr().out.strip().split("\t")
-    assert (cond, key) == ("floor-prior-posted", "floor-prior-7")
+    cond, _key, msg = capsys.readouterr().out.strip().split("\t")
+    assert cond == "floor-prior-posted"
+    assert "7" not in msg
     assert msg
 
 

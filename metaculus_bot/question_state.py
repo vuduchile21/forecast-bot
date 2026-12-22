@@ -89,3 +89,29 @@ def record(question_id: int | None, post_id: int | None, state: str) -> None:
             )
             raise QuestionStateError(f"question {question_id}: state {state} not saved ({type(exc).__name__})") from exc
     logger.info("QUESTION_STATE: question=%s post=%s state=%s", question_id, post_id, state)
+
+
+def record_reached(question_id: int | None, post_id: int | None) -> None:
+    """QA6 M2: the bot reached this question (its pipeline started), so this run counts as one attempt on it.
+
+    The loop counts attempts from here, not at launch: a run that crashes at startup never reaches a question and
+    never moves it toward safe mode or abandonment. The poll expires counts older than its window. Best effort: a
+    failed write is logged, never raised (the write-ahead before any POST still fails closed).
+    """
+    path = state_path()
+    if path is None or question_id is None:
+        return
+    with _LOCK:
+        try:
+            data = _load(path)
+            entry = data["questions"].setdefault(str(question_id), {})
+            entry["attempts"] = int(entry.get("attempts", 0)) + 1
+            entry["attempted_at"] = time.time()
+            entry.setdefault("post", post_id)
+            entry.setdefault("state", NOT_ATTEMPTED)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+            tmp.replace(path)
+        except (OSError, ValueError) as exc:
+            logger.error("QUESTION_ATTEMPT_WRITE_FAILED: question=%s error=%s", question_id, type(exc).__name__)

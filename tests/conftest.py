@@ -196,6 +196,16 @@ def _block_network_egress(request: pytest.FixtureRequest, monkeypatch: pytest.Mo
 
     monkeypatch.setattr(socket.socket, "connect", guarded_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
+    # QA6 m9: a proxy on loopback (a sandbox or corporate agent) is an allowed connect, and it would then dial the
+    # real host for the test: the guard saw only 127.0.0.1. Without proxy variables every client connects
+    # directly, so a real host is refused here. Subprocesses inherit the cleaned environment too.
+    for name in _PROXY_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
+_PROXY_ENV: tuple[str, ...] = tuple(
+    v for n in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "WS_PROXY", "WSS_PROXY") for v in (n, n.lower())
+)
 
 
 # ---------------------------------------------------------------------------

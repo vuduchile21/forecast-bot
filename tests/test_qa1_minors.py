@@ -38,8 +38,10 @@ def test_qa1_19_a_capped_key_without_limit_remaining_uses_its_own_cap() -> None:
     assert gov.remaining_usd() == 10.0
 
 
-def test_qa1_19_an_uncapped_key_still_uses_the_season_budget() -> None:
-    gov = _governor(None, limit=None, usage=30.0)
+def test_qa1_19_an_uncapped_key_still_uses_the_season_budget(tmp_path: Path) -> None:
+    # QA6 B1: the budget counts this season's usage: $30 at the season's start, $60 now.
+    _governor(None, limit=None, usage=30.0, baseline_path=tmp_path / "b.json")
+    gov = _governor(None, limit=None, usage=60.0, baseline_path=tmp_path / "b.json")
     assert gov.remaining_usd() == 70.0
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from metaculus_bot.question_state import record_reached
 from tests.fake_metaculus import FakeMetaculus, poll
 from tests.fake_metaculus import fake_metaculus as fake_metaculus  # fixture re-export
 from tests.loop_bash_harness import REPO
@@ -49,9 +50,12 @@ def _poll(root: Path) -> dict:
     return json.loads(out.read_text())["modes"]["tournament"]
 
 
-def _attempt(root: Path) -> None:
+def _attempt(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The loop launches the run (mark-attempted), and the bot reaches the question (QA6 M2: that is the count)."""
     state = str(root / ".forecast_cache/question_state.json")
     assert poll.main(["mark-attempted", "--state", state, "--plan", str(root / "plan.json"), "--ids", str(POST)]) == 0
+    monkeypatch.setenv("FORECAST_QUESTION_STATE_PATH", state)
+    record_reached(QID, POST)
 
 
 @pytest.fixture
@@ -66,15 +70,15 @@ def root(tmp_path: Path, fake_metaculus: FakeMetaculus) -> Path:
     return tmp_path
 
 
-def test_attempts_survive_the_job_boundary(root: Path) -> None:
+def test_attempts_survive_the_job_boundary(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _poll(root)["normal"] == [POST]
-    _attempt(root)
-    _attempt(root)
+    _attempt(root, monkeypatch)
+    _attempt(root, monkeypatch)
     _job_boundary(root)
     plan = _poll(root)
     assert plan["safe_mode"] == [POST], "two attempts in the last job: this job runs it in safe mode"
-    _attempt(root)
-    _attempt(root)
+    _attempt(root, monkeypatch)
+    _attempt(root, monkeypatch)
     _job_boundary(root)
     plan = _poll(root)
     assert plan["abandoned"] == [POST]

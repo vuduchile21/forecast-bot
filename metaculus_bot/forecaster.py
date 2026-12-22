@@ -124,6 +124,7 @@ from metaculus_bot.quant.forecaster import QuantDefer, QuantEligibility, QuantFo
 from metaculus_bot.quant.guards import m3_scale_guard
 from metaculus_bot.quant.shadow import save_shadow
 from metaculus_bot.question_platform import question_platform
+from metaculus_bot.question_state import record_reached as record_question_reached
 from metaculus_bot.research.agentic import python_tool
 from metaculus_bot.research.agentic.dispatch import format_tool_content, parse_arguments
 from metaculus_bot.research.agentic.llm import call_role
@@ -919,6 +920,8 @@ class TemplateForecaster(CompactLoggingForecastBot):
             self._late_stage.pop(qid, None)
             self._late_research.pop(qid, None)
         forget_publish_stage(question)
+        # QA6 M2: the loop counts an attempt only once the bot has reached the question (never on a startup crash).
+        record_question_reached(qid, getattr(question, "id_of_post", None))
         # QA5 N-13: every model call made for this question (its tasks inherit the context) is charged to it.
         spend_token = current_question.set(qid)
         try:

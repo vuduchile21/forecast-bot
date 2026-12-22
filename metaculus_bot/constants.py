@@ -893,6 +893,11 @@ GOV_SEASON_BUDGET_ENV: str = "GOV_SEASON_BUDGET_USD"  # only read when the key h
 # QA5 N-13: a hard season ceiling. remaining = min(the key's limit_remaining, SEASON_MAX_SPEND - spent), where spent is
 # the key's usage at the run's balance read plus this run's billed usage since. Unset = GOV_SEASON_BUDGET_USD.
 SEASON_MAX_SPEND_ENV: str = "SEASON_MAX_SPEND"
+# QA6 B1: SEASON_MAX_SPEND and GOV_SEASON_BUDGET_USD count spend from the key's usage at the season's start, never
+# from its lifetime usage. The baseline is recorded on the season's first balance read, keyed by the season slug and a
+# key fingerprint, in this file under FORECAST_CACHE_DIR (the encrypted cache); SEASON_USAGE_BASELINE overrides it.
+SEASON_USAGE_BASELINE_ENV: str = "SEASON_USAGE_BASELINE"
+SEASON_USAGE_BASELINE_FILE: str = "season_usage_baseline.json"
 # QA5 N-13: no question may bill more than this (USD); checked at the shared transport before every model call.
 QUESTION_MAX_SPEND_ENV: str = "QUESTION_MAX_SPEND_USD"
 QUESTION_MAX_SPEND_DEFAULT_USD: float = 3.0

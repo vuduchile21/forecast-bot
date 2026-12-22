@@ -22,7 +22,7 @@ SCRIPT = REPO / ".github/scripts/poll_open_questions.py"
 def _whoami(fake: FakeMetaculus, expect: str = "") -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "METACULUS_API_BASE": fake.base, "METACULUS_TOKEN": "t"}
     return subprocess.run(
-        ["python3", str(SCRIPT), "whoami", "--expect", expect],
+        ["python3", str(SCRIPT), "whoami", "--expect", expect, "--retry-budget", "0"],
         env=env,
         capture_output=True,
         text=True,
@@ -39,14 +39,17 @@ def test_the_id_comes_from_users_me(fake_metaculus: FakeMetaculus) -> None:
 
 
 @pytest.mark.parametrize(
-    ("me", "expect"),
-    [(None, ""), ({"username": "no id"}, ""), ({"id": 999}, "316812")],
+    ("me", "expect", "rc"),
+    [(None, "", 7), ({"username": "no id"}, "", 6), ({"id": 999}, "316812", 6)],
     ids=["users-me-500", "no-id", "mismatch"],
 )
-def test_missing_or_mismatched_fails_closed(fake_metaculus: FakeMetaculus, me: dict | None, expect: str) -> None:
+def test_missing_or_mismatched_fails_closed(
+    fake_metaculus: FakeMetaculus, me: dict | None, expect: str, rc: int
+) -> None:
+    """No id is printed either way; QA6 M3: a 5xx is transient (7), a verdict on the token is definitive (6)."""
     fake_metaculus.me = me
     r = _whoami(fake_metaculus, expect)
-    assert r.returncode == 6
+    assert r.returncode == rc
     assert r.stdout == ""
     assert "BOT_ID_ERROR" in r.stderr
 
@@ -54,12 +57,12 @@ def test_missing_or_mismatched_fails_closed(fake_metaculus: FakeMetaculus, me: d
 def test_a_configured_id_never_replaces_an_unreadable_one(fake_metaculus: FakeMetaculus) -> None:
     fake_metaculus.me = None
     with pytest.raises(poll.BotIdError):
-        poll.resolve_bot_user_id("t", 316812)
+        poll.resolve_bot_user_id("t", 316812, retry_budget_s=0)
 
 
 def _startup_block() -> str:
     script = loop_script()
-    start = script.index("if ! BOT_USER_ID=")
+    start = script.index("whoami_rc=0")
     end = script.index("\n", script.index('echo "LOOP: bot user id'))
     return script[start:end]
 
@@ -73,7 +76,13 @@ def _run_startup(tmp_path: Path, fake: FakeMetaculus, configured: str) -> tuple[
         tmp_path,
         body,
         functions=("alert",),
-        env={"METACULUS_API_BASE": fake.base, "METACULUS_TOKEN": "t", "METACULUS_BOT_USER_ID": configured},
+        env={
+            "METACULUS_API_BASE": fake.base,
+            "METACULUS_TOKEN": "t",
+            "METACULUS_BOT_USER_ID": configured,
+            "CACHE_DIR": str(tmp_path / "cache"),
+            "WHOAMI_RETRY_BUDGET_S": "0",
+        },
     )
     rc = int(out.strip().splitlines()[-1].removeprefix("rc="))
     return rc, out

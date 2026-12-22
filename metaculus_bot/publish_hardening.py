@@ -357,8 +357,13 @@ class ForecastStateUnknownError(RuntimeError):
     """QA5 N-02: a forecast POST failed ambiguously and the bot's own forecast could not be read back."""
 
 
-# Seconds to let a possibly-landed forecast become visible before reading it back (QA5 N-02).
-FORECAST_RECONCILE_WAIT_S: float = 3.0
+# Seconds between read-backs of a possibly-landed forecast (QA5 N-02). QA6 M1: the read-back polls
+# FORECAST_RECONCILE_READS times (about 48 s in all), because a slow backend can commit well after the client gave up.
+FORECAST_RECONCILE_WAIT_S: float = 8.0
+FORECAST_RECONCILE_READS: int = 6
+# QA6 M1: after a caller-side timeout the POST is still running on its worker; never send another while it may land.
+# Wait this long for it to finish; if it is still running, the state stays unknown and the poll reconciles later.
+FORECAST_ORPHAN_WAIT_S: float = 60.0
 
 
 def _ambiguous(exc: BaseException) -> bool:
@@ -428,22 +433,107 @@ def _record_terminal_failure(publish_kind: PublishKind, scope: Any, last_exc: Ba
     )
 
 
-def _reconcile_before_retry(args: tuple[Any, ...]) -> bool | None:
-    """QA5 N-02: the last POST may have been stored. Read the bot's own forecast back before any further POST.
+class _OrphanRejected(Exception):
+    """The timed-out POST finished on its worker with a definitive (4xx) answer: it stored nothing."""
 
-    True: it landed (state accepted, nothing more is posted). False: absent, retry. None: unreadable, post nothing.
+    def __init__(self, cause: BaseException) -> None:
+        super().__init__(repr(cause))
+        self.cause = cause
+
+
+def _settle_orphan(orphan: concurrent.futures.Future[Any] | None) -> bool | None:
+    """QA6 M1: wait for a timed-out POST's worker before anything else is sent.
+
+    True: it finished with a 2xx (landed). None: still running after the bound, or no orphan to wait for.
+    False: it failed ambiguously (read back next). Raises _OrphanRejected on a definitive 4xx.
+    """
+    if orphan is None:
+        return False
+    try:
+        orphan.result(timeout=FORECAST_ORPHAN_WAIT_S)
+    except concurrent.futures.TimeoutError:
+        return None
+    except Exception as exc:  # HARNESS-SCAN-EXEMPT-broad-except: the orphan's own failure is classified, not raised
+        if not _ambiguous(exc):
+            raise _OrphanRejected(exc) from exc
+        return False
+    return True
+
+
+def _reconcile_before_retry(args: tuple[Any, ...], orphan: concurrent.futures.Future[Any] | None = None) -> bool | None:
+    """QA5 N-02 / QA6 M1: the last POST may have been stored. Settle it before any further POST.
+
+    First the timed-out worker, if any, is waited for (FORECAST_ORPHAN_WAIT_S): a 2xx there means it landed, and a
+    worker still running means unknown. Then the bot's own forecast is read back FORECAST_RECONCILE_READS times,
+    FORECAST_RECONCILE_WAIT_S apart. True: it landed (state accepted, nothing more is posted). False: every read
+    showed it absent, so one retry may go. None: unknown, nothing more is posted; the poll reconciles it later.
     """
     scope = _PUBLISH_SCOPE.get()
     post_id = scope.post_id if scope is not None else None
     question_id = scope.question_id if scope is not None else None
-    time.sleep(FORECAST_RECONCILE_WAIT_S)
-    state = _own_forecast_state(args[0] if args else None, post_id, question_id)
-    if state is True:
-        logger.warning("FORECAST_RECONCILED: post=%s question=%s landed=true", post_id, question_id)
+    settled = _settle_orphan(orphan)
+    if settled is None and orphan is not None:
+        logger.error(
+            "FORECAST_STATE_UNKNOWN: post=%s question=%s; the timed-out POST is still running, not posting again",
+            post_id,
+            question_id,
+        )
+        return None
+    if settled is True:
+        logger.warning("FORECAST_RECONCILED: post=%s question=%s landed=true via=worker", post_id, question_id)
         _note_state(scope, ACCEPTED)
-    elif state is None:
+        return True
+    unreadable = False
+    for _ in range(max(1, FORECAST_RECONCILE_READS)):
+        time.sleep(FORECAST_RECONCILE_WAIT_S)
+        state = _own_forecast_state(args[0] if args else None, post_id, question_id)
+        if state is True:
+            logger.warning("FORECAST_RECONCILED: post=%s question=%s landed=true", post_id, question_id)
+            _note_state(scope, ACCEPTED)
+            return True
+        if state is None:
+            unreadable = True
+    if unreadable:
         logger.error("FORECAST_STATE_UNKNOWN: post=%s question=%s; not posting again", post_id, question_id)
-    return state
+        return None
+    return False
+
+
+_RETRY_GO, _RETRY_RETURN, _RETRY_STOP = "go", "return", "stop"
+
+
+def _settle_before_retry(
+    publish_kind: str,
+    method_name: str,
+    args: tuple[Any, ...],
+    *,
+    orphan: concurrent.futures.Future[Any] | None,
+    last_exc: BaseException,
+) -> tuple[str, Any, BaseException]:
+    """QA5 N-02 / QA6 M1: what may happen before attempt N > 1: go (send again), return (it landed), stop.
+
+    A forecast after an ambiguous failure is reconciled (worker, then polled read-back). A comment POST whose worker
+    timed out is waited for: landed returns its result, still running stops. A definitive 4xx from the orphan stops.
+    """
+    try:
+        if publish_kind == "forecasts":
+            if not _ambiguous(last_exc):
+                return _RETRY_GO, None, last_exc
+            verdict = _reconcile_before_retry(args, orphan)
+            if verdict is True:
+                return _RETRY_RETURN, None, last_exc
+            if verdict is None:
+                unknown = ForecastStateUnknownError(f"{method_name}: forecast state unknown after {last_exc!r}")
+                return _RETRY_STOP, None, unknown
+            return _RETRY_GO, None, last_exc
+        if orphan is None:
+            return _RETRY_GO, None, last_exc
+        settled = _settle_orphan(orphan)
+        if settled is True:
+            return _RETRY_RETURN, orphan.result(), last_exc
+        return (_RETRY_STOP if settled is None else _RETRY_GO), None, last_exc
+    except _OrphanRejected as rejected:
+        return _RETRY_STOP, None, rejected.cause
 
 
 def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> Callable[..., Any]:
@@ -470,14 +560,17 @@ def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> 
 
         last_exc: BaseException = RuntimeError(f"PUBLISH_HARDENING: {method_name} loop exited without running")
         scope_now = _write_ahead_unknown(publish_kind)
+        orphan: concurrent.futures.Future[Any] | None = None
         for attempt in range(1, attempts + 1):
-            if attempt > 1 and publish_kind == "forecasts" and _ambiguous(last_exc):
-                verdict = _reconcile_before_retry(args)
-                if verdict is True:
+            if attempt > 1:
+                action, value, last_exc = _settle_before_retry(
+                    publish_kind, method_name, args, orphan=orphan, last_exc=last_exc
+                )
+                orphan = None
+                if action == _RETRY_RETURN:
                     RUN_STATUS.record_publish_success(publish_kind)
-                    return None
-                if verdict is None:
-                    last_exc = ForecastStateUnknownError(f"{method_name}: forecast state unknown after {last_exc!r}")
+                    return value
+                if action == _RETRY_STOP:
                     break
             future = executor.submit(original, *args, **kwargs)
             try:
@@ -487,7 +580,7 @@ def _wrap_with_timeout_retry(method_name: str, original: Callable[..., Any]) -> 
                 return result
             except concurrent.futures.TimeoutError as exc:
                 last_exc = exc
-                future.cancel()
+                orphan = future  # QA6 M1: cancel() cannot stop a running POST; it is settled before any retry
                 logger.warning(
                     "PUBLISH_HARDENING: %s attempt %d/%d timed out after %ds",
                     method_name,

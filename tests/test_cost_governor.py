@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -42,6 +43,7 @@ def _governor(
     usage: float | None = None,
     fetch_error: bool = False,
     clock: Clock | None = None,
+    baseline_path: Path | None = None,
 ) -> CostGovernor:
     clock = clock or Clock(NOW)
     end = (clock.now + timedelta(days=days_left)).date()
@@ -56,6 +58,7 @@ def _governor(
         api_key="sk-test",
         fetcher=fetcher,
         clock=clock,
+        baseline_path=baseline_path,
     )
     gov.refresh_balance()
     return gov
@@ -93,8 +96,10 @@ class TestAllowanceMath:
         plan = gov.plan_for(make_mock_binary_question())
         assert gov.spendable_usd() == pytest.approx(spendable - plan.est_cost_usd + _reserve_release(gov), abs=1e-9)
 
-    def test_uncapped_key_uses_budget_minus_usage(self) -> None:
-        gov = _governor(None, limit=None, usage=30.0)
+    def test_uncapped_key_uses_budget_minus_season_usage(self, tmp_path: Path) -> None:
+        # QA6 B1: $30 of usage at the season's start, $30 more since: the budget paces the $30 spent this season.
+        _governor(None, limit=None, usage=30.0, baseline_path=tmp_path / "b.json")  # first run records 30
+        gov = _governor(None, limit=None, usage=60.0, baseline_path=tmp_path / "b.json")
         assert gov.remaining_usd() == pytest.approx(70.0)
         assert gov.balance_known
 

@@ -5,9 +5,10 @@
     tier       = richest tier whose estimated cost fits the allowance (step up needs 1.15x headroom)
 
 ``remaining_usd`` is read LIVE from OpenRouter's ``GET /api/v1/key`` (``limit_remaining``) once per
-run (chair decision 2: no spend log in the repo). An uncapped key (``limit`` null) falls back to
-``GOV_SEASON_BUDGET_USD - usage``. A failed read never blocks the run: the governor pro-rates the
-season budget by the calendar and caps the tier at LEAN until a real reading arrives.
+run (chair decision 2: no spend log in the repo). An uncapped key (``limit`` null) is paced by
+``GOV_SEASON_BUDGET_USD - season spend``, where season spend is usage less the season-start baseline (QA6 B1),
+and that budget only paces: it never refuses a call. A failed read never blocks the run: the governor
+pro-rates the season budget by the calendar and caps the tier at LEAN until a real reading arrives.
 
 Remaining questions come from the season calendar (``GOV_SEASON_END``, ``GOV_QUESTIONS_PER_DAY``)
 and the number of open, unforecast questions this run actually sees, whichever is larger.
@@ -24,12 +25,15 @@ ever skips a question.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -37,6 +41,7 @@ from forecasting_tools import GeneralLlm, MetaculusQuestion, MultipleChoiceQuest
 from forecasting_tools.data_models.questions import DateQuestion, DiscreteQuestion
 
 from metaculus_bot.constants import (
+    FORECAST_CACHE_DIR_ENV,
     GOV_BALANCE_TIMEOUT_S,
     GOV_DEFAULT_QUESTIONS_PER_DAY,
     GOV_DEFAULT_SEASON_BUDGET_USD,
@@ -52,6 +57,8 @@ from metaculus_bot.constants import (
     OAI_ANTH_OPENROUTER_KEY_ENV,
     OPENROUTER_KEY_URL,
     SEASON_MAX_SPEND_ENV,
+    SEASON_USAGE_BASELINE_ENV,
+    SEASON_USAGE_BASELINE_FILE,
     TOURNAMENT_END_DATE,
     TOURNAMENT_ID,
 )
@@ -131,6 +138,9 @@ class GovernorConfig:
     # QA5 N-13: the hard season ceiling in the key's own usage dollars (SEASON_MAX_SPEND). None = unset: the key's
     # limit alone caps a capped key, and GOV_SEASON_BUDGET_USD - usage an uncapped one (the pre-N-13 rule).
     season_max_spend_usd: float | None = None
+    # QA6 B1: the key's usage at the season's start, set by SEASON_USAGE_BASELINE (None = read the recorded one).
+    season_usage_baseline_usd: float | None = None
+    season_slug: str = TOURNAMENT_ID
 
     @classmethod
     def from_env(cls) -> GovernorConfig:
@@ -143,6 +153,8 @@ class GovernorConfig:
             season_status=status,
             season_budget_usd=_env_float(GOV_SEASON_BUDGET_ENV, GOV_DEFAULT_SEASON_BUDGET_USD),
             season_max_spend_usd=_env_opt_float(SEASON_MAX_SPEND_ENV),
+            season_usage_baseline_usd=_env_baseline(),
+            season_slug=TOURNAMENT_ID,
             questions_per_day=_env_float(GOV_QUESTIONS_PER_DAY_ENV, GOV_DEFAULT_QUESTIONS_PER_DAY),
             quant_share=min(0.95, max(0.0, _env_float(GOV_QUANT_SHARE_ENV, 0.0))),
         )
@@ -158,6 +170,29 @@ def _env_opt_float(name: str) -> float | None:
     except ValueError:
         logger.error("GOV_CONFIG: %s=%r is not a number; treating the ceiling as 0 (no paid call)", name, raw)
         return 0.0
+
+
+def _env_baseline() -> float | None:
+    """SEASON_USAGE_BASELINE: a number, else None (a bad value is ignored loudly, never read as 0 = lifetime)."""
+    raw = os.getenv(SEASON_USAGE_BASELINE_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.error("GOV_CONFIG: %s=%r is not a number; ignoring it", SEASON_USAGE_BASELINE_ENV, raw)
+        return None
+    return value if value >= 0 else None
+
+
+def key_fingerprint(api_key: str) -> str:
+    """A short, one-way tag for the key: the baseline follows the key, and a rotated key starts a new one."""
+    return hashlib.sha256(api_key.encode()).hexdigest()[:16]
+
+
+def default_baseline_path() -> Path | None:
+    raw = os.getenv(FORECAST_CACHE_DIR_ENV, "").strip()
+    return Path(raw) / SEASON_USAGE_BASELINE_FILE if raw else None
 
 
 def _env_float(name: str, default: float) -> float:
@@ -193,8 +228,12 @@ class CostGovernor:
         api_key: str | None = None,
         fetcher: BalanceFetcher | None = None,
         clock: Callable[[], datetime] | None = None,
+        baseline_path: Path | None = None,
     ) -> None:
         self.config = config
+        self._baseline_path = baseline_path if baseline_path is not None else default_baseline_path()
+        self.season_baseline_usd: float | None = None  # QA6 B1: the key's usage at the season's start
+        self.baseline_source: str = "unknown"
         self._api_key = api_key
         self._fetcher = fetcher or default_balance_fetcher
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -234,11 +273,18 @@ class CostGovernor:
                 self.reading = BalanceReading(ok=False, read_at=now, error=type(exc).__name__)
         self._committed_usd = 0.0
         self.actual_since_read_usd = 0.0
+        self._resolve_baseline()
         if self.season_end_stale:
             logger.error(
                 "GOV_STALE_SEASON_END: status=%s; pacing over a full %d-day season and capping the tier at LEAN",
                 self.season_status,
                 int(self.config.season_days),
+            )
+        if self.baseline_alert_needed():
+            logger.error(
+                "GOV_SEASON_BASELINE_UNKNOWN: reason=%s; season spend cannot be measured, calls are allowed "
+                "(the key's own limit is the only hard ceiling). Set SEASON_USAGE_BASELINE",
+                "no_store" if self._baseline_path is None else "no_record",
             )
         logger.info(
             "GOV_BALANCE: ok=%s limit=%s remaining=%s usage=%s error=%s",
@@ -250,38 +296,129 @@ class CostGovernor:
         )
         return self.reading
 
-    def remaining_usd(self) -> float:
-        """Credits left for the season, before reserves and in-run commitments.
+    # -- QA6 B1: the season-start usage baseline ------------------------------------------------
 
-        QA5 N-13: a hard ceiling, min(the key's own remaining, SEASON_MAX_SPEND - spent), where spent is the key's
-        usage at the balance read plus the billed usage the transport has seen since. Both legs drop by the in-run
-        billed usage, so the ceiling holds within the run too.
-        """
+    def _baseline_key(self) -> str | None:
+        if not self._api_key:
+            return None
+        return f"{self.config.season_slug}|{key_fingerprint(self._api_key)}"
+
+    def _resolve_baseline(self) -> None:
+        """The override, else the recorded baseline for (season slug, key), else record this read as the start."""
+        if self.config.season_usage_baseline_usd is not None:
+            self.season_baseline_usd, self.baseline_source = self.config.season_usage_baseline_usd, "env"
+            return
+        key = self._baseline_key()
+        path = self._baseline_path
+        if key is None or path is None:
+            self.season_baseline_usd, self.baseline_source = None, "unknown"
+            return
+        store: dict[str, Any] = {}
+        try:
+            loaded = json.loads(path.read_text())
+            if isinstance(loaded, dict):
+                store = loaded
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as exc:
+            # An unreadable store is never re-recorded over: that would move the baseline up to today's usage.
+            logger.error("GOV_SEASON_BASELINE_UNKNOWN: reason=store_unreadable error=%s", type(exc).__name__)
+            self.season_baseline_usd, self.baseline_source = None, "unknown"
+            return
+        recorded = _opt_float((store.get(key) or {}).get("usage") if isinstance(store.get(key), dict) else None)
+        if recorded is not None:
+            self.season_baseline_usd, self.baseline_source = recorded, "recorded"
+            return
+        r = self.reading
+        if not (r.ok and r.usage is not None):
+            self.season_baseline_usd, self.baseline_source = None, "unknown"
+            return
+        store[key] = {"usage": r.usage, "recorded_at": (r.read_at or self._clock()).isoformat()}
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(store, indent=1, sort_keys=True))
+            tmp.replace(path)
+        except OSError as exc:
+            logger.error(
+                "GOV_SEASON_BASELINE_UNSAVED: error=%s; using this read as the start for this run only",
+                type(exc).__name__,
+            )
+        self.season_baseline_usd, self.baseline_source = r.usage, "first_read"
+        logger.info("GOV_SEASON_BASELINE_RECORDED: slug=%s", self.config.season_slug)
+
+    def season_spent_usd(self) -> float | None:
+        """Spend since the season's start (usage - baseline, plus this run's billed usage); None if unknown."""
+        r = self.reading
+        if self.season_baseline_usd is None or not (r.ok and r.usage is not None):
+            return None
+        return max(0.0, r.usage - self.season_baseline_usd) + self.actual_since_read_usd
+
+    def _key_leg(self) -> float | None:
         r = self.reading
         actual = self.actual_since_read_usd
-        legs: list[float] = []
         if r.ok and r.limit_remaining is not None:
-            legs.append(r.limit_remaining - actual)
-        elif r.ok and r.limit is not None and r.usage is not None:
-            # QA1-19: a capped key without limit_remaining: the key's own cap.
-            legs.append(r.limit - r.usage - actual)
+            return r.limit_remaining - actual
+        if r.ok and r.limit is not None and r.usage is not None:
+            return r.limit - r.usage - actual  # QA1-19: a capped key without limit_remaining
+        return None
+
+    def hard_remaining_usd(self) -> float | None:
+        """QA6 B1 / m6: the hard ceiling, from real readings only; None = no hard ceiling is known.
+
+        min(the key's own remaining, SEASON_MAX_SPEND - season spend). Season spend is measured from the season-start
+        baseline, never from lifetime usage. Without a baseline, SEASON_MAX_SPEND cannot be measured: the key's own
+        limit (if any) is the only hard leg, and the run alerts. A failed balance read sets no hard ceiling.
+        """
+        legs: list[float] = []
+        key_leg = self._key_leg()
+        if key_leg is not None:
+            legs.append(key_leg)
         cap = self.config.season_max_spend_usd
-        if r.ok and r.usage is not None and (cap is not None or not legs):
-            legs.append((cap if cap is not None else self.config.season_budget_usd) - r.usage - actual)
-        if legs:
-            return max(0.0, min(legs))
-        # No reading: pro-rate the season budget by the calendar (conservative; tier capped at LEAN).
-        share = min(1.0, self._pacing_days() / max(1.0, self.config.season_days))
-        budget = self.config.season_budget_usd if cap is None else min(self.config.season_budget_usd, cap)
-        return max(0.0, budget * share - actual)
+        spent = self.season_spent_usd()
+        if cap is not None and spent is not None:
+            legs.append(cap - spent)
+        return max(0.0, min(legs)) if legs else None
+
+    def remaining_usd(self) -> float:
+        """Credits left for the season, before reserves and in-run commitments: what the PACING divides.
+
+        The hard ceiling (hard_remaining_usd) when there is one, and GOV_SEASON_BUDGET_USD less the season's spend
+        (pacing only, QA6 B1). With no reading the budget is pro-rated by the calendar (tier capped at LEAN).
+        """
+        legs: list[float] = []
+        hard = self.hard_remaining_usd()
+        if hard is not None:
+            legs.append(hard)
+        r = self.reading
+        if r.ok:
+            if self._key_leg() is None:  # an uncapped key: the budget paces it
+                spent = self.season_spent_usd()
+                legs.append(
+                    self.config.season_budget_usd - (spent if spent is not None else self.actual_since_read_usd)
+                )
+        else:
+            share = min(1.0, self._pacing_days() / max(1.0, self.config.season_days))
+            cap = self.config.season_max_spend_usd
+            budget = self.config.season_budget_usd if cap is None else min(self.config.season_budget_usd, cap)
+            legs.append(budget * share - self.actual_since_read_usd)
+        return max(0.0, min(legs))
 
     def record_actual_usage(self, usd: float) -> None:
         """QA5 N-13: billed usage off one model response (the shared transport calls this)."""
         self.actual_since_read_usd += max(0.0, usd)
 
     def season_cap_reached(self) -> bool:
-        """The hard ceiling: nothing at all is left under min(key remaining, SEASON_MAX_SPEND - spent)."""
-        return self.remaining_usd() <= 0.0
+        """The hard ceiling: nothing at all is left under min(key remaining, SEASON_MAX_SPEND - season spend).
+
+        QA6 B1: only a real hard leg refuses. The GOV_SEASON_BUDGET pacing leg and the no-reading pro-rate never do.
+        """
+        hard = self.hard_remaining_usd()
+        return hard is not None and hard <= 0.0
+
+    def baseline_alert_needed(self) -> bool:
+        """A ceiling or budget is set but season spend cannot be measured: spending is allowed, and the run alerts."""
+        return self.reading.ok and self.season_baseline_usd is None
 
     @property
     def balance_known(self) -> bool:

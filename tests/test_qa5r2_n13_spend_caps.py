@@ -75,7 +75,10 @@ async def test_the_cap_is_per_question(
 
 def _governor(*, limit_remaining: float | None, usage: float, cap: float | None) -> CostGovernor:
     now = datetime(2027, 2, 1, tzinfo=UTC)
-    config = GovernorConfig(season_end=(now + timedelta(days=60)).date(), season_max_spend_usd=cap)
+    # QA6 B1: a key with no usage before this season (baseline 0), so lifetime usage equals season usage here.
+    config = GovernorConfig(
+        season_end=(now + timedelta(days=60)).date(), season_max_spend_usd=cap, season_usage_baseline_usd=0.0
+    )
     gov = CostGovernor(
         config,
         api_key="k",

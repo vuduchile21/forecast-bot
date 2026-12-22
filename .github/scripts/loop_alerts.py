@@ -41,6 +41,7 @@ _FLOOR_RE = re.compile(rf"FLOOR_FORECAST: question=({_ID}) reason=")
 _CREDIT_FLOOR_RE = re.compile(r"CREDIT_FLOOR_BREACH: key=donated ")
 _UNKNOWN_RE = re.compile(rf"FORECAST_STATE_UNKNOWN: post=({_ID}) ")
 _PERSIST_RE = re.compile(rf"COMMENT_PERSIST_FAILED: post=({_ID}) ")
+_BASELINE_RE = re.compile(r"GOV_SEASON_BASELINE_UNKNOWN: reason=(\w+)")
 _LATE_RE = re.compile(rf"NEVER_SKIP_LATE: post=(\d+) question={_ID} stage=[a-z_]+ error=\w+ action=([a-z_]+)")
 
 _NO_REFORECAST = "Do not forecast these posts again: each question takes one forecast."
@@ -54,7 +55,7 @@ def _ids(values: Iterable[str]) -> list[str]:
     return sorted({v for v in values if v != "None"}, key=int)
 
 
-def _late_alerts(lines: Sequence[str], mode: str) -> list[Alert]:
+def _late_alerts(lines: Sequence[str], mode: str, now: datetime) -> list[Alert]:
     """QA1-17's layer: the message says what was posted, per the action each post's LAST line names."""
     final: dict[str, str] = {}
     for line in lines:
@@ -78,12 +79,21 @@ def _late_alerts(lines: Sequence[str], mode: str) -> list[Alert]:
     for action in sorted(by_action):
         posts = ",".join(sorted(by_action[action], key=int))
         what = texts.get(action, f"the late layer reported action={action}")
+        if action == "prior":
+            # QA6 m2: the prior's value is public, so these posts are counted, never named, in public.
+            key, who, where = (
+                f"never-skip-late-prior-{_day(now)}-{len(by_action[action])}",
+                (f"{len(by_action[action])} post(s)"),
+                "the private log",
+            )
+        else:
+            key, who, where = f"never-skip-late-{action}-{posts}", f"Posts {posts}", "the console"
         out.append(
             (
                 "never-skip-late",
-                f"never-skip-late-{action}-{posts}",
-                f"Posts {posts} ({mode}): a step after the ensemble finished failed (aggregation, comment build or "
-                f"final validation); {what} (NEVER_SKIP_LATE action={action} in the console). Check the private "
+                key,
+                f"{who} ({mode}): a step after the ensemble finished failed (aggregation, comment build or "
+                f"final validation); {what} (NEVER_SKIP_LATE action={action} in {where}). Check the private "
                 f"log and fix the bug. {_NO_REFORECAST}",
             )
         )
@@ -106,12 +116,14 @@ def scan_run(lines: Sequence[str], mode: str, *, floor_threshold: int, now: date
         )
     priors = _ids(m.group(1) for line in lines if (m := _PRIOR_RE.search(line)))
     if priors:
+        # QA6 m2: the prior is fixed in public code, so the public issue carries a count, never the ids.
         out.append(
             (
                 "floor-prior-posted",
-                f"floor-prior-{','.join(priors)}",
-                f"Questions {','.join(priors)} ({mode}) got the fixed fallback forecast (the prior), not a model "
-                f"forecast (FLOOR_PRIOR_POSTED in the console). Check the private log for why. {_NO_REFORECAST}",
+                f"floor-prior-{_day(now)}-{len(priors)}",
+                f"{len(priors)} question(s) ({mode}) got the fixed fallback forecast (the prior), not a model "
+                f"forecast. The ids are in the private log only (FLOOR_PRIOR_POSTED). Check it for why. "
+                f"{_NO_REFORECAST}",
             )
         )
     floors = _ids(m.group(1) for line in lines if (m := _FLOOR_RE.search(line)))
@@ -132,6 +144,18 @@ def scan_run(lines: Sequence[str], mode: str, *, floor_threshold: int, now: date
                 f"credit-floor-{_day(now)}",
                 "The donated OpenRouter balance is below its early-warning floor (CREDIT_FLOOR_BREACH in the private "
                 "log). Ask Metaculus for a top-up before it runs dry.",
+            )
+        )
+    baseline = sorted({m.group(1) for line in lines if (m := _BASELINE_RE.search(line))})
+    if baseline:
+        out.append(
+            (
+                "gov-season-baseline-unknown",
+                f"gov-season-baseline-unknown-{_day(now)}",
+                f"The cost governor could not find the season-start usage baseline of the donated key ({mode}, "
+                f"reason={','.join(baseline)}), so season spend cannot be measured. Calls are allowed and only the "
+                "key's own limit is a hard ceiling (GOV_SEASON_BASELINE_UNKNOWN in the private log). Set "
+                "vars.SEASON_USAGE_BASELINE to the key's usage at the season's start.",
             )
         )
     unknown = _ids(m.group(1) for line in lines if (m := _UNKNOWN_RE.search(line)))
@@ -156,7 +180,7 @@ def scan_run(lines: Sequence[str], mode: str, *, floor_threshold: int, now: date
                 "loop's retry ledger tries again; check the runner's disk (COMMENT_PERSIST_FAILED).",
             )
         )
-    out.extend(_late_alerts(lines, mode))
+    out.extend(_late_alerts(lines, mode, now))
     return out
 
 

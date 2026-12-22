@@ -90,6 +90,8 @@ jobs:
       COST_GOVERNOR_ENABLED: "true"
       GOV_SEASON_END: ${{ vars.SEASON_END_DATE }}
       GOV_SEASON_BUDGET_USD: ${{ vars.GOV_SEASON_BUDGET_USD || '100' }}
+      # QA6 B1: the donated key's usage at the season's start. Unset = the bot records it on the season's first run.
+      SEASON_USAGE_BASELINE: ${{ vars.SEASON_USAGE_BASELINE }}
       # The governor paces one calendar: seasonal 7.1/day, plus MiniBench's 4.3/day when it shares the key
       # (GOV_DEFAULT_QUESTIONS_PER_DAY + GOV_MINIBENCH_QUESTIONS_PER_DAY). vars.GOV_QUESTIONS_PER_DAY overrides.
       GOV_QUESTIONS_PER_DAY: ${{ vars.GOV_QUESTIONS_PER_DAY || (vars.MINIBENCH_ENABLED == 'true' && '11.4' || '7.1') }}
@@ -394,6 +396,8 @@ jobs:
             log="$CACHE_DIR/logs/run_${GITHUB_RUN_ID}_${bot_runs}_${mode}_$(date -u +%Y%m%dT%H%M%SZ).log"
             echo "LOOP: ${mode} run ${bot_runs} posts=${ids} safe_mode=${safe} cap=${cap}s"
             # The bot's output is forecast-bearing: it goes to the private log only (chair decision 3).
+            # QA6 m4: the comment fallback dir is inside the encrypted cache, on the same disk as the primary; it
+            # covers a broken primary directory, not a full disk (that still fails closed: no forecast POST).
             FORECAST_EXPLANATIONS_FALLBACK_DIR="$CACHE_DIR/explanations_fallback" \
             FORECAST_SAFE_MODE="$safe" \
             FORECAST_QUESTION_STATE_PATH="$QSTATE" \
@@ -438,14 +442,24 @@ jobs:
               if [ "$(jq -r --arg m "$mode" '(.modes[$m].deferred_to_next_poll // []) | length' "$PLAN")" -gt 0 ]; then
                 more_waiting=true
               fi
-              for pid in $(jq -r --arg m "$mode" '.modes[$m].abandoned[]' "$PLAN"); do
-                alert "abandoned-${pid}" "Post ${pid} (${mode}) failed 4 forecast attempts; the loop stopped spending on it. It has no forecast from the bot and will score 0 unless the cause is fixed before close."
-              done
+              if [ "$(jq -r --arg m "$mode" '.modes[$m].listing_truncated // false' "$PLAN")" = "true" ]; then
+                alert "listing-truncated-${mode}-$(date -u +%Y%m%d)" "The ${mode} open-post listing filled every page the poll reads (QA6 m5: POLL_LISTING_TRUNCATED), so open posts past the last page were not seen. Raise MAX_PAGES in poll_open_questions.py." listing-truncated
+              fi
+              # QA6 M2: one alert listing every abandoned post and question id. Counts expire after the poll's
+              # ATTEMPT_WINDOW_S (6 h), so a still-open question is re-armed automatically once the burst is over.
+              abandoned_posts=$(jq -r --arg m "$mode" '(.modes[$m].abandoned // []) | map(tostring) | join(",")' "$PLAN")
+              if [ -n "$abandoned_posts" ]; then
+                abandoned_qs=$(jq -r --arg m "$mode" '(.modes[$m].abandoned_questions // []) | map(tostring) | join(",")' "$PLAN")
+                alert "abandoned-${abandoned_posts}-$(date -u +%Y%m%d)" "Posts ${abandoned_posts} (questions ${abandoned_qs}; ${mode}) failed 4 forecast attempts that reached the question within 6 hours; the loop stopped spending on them. They have no forecast from the bot. If still open 6 hours after their last attempt they are re-armed and tried again; fix the cause before then." abandoned
+              fi
               for pid in $(jq -r --arg m "$mode" '(.modes[$m].unknown_alert // [])[]' "$PLAN"); do
                 alert "unknown-${pid}" "Post ${pid} (${mode}): the bot's forecast state could not be established (my_forecasts missing, or an unknown publish outcome whose history could not be read), so the loop will not forecast it (fail-shut). Check the token and the API."
               done
               for pid in $(jq -r --arg m "$mode" '.modes[$m].closing_soon_unforecast[]' "$PLAN"); do
                 alert "closing-${pid}" "Post ${pid} (${mode}) closes within 30 minutes and has no forecast from the bot."
+              done
+              for pid in $(jq -r --arg m "$mode" '(.modes[$m].closing_soon_held // [])[]' "$PLAN"); do
+                alert "closing-held-${pid}" "Post ${pid} (${mode}) closes within 30 minutes and is held: a forecast POST may have landed but is not visible yet, so the loop will not post again (QA6 m1). Check the post by hand."
               done
               if [ -n "$batch" ]; then
                 last_run=$(cat "$CACHE_DIR/last_run_${mode}" 2>/dev/null || echo 0)
@@ -488,7 +502,18 @@ jobs:
           # QA1-07 / QA5 N-21: the bot's user id is DERIVED from /users/me with the run's own token, and the run fails
           # closed without it: no id (or a configured vars.METACULUS_BOT_USER_ID that is not the token's user) means
           # no forecast this run, and an alert. The comment-repair pass and the in-run comment check use this id.
-          if ! BOT_USER_ID=$(python3 .github/scripts/poll_open_questions.py whoami --expect "${METACULUS_BOT_USER_ID:-}"); then
+          # QA6 M3: whoami retries a 5xx / timeout with backoff (~2.5 min) and exits 7 if it stays transient; an id
+          # verified earlier for the same token (in the encrypted cache) stands in. Only a definitive answer (a 4xx
+          # such as 401/403, no id, a mismatch: exit 6) fails closed for good; a transient one hands over to a successor.
+          whoami_rc=0
+          BOT_USER_ID=$(python3 .github/scripts/poll_open_questions.py whoami --expect "${METACULUS_BOT_USER_ID:-}" \
+            --cache "$CACHE_DIR/bot_user_id.json" --retry-budget "${WHOAMI_RETRY_BUDGET_S:-150}") || whoami_rc=$?
+          if [ "$whoami_rc" -eq 7 ]; then
+            alert "bot-user-id-transient-$(date -u +%Y%m%d%H)" "/users/me could not be read (5xx or timeout) for the retry window and no id was verified earlier for this token (BOT_ID_ERROR in the console). This job made NO forecasts; a successor was dispatched to try again." bot-user-id-transient
+            dispatch_successor
+            echo "healthy=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          elif [ "$whoami_rc" -ne 0 ]; then
             alert "bot-user-id-unverified-$(date -u +%Y%m%d)" "The bot's user id could not be derived from /users/me, or vars.METACULUS_BOT_USER_ID does not match the token's user (BOT_ID_ERROR in the console). The loop made NO forecasts this run. Check METACULUS_TOKEN and the variable." bot-user-id
             echo "healthy=false" >> "$GITHUB_OUTPUT"
             exit 1
@@ -597,9 +622,10 @@ jobs:
           if [ -d "$CACHE_DIR" ]; then
             # Shadow forecasts (quant SHADOW, shadow arms) are kept until their questions can resolve and be scored.
             # QA5 N-03: a queued comment (explanations/*.md) is never pruned for age; only its repair retires it.
+            # QA6 B1: the season-start usage baseline is written once per season, so it is never pruned for age.
             find "$CACHE_DIR" -type f -mtime "+${CACHE_KEEP_DAYS}" \
               -not -path "$CACHE_DIR/quant_shadow/*" -not -path "$CACHE_DIR/shadow_arms/*" \
-              -not -path "$CACHE_DIR/explanations/*.md" -delete
+              -not -path "$CACHE_DIR/explanations/*.md" -not -name season_usage_baseline.json -delete
             find "$CACHE_DIR/quant_shadow" "$CACHE_DIR/shadow_arms" -type f -mtime "+${SHADOW_KEEP_DAYS}" -delete 2>/dev/null || true
           fi
 

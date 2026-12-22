@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import sys
@@ -45,6 +46,9 @@ RETRIES = 3
 FORECAST_PRESENT, FORECAST_ABSENT, FORECAST_UNKNOWN = "present", "absent", "unknown"
 SAFE_MODE_AFTER_ATTEMPTS = 2  # attempts 1-2 normal; 3-4 safe mode
 ABANDON_AFTER_ATTEMPTS = 4  # after 4 failed attempts, stop spending and alert
+# QA6 M2: a question's attempt count expires this long after its last attempt, so a burst of failures (an outage, a
+# bug fixed since) re-arms the question instead of abandoning it for the season.
+ATTEMPT_WINDOW_S = 6 * 3600
 CLOSING_ALERT_S = 30 * 60
 VISIBILITY_HOLD_S = 20 * 60  # an "unknown" younger than this is held even when its own history reads absent
 
@@ -248,9 +252,25 @@ def question_runnable(
 
 def _attempts(ledger: Mapping[str, int], st: Mapping[str, Mapping[str, Any]], pid: int, qids: Sequence[int]) -> int:
     """QA5 N-18: attempts are counted per QUESTION in the cached state file, so they survive the job boundary; the
-    legacy per-post ledger (tests, a hand run) still counts, whichever is higher."""
+    legacy per-post ledger (tests, a hand run) still counts, whichever is higher. QA6 M2: the bot writes the count
+    when it reaches the question, so a run that crashed at startup adds nothing; expired counts are re-armed first."""
     per_question = [int((st.get(str(q)) or {}).get("attempts", 0)) for q in qids]
     return max([int(ledger.get(str(pid), 0)), *per_question])
+
+
+def _rearm_expired(
+    st: dict[str, dict[str, Any]], updates: dict[str, dict[str, Any]], qids: Sequence[int], now: float
+) -> None:
+    """QA6 M2: a count whose last attempt is older than ATTEMPT_WINDOW_S is reset, and an abandoned mark cleared."""
+    for q in qids:
+        entry = st.get(str(q)) or {}
+        if int(entry.get("attempts", 0)) <= 0:
+            continue
+        last = float(entry.get("attempted_at") or entry.get("updated") or 0.0)
+        if now - last > ATTEMPT_WINDOW_S:
+            fresh = {k: v for k, v in entry.items() if k != "terminal"}
+            fresh.update({"attempts": 0, "rearmed_at": now})
+            st[str(q)] = updates[str(q)] = fresh
 
 
 def _mark_terminal(
@@ -303,9 +323,11 @@ def plan_mode(
         "normal": [],
         "safe_mode": [],
         "abandoned": [],
+        "abandoned_questions": [],
         "unknown": [],
         "forecast_present": [],
         "closing_soon_unforecast": [],
+        "closing_soon_held": [],
         "unknown_alert": [],
         "group_posts": [],
         "forecast_present_questions": [],
@@ -324,9 +346,11 @@ def plan_mode(
         runnable_qids = [
             int(q["id"]) for q, v in zip(questions_on_post(post), verdicts, strict=True) if v == "runnable"
         ]
+        _rearm_expired(st, updates, runnable_qids, now_epoch)
         bucket = _bucket(verdicts, _attempts(ledger, st, pid, runnable_qids))
         if bucket == "abandoned":
             _mark_terminal(st, updates, pid, runnable_qids, now_epoch)
+            plan["abandoned_questions"].extend(runnable_qids)
         if runnable_qids:
             post_questions[str(pid)] = runnable_qids
         if bucket == "unknown":
@@ -334,6 +358,8 @@ def plan_mode(
         soon = close is not None and (close - now).total_seconds() <= CLOSING_ALERT_S
         if soon and bucket != "unknown" and "runnable" in verdicts:
             plan["closing_soon_unforecast"].append(pid)
+        if soon and bucket == "awaiting_visibility":
+            plan["closing_soon_held"].append(pid)  # QA6 m1: held (possibly landed) and closing: never silent
         plan[bucket].append(pid)
     for key in plan:
         plan[key].sort()
@@ -462,6 +488,12 @@ def missing_comment_posts(
 # ---------------------------------------------------------------------------
 
 
+def _pause_before_retry(attempt: int, seconds: float) -> None:
+    """QA6 m7: sleep between attempts only; never after the final one (it only delayed the failure)."""
+    if attempt < RETRIES - 1:
+        time.sleep(seconds)
+
+
 def _request(method: str, path: str, token: str, params: Mapping[str, Any] | None = None, body: Any = None) -> Any:
     url = f"{API_BASE}{path}"
     if params:
@@ -483,12 +515,12 @@ def _request(method: str, path: str, token: str, params: Mapping[str, Any] | Non
                 raise
             if method != "GET":
                 raise  # QA1-15 / QA5 N-17: a POST is never retried here; _post_comment checks before its own retry
-            time.sleep(min(30, 5 * (attempt + 1)) if exc.code == 429 else 2 * (attempt + 1))
+            _pause_before_retry(attempt, min(30, 5 * (attempt + 1)) if exc.code == 429 else 2 * (attempt + 1))
         except (urllib.error.URLError, TimeoutError) as exc:
             last_error = exc
             if method != "GET":
                 raise  # QA1-15: a timed-out POST may have been stored; never send it twice
-            time.sleep(2 * (attempt + 1))
+            _pause_before_retry(attempt, 2 * (attempt + 1))
     assert last_error is not None
     raise last_error
 
@@ -580,7 +612,11 @@ def cmd_poll(args: argparse.Namespace) -> int:
         if plan["state_updates"]:
             states.update(plan["state_updates"])
             save_states(state_file, states)
-        out["modes"][mode] = {"slug": slug, "open_posts": len(posts), **plan}
+        # QA6 m5: the listing stops at MAX_PAGES full pages; a full last page means posts past it were not seen.
+        truncated = len(posts) >= MAX_PAGES * PAGE_SIZE
+        if truncated:
+            print(f"POLL_LISTING_TRUNCATED: mode={mode} slug={slug} open>={len(posts)}", file=sys.stderr)
+        out["modes"][mode] = {"slug": slug, "open_posts": len(posts), "listing_truncated": truncated, **plan}
         print(
             f"POLL: mode={mode} slug={slug} open={len(posts)} normal={len(plan['normal'])} "
             f"safe={len(plan['safe_mode'])} batch={len(plan['next_batch'])} deferred={len(plan['deferred_to_next_poll'])} "
@@ -592,8 +628,9 @@ def cmd_poll(args: argparse.Namespace) -> int:
 
 
 def cmd_mark_attempted(args: argparse.Namespace) -> int:
-    """Count one attempt for each launched post: per QUESTION in the cached state file (QA5 N-18) when --state and
-    --plan are given, else per post in the legacy ledger. A state file that cannot be read or written fails it."""
+    """Record each launched post: per QUESTION in the cached state file (QA5 N-18) when --state and --plan are given
+    (the launch time only; QA6 M2: the bot counts the attempt when it reaches the question), else one attempt per
+    post in the legacy ledger. A state file that cannot be read or written fails it."""
     ids = [raw.strip() for raw in args.ids.split(",") if raw.strip()]
     if getattr(args, "state", None) and getattr(args, "plan", None):
         state_file = Path(args.state)
@@ -609,9 +646,10 @@ def cmd_mark_attempted(args: argparse.Namespace) -> int:
             if not qids:
                 raise SystemExit(f"mark-attempted: post {pid} has no runnable question in the plan")
             for qid in qids:
+                # QA6 M2: the launch is recorded (and the file proven writable) here; the attempt itself is counted
+                # by the bot when it reaches the question (metaculus_bot.question_state.record_reached).
                 entry = states.setdefault(str(qid), {"post": int(pid), "state": ST_NOT_ATTEMPTED})
-                entry["attempts"] = int(entry.get("attempts", 0)) + 1
-                entry["attempted_at"] = now_epoch
+                entry["launched_at"] = now_epoch
         save_states(state_file, states)
         return 0
     path = Path(args.ledger)
@@ -756,6 +794,55 @@ def _post_comment(
             return
 
 
+# QA6 m3: a comment whose repair failed ambiguously is re-checked this long after, and posted one last time only if the
+# bot's own comment listing then shows it absent (so a stored-but-unanswered POST is never duplicated).
+REPAIR_RECHECK_S = 6 * 3600
+
+
+def _recheck_failed_repairs(
+    token: str,
+    dirs: Sequence[Path],
+    own: Mapping[int, Sequence[str]],
+    groups: set[int],
+    bot_user_id: int | None,
+    now: float,
+) -> int:
+    """QA6 m3: settle each ``.repair_failed`` file older than REPAIR_RECHECK_S. Returns the number that failed again."""
+    failed = 0
+    for directory in dirs:
+        for path in sorted(directory.glob("*.repair_failed")) if directory.is_dir() else []:
+            key = parse_queue_name(path.name)
+            if key is None or now - path.stat().st_mtime < REPAIR_RECHECK_S:
+                continue
+            pid, qid = key
+            text = path.read_text()
+            if comment_already_present(qid, text, own.get(pid, []), group=pid in groups):
+                path.rename(path.with_suffix(".confirmed"))
+                print(f"COMMENT_REPAIR_RECHECK: post={pid} question={qid} result=present")
+                continue
+            final = path.with_suffix(".repair_final")
+            path.rename(final)  # renamed first: a crash after the POST can never send it again
+            try:
+                _post_comment(token, pid, text, question_id=qid, group=pid in groups, bot_user_id=bot_user_id)
+            except Exception as exc:  # noqa: BLE001
+                failed += 1
+                final.rename(final.with_suffix(".repair_final_failed"))
+                print(
+                    f"COMMENT_REPAIR_RECHECK: post={pid} question={qid} result=failed error={type(exc).__name__}",
+                    file=sys.stderr,
+                )
+                continue
+            final.rename(final.with_suffix(".repaired"))
+            print(f"COMMENT_REPAIR_RECHECK: post={pid} question={qid} result=reposted")
+            time.sleep(REQUEST_SPACING_S)
+    return failed
+
+
+def _queue_dirs(args: argparse.Namespace) -> list[Path]:
+    fallback = getattr(args, "fallback_dir", None)
+    return [Path(args.explanations_dir)] + ([Path(fallback)] if fallback else [])
+
+
 def cmd_repair_comments(args: argparse.Namespace) -> int:
     token = os.environ.get(args.token_env, "")
     directory = Path(args.explanations_dir)
@@ -767,7 +854,8 @@ def cmd_repair_comments(args: argparse.Namespace) -> int:
     # QA5 N-03: every queued entry is reconciled by its own post, whatever the open-question poll returned (a
     # post that closed, or a mode whose poll failed, keeps its queued comment working).
     _reconcile_queued_off_plan(token, saved, present, present_questions, groups)
-    if not present and not present_questions:
+    pending_recheck = any(d.is_dir() and any(d.glob("*.repair_failed")) for d in _queue_dirs(args))
+    if not present and not present_questions and not pending_recheck:
         return 0
     own = fetch_own_comments(token, args.bot_user_id)
     orphans = questions_without_comment(present_questions, present, own, any_text, groups)
@@ -790,6 +878,7 @@ def cmd_repair_comments(args: argparse.Namespace) -> int:
             continue
         print(f"COMMENT_PLACEHOLDER_POSTED: post={pid} question={qid}")
         time.sleep(REQUEST_SPACING_S)
+    failed += _recheck_failed_repairs(token, _queue_dirs(args), own, groups, args.bot_user_id, time.time())
     todo = repairs_needed(saved, own, set(present), present_questions, groups)
     for (pid, qid), path in todo:
         try:
@@ -889,37 +978,120 @@ class BotIdError(RuntimeError):
     """QA5 N-21: the bot's own user id could not be established; the loop must not forecast."""
 
 
-def resolve_bot_user_id(token: str, configured: int | None) -> int:
-    """The bot's user id, derived from ``/users/me`` with the run's own token (fail closed).
+class BotIdTransientError(BotIdError):
+    """QA6 M3: ``/users/me`` could not be read (5xx, timeout, transport error): not a verdict on the token."""
 
-    Raises BotIdError when ``/users/me`` cannot be read or carries no id, and when a configured
-    ``METACULUS_BOT_USER_ID`` disagrees with it. Never falls back to the configured value: a wrong id makes the
-    comment-repair pass read another user's comments, so a lost comment would never be seen.
-    """
+
+# QA6 M3: how long whoami keeps retrying a transient failure, with backoff, before it gives up for this job.
+WHOAMI_RETRY_BUDGET_S = 150.0
+WHOAMI_FIRST_DELAY_S = 5.0
+WHOAMI_MAX_DELAY_S = 40.0
+
+
+def token_fingerprint(token: str) -> str:
+    """A one-way tag for the token: a cached id is reused only for the token it was verified with."""
+    return hashlib.sha256(token.encode()).hexdigest()[:16]
+
+
+def _whoami_once(token: str) -> int:
     try:
         me = _request("GET", "/users/me", token)
-    except Exception as exc:  # every failure is "unknown", and unknown fails closed
-        raise BotIdError(f"/users/me unreadable: {type(exc).__name__}") from exc
+    except urllib.error.HTTPError as exc:
+        if 400 <= exc.code < 500 and exc.code != 429:
+            raise BotIdError(f"/users/me refused the token: HTTP {exc.code}") from exc
+        raise BotIdTransientError(f"/users/me unreadable: HTTP {exc.code}") from exc
+    except Exception as exc:  # timeouts, transport errors, a body that is not JSON: unknown, never a verdict
+        raise BotIdTransientError(f"/users/me unreadable: {type(exc).__name__}") from exc
     actual = me.get("id") if isinstance(me, dict) else None
     if not isinstance(actual, int) or isinstance(actual, bool) or actual <= 0:
         raise BotIdError("/users/me returned no user id")
+    return actual
+
+
+def resolve_bot_user_id(
+    token: str,
+    configured: int | None,
+    *,
+    retry_budget_s: float = WHOAMI_RETRY_BUDGET_S,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> int:
+    """The bot's user id, derived from ``/users/me`` with the run's own token (fail closed on a verdict).
+
+    Raises BotIdError on a definitive answer: a 4xx (401/403: the token is refused), a 200 with no id, or a
+    configured ``METACULUS_BOT_USER_ID`` that disagrees. QA6 M3: a 5xx, a 429, a timeout or a transport error is
+    retried with backoff for ``retry_budget_s`` and then raises BotIdTransientError. Never falls back to the
+    configured value: a wrong id makes the comment-repair pass read another user's comments.
+    """
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    start = clock()
+    delay = WHOAMI_FIRST_DELAY_S
+    while True:
+        try:
+            actual = _whoami_once(token)
+            break
+        except BotIdTransientError as exc:
+            if clock() - start + delay > retry_budget_s:
+                raise
+            print(f"BOT_ID_RETRY: {exc}; retrying in {delay:.0f}s", file=sys.stderr)
+            sleep(delay)
+            delay = min(delay * 2, WHOAMI_MAX_DELAY_S)
     if configured is not None and configured != actual:
         raise BotIdError(f"configured id {configured} is not the token's user {actual}")
     return actual
 
 
+def _load_id_cache(path: Path | None) -> dict[str, Any]:
+    if path is None or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def cmd_whoami(args: argparse.Namespace) -> int:
-    """Print the bot's user id (stdout, the id only) or exit 6 with the reason on stderr."""
+    """Print the bot's user id (stdout, the id only). Exit 6 on a definitive failure, 7 on a transient one.
+
+    QA6 M3: with ``--cache`` (the encrypted cache), an id verified earlier for the SAME token fingerprint stands in
+    for a transient failure, so a short Metaculus blip does not stop the loop. A definitive failure never uses it.
+    """
     token = os.environ.get(args.token_env, "")
     if not token:
         print(f"BOT_ID_ERROR: {args.token_env} is empty", file=sys.stderr)
         return 6
     configured = int(args.expect) if args.expect else None
+    cache = Path(args.cache) if getattr(args, "cache", None) else None
+    fp = token_fingerprint(token)
     try:
-        print(resolve_bot_user_id(token, configured))
+        actual = resolve_bot_user_id(token, configured, retry_budget_s=float(args.retry_budget))
+    except BotIdTransientError as exc:
+        cached = _load_id_cache(cache).get(fp)
+        if isinstance(cached, int) and not isinstance(cached, bool) and cached > 0:
+            if configured is not None and configured != cached:
+                print(f"BOT_ID_ERROR: configured id {configured} is not the cached id for this token", file=sys.stderr)
+                return 6
+            print(f"BOT_ID_CACHED: {exc}; using the id verified earlier for this token", file=sys.stderr)
+            print(cached)
+            return 0
+        print(f"BOT_ID_ERROR: {exc} (transient, no cached id for this token)", file=sys.stderr)
+        return 7
     except BotIdError as exc:
         print(f"BOT_ID_ERROR: {exc}", file=sys.stderr)
         return 6
+    if cache is not None:
+        try:
+            store = _load_id_cache(cache)
+            store[fp] = actual
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache.with_name(cache.name + ".tmp")
+            tmp.write_text(json.dumps(store, sort_keys=True))
+            tmp.replace(cache)
+        except OSError as exc:
+            print(f"BOT_ID_CACHE_UNSAVED: {type(exc).__name__}", file=sys.stderr)
+    print(actual)
     return 0
 
 
@@ -964,6 +1136,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     w = sub.add_parser("whoami")
     w.add_argument("--expect", default="", help="the configured METACULUS_BOT_USER_ID, if any")
     w.add_argument("--token-env", default="METACULUS_TOKEN")
+    w.add_argument("--cache", default=None, help="QA6 M3: verified ids by token fingerprint (encrypted cache)")
+    w.add_argument("--retry-budget", type=float, default=WHOAMI_RETRY_BUDGET_S, help="seconds to retry a transient")
     w.set_defaults(func=cmd_whoami)
     args = parser.parse_args(argv)
     return int(args.func(args))

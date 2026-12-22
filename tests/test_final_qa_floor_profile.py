@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import inspect
 import logging
 import sys
 
@@ -11,6 +10,7 @@ import pytest
 from forecasting_tools.data_models.questions import NumericQuestion
 
 from metaculus_bot import cli
+from metaculus_bot.cli import RunMode
 from metaculus_bot.numeric import seasonal_floor
 from metaculus_bot.numeric.seasonal_floor import (
     PROFILE_MINIBENCH,
@@ -18,6 +18,7 @@ from metaculus_bot.numeric.seasonal_floor import (
     PROFILE_SEASONAL,
     numeric_floor_profile,
 )
+from tests.cli_test_helpers import _configure_process_stubs
 from tests.loop_bash_harness import REPO
 from tests.pipeline_test_helpers import make_real_numeric_question
 
@@ -84,5 +85,15 @@ def test_the_mismatch_marker_passes_the_public_log_filter() -> None:
     assert list(module.safe_lines([line])) == [line]
 
 
-def test_the_cli_binds_the_run_mode_at_process_setup() -> None:
-    assert "seasonal_floor.set_run_mode(run_mode)" in inspect.getsource(cli._configure_process)
+_MODE_PROFILES: list[tuple[RunMode, str]] = [("tournament", "seasonal"), ("minibench", "minibench")]
+
+
+@pytest.mark.parametrize(("mode", "profile"), _MODE_PROFILES)
+def test_the_cli_binds_the_run_mode_at_process_setup(
+    mode: RunMode, profile: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """QA6 m8: behaviour, not source text: after process setup a question with no slug gets the mode's profile."""
+    monkeypatch.delenv("NUMERIC_FLOOR_PROFILE", raising=False)
+    with _configure_process_stubs():
+        cli._configure_process(mode)
+    assert numeric_floor_profile(_q([])) == profile
