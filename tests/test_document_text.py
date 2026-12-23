@@ -143,7 +143,7 @@ def _with_outline(data: bytes, entries: list[tuple[str, int, bool]]) -> bytes:
     writer = PdfWriter(clone_from=io.BytesIO(data))
     parent = None
     for title, page_index, nested in entries:
-        added = writer.add_outline_item(title, page_index, parent=parent if nested else None)
+        added = writer.add_outline_item(title=title, page_number=page_index, parent=parent if nested else None)
         if not nested:
             parent = added
     buffer = io.BytesIO()
