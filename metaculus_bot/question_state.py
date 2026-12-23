@@ -78,7 +78,12 @@ def record(question_id: int | None, post_id: int | None, state: str) -> None:
         try:
             data = _load(path)
             entry = data["questions"].setdefault(str(question_id), {})
-            entry.update({"post": post_id, "state": state, "updated": time.time()})
+            now = time.time()
+            entry.update({"post": post_id, "state": state, "updated": now})
+            if state == UNKNOWN:
+                # QA7 n3: when the latest possibly-landed forecast POST went out. The poll's duplicate guard counts
+                # from here, never from a later write, so no re-run goes out on absence alone within N minutes.
+                entry["posted_at"] = now
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_name(path.name + ".tmp")
             tmp.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")

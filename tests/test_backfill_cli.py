@@ -22,6 +22,9 @@ def test_backfill_help_starts_from_unrelated_cwd_without_credentials(
     # The log backfill's first post-parse operation is ``gh --version``. An empty PATH makes
     # an accidental startup call fail loudly while direct execution of this interpreter works.
     environment["PATH"] = ""
+    # QA7 n7: litellm fetches its remote cost map at import unless told to use the bundled copy; under a busy
+    # ``-n`` run that fetch (refused by the egress guard or slow) pushed --help past the timeout.
+    environment["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
 
     result = subprocess.run(
         [sys.executable, str(_REPO_ROOT / "scripts" / script_name), "--help"],
@@ -29,7 +32,7 @@ def test_backfill_help_starts_from_unrelated_cwd_without_credentials(
         cwd=tmp_path,
         env=environment,
         text=True,
-        timeout=30,
+        timeout=120,
         check=False,
     )
 

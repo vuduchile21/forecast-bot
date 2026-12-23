@@ -74,4 +74,6 @@ id = "PYSEC-2026-4406"
 reason = "orjson 3.12.0 dumps() heap overflow closing nested arrays (CVE-2026-120506, GHSA-x24x-6cph-g679); no fixed release (last_affected 3.13.0). Not reached: AskNews request bodies encode via stdlib json (research/asknews_json.py), and the bot never calls orjson.dumps."
 [[IgnoredVulns]]
 id = "GHSA-rr9w-vmjp-9cg9"
+# QA7 n7: the ignore lapses on this date and the audit job fails again, so the advisory is re-checked for a fix.
+ignoreUntil = 2027-03-31
 reason = "pillow 13.0.0 ImageMath integer divide/modulo SIGFPE on an INT32_MIN pixel (CVE-2026-137940); no fixed release (13.0.0 last affected). Not reached: no bot path imports PIL.ImageMath (research/image_assets.py uses Image, ImageOps and the GIF/PNG/WebP plugins only). Re-check when Pillow ships a fix."

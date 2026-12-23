@@ -56,6 +56,7 @@ from metaculus_bot.constants import (
     GOV_STEP_UP_HYSTERESIS,
     OAI_ANTH_OPENROUTER_KEY_ENV,
     OPENROUTER_KEY_URL,
+    SEASON_BASELINE_FIRST_RUN_GRACE_DAYS,
     SEASON_MAX_SPEND_ENV,
     SEASON_USAGE_BASELINE_ENV,
     SEASON_USAGE_BASELINE_FILE,
@@ -303,10 +304,32 @@ class CostGovernor:
             return None
         return f"{self.config.season_slug}|{key_fingerprint(self._api_key)}"
 
+    def _season_first_days(self) -> bool:
+        """QA7 n5: today is inside the season's first days (its start, from the configured end, plus a grace)."""
+        end = self.config.season_end
+        if end == date.min:
+            return False  # no season end configured: the start cannot be placed, so a capture is alerted
+        start = end - timedelta(days=self.config.season_days)
+        return self._clock().date() <= start + timedelta(days=SEASON_BASELINE_FIRST_RUN_GRACE_DAYS)
+
+    def _override_valid(self, override: float) -> bool:
+        """QA7 n5: an override above the key's current usage cannot be this key's season start (a stale value left
+        set after a rotation, or a typo). It is ignored, loudly, and the recorded baseline is used instead."""
+        r = self.reading
+        if r.ok and r.usage is not None and override > r.usage:
+            logger.error(
+                "GOV_SEASON_BASELINE_OVERRIDE_IGNORED: reason=above_usage fp=%s; SEASON_USAGE_BASELINE is above the "
+                "key's current usage, so it is not this key's season start. Clear or correct it",
+                key_fingerprint(self._api_key) if self._api_key else "none",
+            )
+            return False
+        return True
+
     def _resolve_baseline(self) -> None:
         """The override, else the recorded baseline for (season slug, key), else record this read as the start."""
-        if self.config.season_usage_baseline_usd is not None:
-            self.season_baseline_usd, self.baseline_source = self.config.season_usage_baseline_usd, "env"
+        override = self.config.season_usage_baseline_usd
+        if override is not None and self._override_valid(override):
+            self.season_baseline_usd, self.baseline_source = override, "env"
             return
         key = self._baseline_key()
         path = self._baseline_path
@@ -333,6 +356,7 @@ class CostGovernor:
         if not (r.ok and r.usage is not None):
             self.season_baseline_usd, self.baseline_source = None, "unknown"
             return
+        self._alert_recapture(store)
         store[key] = {"usage": r.usage, "recorded_at": (r.read_at or self._clock()).isoformat()}
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -346,6 +370,28 @@ class CostGovernor:
             )
         self.season_baseline_usd, self.baseline_source = r.usage, "first_read"
         logger.info("GOV_SEASON_BASELINE_RECORDED: slug=%s", self.config.season_slug)
+
+    def _alert_recapture(self, store: Mapping[str, Any]) -> None:
+        """QA7 n5: a baseline captured other than on the season's first run under-counts the season's spend: alert.
+
+        Another key's record for this season means a rotated key; otherwise a capture after the season's first days
+        means the store was lost (cache eviction, FORECAST_CACHE_RESET). Fingerprints are one-way tags, not secrets.
+        """
+        prefix = f"{self.config.season_slug}|"
+        old = sorted(k[len(prefix) :] for k in store if k.startswith(prefix))
+        if old:
+            reason = "key_rotated"
+        elif not self._season_first_days():
+            reason = "store_lost" if not store else "no_record_mid_season"
+        else:
+            return
+        logger.error(
+            "GOV_SEASON_BASELINE_RECAPTURED: reason=%s old_fp=%s new_fp=%s; season spend before today is not "
+            "counted. Set SEASON_USAGE_BASELINE to the key's usage at the season's start",
+            reason,
+            ",".join(old) or "none",
+            key_fingerprint(self._api_key) if self._api_key else "none",
+        )
 
     def season_spent_usd(self) -> float | None:
         """Spend since the season's start (usage - baseline, plus this run's billed usage); None if unknown."""

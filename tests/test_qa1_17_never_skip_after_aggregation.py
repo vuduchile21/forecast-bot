@@ -277,9 +277,11 @@ def test_the_marker_passes_the_safe_log_filter_and_the_loop_alerts_on_it() -> No
     module = importlib.util.module_from_spec(spec)
     sys.modules["safe_log_filter_q17"] = module
     spec.loader.exec_module(module)
-    line = "2027-01-10 12:00:00,000 - metaculus_bot.forecaster - ERROR - NEVER_SKIP_LATE: post=107401 question=7401 stage=aggregation error=ValueError action=floor"
+    line = "2027-01-10 12:00:00,000 - metaculus_bot.forecaster - ERROR - NEVER_SKIP_LATE: post=107401 question=7401 stage=aggregation error=ValueError action=prior_disabled"
     assert list(module.safe_lines([line])) == [line.split(" - ERROR - ", 1)[1]]
     assert list(module.safe_lines([line + " p=0.61"])) == [], "nothing may ride along"
+    # QA7 n1: action=floor names a question that may have got the public prior, so it stays private.
+    assert list(module.safe_lines([line.replace("action=prior_disabled", "action=floor")])) == []
     workflow = (REPO / ".github/workflows/forecast-loop.yml").read_text()
     # Final-QA fix 1: the loop alerts through the run-log scanner, one issue per condition.
     assert "loop_alerts.py scan-run" in workflow

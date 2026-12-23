@@ -50,7 +50,11 @@ ABANDON_AFTER_ATTEMPTS = 4  # after 4 failed attempts, stop spending and alert
 # bug fixed since) re-arms the question instead of abandoning it for the season.
 ATTEMPT_WINDOW_S = 6 * 3600
 CLOSING_ALERT_S = 30 * 60
-VISIBILITY_HOLD_S = 20 * 60  # an "unknown" younger than this is held even when its own history reads absent
+# An "unknown" younger than this is held even when its own history reads absent. QA7 n3: this is the duplicate guard
+# N (>= 10 min by design; 20 min): no forecast is re-posted on the strength of absence alone within N minutes of the
+# possibly-landed POST (``posted_at``, written by the bot's write-ahead). The publish path never retries on absence in
+# its own run (its read window is far shorter than N), and every poll until close reconciles the unknown again.
+VISIBILITY_HOLD_S = 20 * 60
 
 
 def _constant_from_constants_py(name: str) -> int:
@@ -243,7 +247,7 @@ def question_runnable(
     if fresh == FORECAST_PRESENT:
         updates[str(qid)] = {**entry, "post": pid, "state": ST_ACCEPTED, "updated": now_epoch}
         return "present"
-    age = now_epoch - float(entry.get("updated") or now_epoch)
+    age = now_epoch - float(entry.get("posted_at") or entry.get("updated") or now_epoch)
     if fresh == FORECAST_ABSENT and age > VISIBILITY_HOLD_S:
         updates[str(qid)] = {**entry, "post": pid, "state": ST_REJECTED, "updated": now_epoch, "reconciled": True}
         return "runnable"
@@ -838,6 +842,28 @@ def _recheck_failed_repairs(
     return failed
 
 
+def _settle_leftover_finals(dirs: Sequence[Path], own: Mapping[int, Sequence[str]], groups: set[int]) -> int:
+    """QA7 n6: a ``.repair_final`` left at the start of a pass is from a run that died between the rename and the POST
+    result (the pass is never run twice at once: one loop job at a time). It is settled here, never posted again: the
+    bot's own comments show it -> ``.confirmed``; absent -> ``.repair_final_failed``, counted so the loop alerts (the
+    POST may or may not have gone out, so a person checks it). Returns the number left failed."""
+    failed = 0
+    for directory in dirs:
+        for path in sorted(directory.glob("*.repair_final")) if directory.is_dir() else []:
+            key = parse_queue_name(path.name)
+            if key is None:
+                continue
+            pid, qid = key
+            if comment_already_present(qid, path.read_text(), own.get(pid, []), group=pid in groups):
+                path.rename(path.with_suffix(".confirmed"))
+                print(f"COMMENT_REPAIR_RECHECK: post={pid} question={qid} result=present")
+                continue
+            failed += 1
+            path.rename(path.with_suffix(".repair_final_failed"))
+            print(f"COMMENT_REPAIR_RECHECK: post={pid} question={qid} result=interrupted", file=sys.stderr)
+    return failed
+
+
 def _queue_dirs(args: argparse.Namespace) -> list[Path]:
     fallback = getattr(args, "fallback_dir", None)
     return [Path(args.explanations_dir)] + ([Path(fallback)] if fallback else [])
@@ -854,12 +880,14 @@ def cmd_repair_comments(args: argparse.Namespace) -> int:
     # QA5 N-03: every queued entry is reconciled by its own post, whatever the open-question poll returned (a
     # post that closed, or a mode whose poll failed, keeps its queued comment working).
     _reconcile_queued_off_plan(token, saved, present, present_questions, groups)
-    pending_recheck = any(d.is_dir() and any(d.glob("*.repair_failed")) for d in _queue_dirs(args))
+    pending_recheck = any(
+        d.is_dir() and (any(d.glob("*.repair_failed")) or any(d.glob("*.repair_final"))) for d in _queue_dirs(args)
+    )
     if not present and not present_questions and not pending_recheck:
         return 0
     own = fetch_own_comments(token, args.bot_user_id)
+    failed = _settle_leftover_finals(_queue_dirs(args), own, groups)  # QA7 n6: before any POST of this pass
     orphans = questions_without_comment(present_questions, present, own, any_text, groups)
-    failed = 0
     for pid, qid in orphans:
         print(f"COMMENT_MISSING_NO_TEXT: post={pid} question={qid}")
         # Final-QA fix 4: post a value-free placeholder comment ONCE, never a new prediction. The marker file is
@@ -993,11 +1021,22 @@ def token_fingerprint(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()[:16]
 
 
+def _metaculus_error_body(exc: urllib.error.HTTPError) -> bool:
+    """QA7 n4: the 4xx body is Metaculus's own JSON error (Django REST framework: an object with a ``detail``)."""
+    try:
+        data = json.loads(exc.read() or b"")
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and isinstance(data.get("detail"), str)
+
+
 def _whoami_once(token: str) -> int:
     try:
         me = _request("GET", "/users/me", token)
     except urllib.error.HTTPError as exc:
-        if 400 <= exc.code < 500 and exc.code != 429:
+        # QA7 n4: only 401, or another 4xx (403...) carrying Metaculus's JSON error, is a verdict on the token. A 408,
+        # 429 or 5xx, and a 4xx with an HTML or empty body (an edge proxy or WAF, not the API), is transient.
+        if exc.code == 401 or (400 <= exc.code < 500 and exc.code not in (408, 429) and _metaculus_error_body(exc)):
             raise BotIdError(f"/users/me refused the token: HTTP {exc.code}") from exc
         raise BotIdTransientError(f"/users/me unreadable: HTTP {exc.code}") from exc
     except Exception as exc:  # timeouts, transport errors, a body that is not JSON: unknown, never a verdict
@@ -1018,8 +1057,9 @@ def resolve_bot_user_id(
 ) -> int:
     """The bot's user id, derived from ``/users/me`` with the run's own token (fail closed on a verdict).
 
-    Raises BotIdError on a definitive answer: a 4xx (401/403: the token is refused), a 200 with no id, or a
-    configured ``METACULUS_BOT_USER_ID`` that disagrees. QA6 M3: a 5xx, a 429, a timeout or a transport error is
+    Raises BotIdError on a definitive answer: a 401, a 4xx with Metaculus's JSON error (QA7 n4), a 200 with no id,
+    or a configured ``METACULUS_BOT_USER_ID`` that disagrees. QA6 M3: a 5xx, a 408/429, a 4xx from an edge proxy
+    (no Metaculus error body), a timeout or a transport error is
     retried with backoff for ``retry_budget_s`` and then raises BotIdTransientError. Never falls back to the
     configured value: a wrong id makes the comment-repair pass read another user's comments.
     """

@@ -35,7 +35,9 @@ defense:
    lingering for minutes. Layer (1) makes the abandoned-worker scenario
    unreachable.
 
-Each wrapper retries once on timeout / connection error.
+Each wrapper retries once on timeout / connection error. QA7 n3: a forecast POST is retried in-run only when the
+first attempt provably sent nothing (connect phase, or a definitive 408/429); after an ambiguous failure it is read
+back and, unless it landed, left "unknown" for the poll's duplicate guard (``_reconcile_before_retry``).
 
 **Why patch the private helper, not the public prediction wrappers.** The three
 public ``post_*_question_prediction`` methods are *undecorated* wrappers that do
@@ -137,6 +139,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextlib
 import functools
 import logging
 import os
@@ -145,6 +148,7 @@ import time
 from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import requests
@@ -154,6 +158,7 @@ from forecasting_tools.data_models.multiple_choice_report import MultipleChoiceR
 from forecasting_tools.data_models.numeric_report import NumericReport
 from forecasting_tools.helpers import metaculus_client as _ft_metaculus_client
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
+from urllib3.exceptions import NewConnectionError
 
 from metaculus_bot.comment_queue import QUESTION_MARKER_PREFIX, confirm, question_marker, save_pending
 from metaculus_bot.constants import (
@@ -162,6 +167,7 @@ from metaculus_bot.constants import (
     PUBLISH_POST_RETRIES,
     PUBLISH_POST_TIMEOUT,
     QUESTION_PLATFORM_HOSTS,
+    RUN_DEADLINE_EPOCH_ENV,
 )
 from metaculus_bot.final_validation import final_validation_note, validate_and_repair
 from metaculus_bot.http_status import http_status_from_exception
@@ -176,6 +182,7 @@ from metaculus_bot.question_state import (
 )
 from metaculus_bot.question_state import record as record_question_state
 from metaculus_bot.run_status import RUN_STATUS, PublishKind, safe_error_type_from_exception
+from metaculus_bot.time_utils import _as_utc
 
 assert PUBLISH_POST_RETRIES >= 0, "PUBLISH_POST_RETRIES must be non-negative"
 
@@ -364,10 +371,60 @@ FORECAST_RECONCILE_READS: int = 6
 # QA6 M1: after a caller-side timeout the POST is still running on its worker; never send another while it may land.
 # Wait this long for it to finish; if it is still running, the state stays unknown and the poll reconciles later.
 FORECAST_ORPHAN_WAIT_S: float = 60.0
+# QA7 n2: the orphan wait and the read-back end this long before the question's close or RUN_DEADLINE_EPOCH, whichever
+# is sooner, so a slow settle never runs past either. The window only shrinks: it never makes a retry possible.
+SETTLE_DEADLINE_MARGIN_S: float = 5.0
+
+
+def _settle_deadline(scope: Any) -> tuple[float, str] | None:
+    """QA7 n2: the epoch the settle must end by, and which bound set it (``close`` / ``run_deadline``); None if none."""
+    bounds: list[tuple[float, str]] = []
+    close = getattr(scope, "close_epoch", None)
+    if close is not None:
+        bounds.append((close - SETTLE_DEADLINE_MARGIN_S, "close"))
+    raw = os.getenv(RUN_DEADLINE_EPOCH_ENV, "").strip()
+    if raw:
+        with contextlib.suppress(ValueError):  # unparseable: the same as unset, as in time_budget
+            bounds.append((float(raw) - SETTLE_DEADLINE_MARGIN_S, "run_deadline"))
+    return min(bounds) if bounds else None
+
+
+def _unknown_at_deadline(post_id: Any, question_id: Any, reason: str) -> None:
+    """QA7 n2: the settle ran out of time with the state still unknown. Terminal for this run; the loop alerts."""
+    logger.error("FORECAST_STATE_UNKNOWN_AT_DEADLINE: post=%s question=%s reason=%s", post_id, question_id, reason)
+
+
+def _connect_phase(exc: BaseException) -> bool:
+    """QA7 n3: the request never reached the server (no TCP connection was made), so nothing can have been stored.
+
+    Only requests' ConnectTimeout, or a ConnectionError whose cause chain holds urllib3's NewConnectionError (refused,
+    unreachable, DNS). A reset or a dropped connection after the request was sent is not connect-phase.
+    """
+    if isinstance(exc, requests.ConnectTimeout):
+        return True
+    if not isinstance(exc, requests.ConnectionError):
+        return False
+    seen: set[int] = set()
+    stack: list[Any] = [exc]
+    while stack:
+        cur = stack.pop()
+        if id(cur) in seen:
+            continue
+        seen.add(id(cur))
+        if isinstance(cur, NewConnectionError):
+            return True
+        if isinstance(cur, BaseException):
+            stack.extend([cur.__cause__, cur.__context__, getattr(cur, "reason", None), *cur.args])
+    return False
 
 
 def _ambiguous(exc: BaseException) -> bool:
-    """A failure after which the POST may have been stored: a timeout, a transport error or a 5xx answer."""
+    """A failure after which the POST may have been stored: a timeout, a transport error or a 5xx answer.
+
+    QA7 n3: a connect-phase failure is not ambiguous: the request never left, so it stored nothing.
+    """
+    if _connect_phase(exc):
+        return False
     status = http_status_from_exception(exc)
     return status is None or status >= 500
 
@@ -441,19 +498,24 @@ class _OrphanRejected(Exception):
         self.cause = cause
 
 
-def _settle_orphan(orphan: concurrent.futures.Future[Any] | None) -> bool | None:
+_NOT_SENT: Any = object()  # QA7 n3: the orphan failed in the connect phase, so it sent nothing
+
+
+def _settle_orphan(orphan: concurrent.futures.Future[Any] | None, wait_s: float | None = None) -> Any:
     """QA6 M1: wait for a timed-out POST's worker before anything else is sent.
 
-    True: it finished with a 2xx (landed). None: still running after the bound, or no orphan to wait for.
-    False: it failed ambiguously (read back next). Raises _OrphanRejected on a definitive 4xx.
+    True: it finished with a 2xx (landed). None: still running after the bound. False: it failed ambiguously, or
+    there was no orphan (read back next). _NOT_SENT: it failed before connecting. Raises _OrphanRejected on a 4xx.
     """
     if orphan is None:
         return False
     try:
-        orphan.result(timeout=FORECAST_ORPHAN_WAIT_S)
+        orphan.result(timeout=FORECAST_ORPHAN_WAIT_S if wait_s is None else max(0.0, wait_s))
     except concurrent.futures.TimeoutError:
         return None
     except Exception as exc:  # HARNESS-SCAN-EXEMPT-broad-except: the orphan's own failure is classified, not raised
+        if _connect_phase(exc):
+            return _NOT_SENT
         if not _ambiguous(exc):
             raise _OrphanRejected(exc) from exc
         return False
@@ -461,42 +523,75 @@ def _settle_orphan(orphan: concurrent.futures.Future[Any] | None) -> bool | None
 
 
 def _reconcile_before_retry(args: tuple[Any, ...], orphan: concurrent.futures.Future[Any] | None = None) -> bool | None:
-    """QA5 N-02 / QA6 M1: the last POST may have been stored. Settle it before any further POST.
+    """QA5 N-02 / QA6 M1 / QA7 n3: the last POST may have been stored. Settle it before any further POST.
 
     First the timed-out worker, if any, is waited for (FORECAST_ORPHAN_WAIT_S): a 2xx there means it landed, and a
     worker still running means unknown. Then the bot's own forecast is read back FORECAST_RECONCILE_READS times,
-    FORECAST_RECONCILE_WAIT_S apart. True: it landed (state accepted, nothing more is posted). False: every read
-    showed it absent, so one retry may go. None: unknown, nothing more is posted; the poll reconciles it later.
+    FORECAST_RECONCILE_WAIT_S apart. True: it landed (state accepted, nothing more is posted). False: the orphan
+    failed in the connect phase, so it sent nothing and one retry may go. None: unknown, nothing more is posted.
+
+    QA7 n3: absence alone never licenses a second POST in-run. A server can commit after every read here has
+    said absent, so the question stays "unknown" and the poll reconciles it on every later poll; it re-runs only
+    once its history still reads absent VISIBILITY_HOLD_S (N = 20 min, in poll_open_questions.py) after
+    the POST (``posted_at``).
     """
     scope = _PUBLISH_SCOPE.get()
     post_id = scope.post_id if scope is not None else None
     question_id = scope.question_id if scope is not None else None
-    settled = _settle_orphan(orphan)
+    deadline = _settle_deadline(scope)
+    orphan_wait = FORECAST_ORPHAN_WAIT_S
+    if deadline is not None:
+        orphan_wait = min(orphan_wait, deadline[0] - time.time())
+    settled = _settle_orphan(orphan, orphan_wait)
     if settled is None and orphan is not None:
         logger.error(
             "FORECAST_STATE_UNKNOWN: post=%s question=%s; the timed-out POST is still running, not posting again",
             post_id,
             question_id,
         )
+        if orphan_wait < FORECAST_ORPHAN_WAIT_S and deadline is not None:
+            _unknown_at_deadline(post_id, question_id, deadline[1])
         return None
     if settled is True:
         logger.warning("FORECAST_RECONCILED: post=%s question=%s landed=true via=worker", post_id, question_id)
         _note_state(scope, ACCEPTED)
         return True
-    unreadable = False
+    if settled is _NOT_SENT:
+        return False
+    landed, cut_short = _read_back(args[0] if args else None, post_id, question_id, deadline)
+    if landed:
+        logger.warning("FORECAST_RECONCILED: post=%s question=%s landed=true", post_id, question_id)
+        _note_state(scope, ACCEPTED)
+        return True
+    # Unreadable or absent: either way unknown (QA7 n3: absence inside the duplicate guard is not proof).
+    logger.error("FORECAST_STATE_UNKNOWN: post=%s question=%s; not posting again", post_id, question_id)
+    if cut_short and deadline is not None:
+        _unknown_at_deadline(post_id, question_id, deadline[1])
+    return None
+
+
+def _read_back(
+    client: Any, post_id: int | None, question_id: int | None, deadline: tuple[float, str] | None
+) -> tuple[bool, bool]:
+    """Poll the bot's own forecast up to FORECAST_RECONCILE_READS times. Returns (landed, cut short by the deadline).
+
+    QA7 n2: a read never starts past the deadline; when less than one wait is left, one last read goes at the
+    deadline and the loop stops there.
+    """
     for _ in range(max(1, FORECAST_RECONCILE_READS)):
-        time.sleep(FORECAST_RECONCILE_WAIT_S)
-        state = _own_forecast_state(args[0] if args else None, post_id, question_id)
-        if state is True:
-            logger.warning("FORECAST_RECONCILED: post=%s question=%s landed=true", post_id, question_id)
-            _note_state(scope, ACCEPTED)
-            return True
-        if state is None:
-            unreadable = True
-    if unreadable:
-        logger.error("FORECAST_STATE_UNKNOWN: post=%s question=%s; not posting again", post_id, question_id)
-        return None
-    return False
+        wait, last = FORECAST_RECONCILE_WAIT_S, False
+        if deadline is not None:
+            left = deadline[0] - time.time()
+            if left <= 0:
+                return False, True
+            if left < wait:
+                wait, last = left, True
+        time.sleep(wait)
+        if _own_forecast_state(client, post_id, question_id) is True:
+            return True, False
+        if last:
+            return False, True
+    return False, False
 
 
 _RETRY_GO, _RETRY_RETURN, _RETRY_STOP = "go", "return", "stop"
@@ -676,7 +771,12 @@ def _wrap_publish_off_the_loop(original: Callable[..., Any]) -> Callable[..., An
             # QA5 N-04: fail closed. CommentPersistError propagates here, before any POST: a forecast whose
             # comment could be lost is not sent (the loop's retry ledger tries the question again).
             save_pending(post_id, report.explanation, question_id=question_id)
-        scope = PublishScope(post_id=post_id, question_id=question_id)
+        close = getattr(question, "close_time", None)
+        scope = PublishScope(
+            post_id=post_id,
+            question_id=question_id,
+            close_epoch=_as_utc(close).timestamp() if isinstance(close, datetime) else None,
+        )
 
         def run_in_scope() -> Any:
             token = _PUBLISH_SCOPE.set(scope)
@@ -745,6 +845,7 @@ def reset_publish_stages() -> None:
 class PublishScope:
     post_id: int | None
     question_id: int | None = None
+    close_epoch: float | None = None  # QA7 n2: bounds the settle after an ambiguous forecast failure
     comment_attempted: bool = False
     comment_ok: bool = False
 

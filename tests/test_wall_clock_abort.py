@@ -19,6 +19,7 @@ import asyncio
 import functools
 import time
 from datetime import datetime, timedelta
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -27,6 +28,7 @@ from forecasting_tools import BinaryQuestion, GeneralLlm, ReasonedPrediction
 from forecasting_tools.data_models.data_organizer import PredictionTypes
 from forecasting_tools.helpers import metaculus_client as ft_metaculus_client
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
+from urllib3.exceptions import NewConnectionError
 
 from main import TemplateForecaster
 from metaculus_bot import publish_hardening
@@ -287,7 +289,7 @@ def test_publish_hardening_gives_up_after_retry_exhausted(monkeypatch):
 
 
 def test_publish_hardening_retries_on_request_exception(monkeypatch):
-    """Connection error: retried, succeeds on 2nd attempt."""
+    """Connect-phase connection error: retried, succeeds on 2nd attempt (QA7 n3: nothing was sent)."""
 
     monkeypatch.setattr("metaculus_bot.publish_hardening.PUBLISH_POST_RETRIES", 1)
     # QA5 N-02: an ambiguous forecast failure is retried only after the read-back says nothing landed.
@@ -298,7 +300,7 @@ def test_publish_hardening_retries_on_request_exception(monkeypatch):
     def fake_post(*args, **kwargs):
         n_calls["n"] += 1
         if n_calls["n"] == 1:
-            raise requests.ConnectionError("network down")
+            raise requests.ConnectionError(NewConnectionError(cast("Any", None), "network down"))
         return
 
     wrapped = publish_hardening._wrap_with_timeout_retry("fake", fake_post)
@@ -426,7 +428,7 @@ def test_publish_hardening_unwraps_upstream_retry_so_it_is_the_single_layer(monk
 
     def raw_inner(self, question_id, payload):
         inner_calls["n"] += 1
-        raise requests.Timeout("simulated socket-close stall")
+        raise requests.ConnectTimeout("simulated connect stall")  # QA7 n3: connect phase, so retried
 
     # A stand-in for the upstream @retry_with_exponential_backoff-decorated helper:
     # its own retry loop over raw_inner, plus __wrapped__ = raw_inner (what wraps sets).
@@ -446,7 +448,7 @@ def test_publish_hardening_unwraps_upstream_retry_so_it_is_the_single_layer(monk
     publish_hardening.apply_publish_hardening()
 
     outer_attempts = publish_hardening.PUBLISH_POST_RETRIES + 1  # == 2
-    with pytest.raises(requests.Timeout):
+    with pytest.raises(requests.ConnectTimeout):
         MetaculusClient()._post_question_prediction(1, {"probability_yes": 0.5})
 
     # Single-layer invariant: raw_inner fires once per OUTER attempt. If the unwrap

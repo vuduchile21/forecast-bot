@@ -898,6 +898,9 @@ SEASON_MAX_SPEND_ENV: str = "SEASON_MAX_SPEND"
 # key fingerprint, in this file under FORECAST_CACHE_DIR (the encrypted cache); SEASON_USAGE_BASELINE overrides it.
 SEASON_USAGE_BASELINE_ENV: str = "SEASON_USAGE_BASELINE"
 SEASON_USAGE_BASELINE_FILE: str = "season_usage_baseline.json"
+# QA7 n5: a baseline first captured more than this many days after the season's start (SEASON_END_DATE less the
+# governor's season length) is a re-capture (lost cache, reset), not the season's first run, and is alerted.
+SEASON_BASELINE_FIRST_RUN_GRACE_DAYS: int = 7
 # QA5 N-13: no question may bill more than this (USD); checked at the shared transport before every model call.
 QUESTION_MAX_SPEND_ENV: str = "QUESTION_MAX_SPEND_USD"
 QUESTION_MAX_SPEND_DEFAULT_USD: float = 3.0

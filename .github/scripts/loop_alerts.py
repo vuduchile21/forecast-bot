@@ -39,7 +39,12 @@ _GOV_EXHAUSTED_RE = re.compile(r"GOV_CREDIT_EXHAUSTED: reason=(\w+)")
 _PRIOR_RE = re.compile(rf"FLOOR_PRIOR_POSTED: question=({_ID})")
 _FLOOR_RE = re.compile(rf"FLOOR_FORECAST: question=({_ID}) reason=")
 _CREDIT_FLOOR_RE = re.compile(r"CREDIT_FLOOR_BREACH: key=donated ")
+_RECAPTURE_RE = re.compile(
+    r"GOV_SEASON_BASELINE_RECAPTURED: reason=(\w+) old_fp=([0-9a-f,]+|none) new_fp=([0-9a-f]+|none)"
+)
+_OVERRIDE_RE = re.compile(r"GOV_SEASON_BASELINE_OVERRIDE_IGNORED: reason=(\w+) fp=([0-9a-f]+|none)")
 _UNKNOWN_RE = re.compile(rf"FORECAST_STATE_UNKNOWN: post=({_ID}) ")
+_UNKNOWN_DEADLINE_RE = re.compile(rf"FORECAST_STATE_UNKNOWN_AT_DEADLINE: post=({_ID}) question={_ID} reason=(\w+)")
 _PERSIST_RE = re.compile(rf"COMMENT_PERSIST_FAILED: post=({_ID}) ")
 _BASELINE_RE = re.compile(r"GOV_SEASON_BASELINE_UNKNOWN: reason=(\w+)")
 _LATE_RE = re.compile(rf"NEVER_SKIP_LATE: post=(\d+) question={_ID} stage=[a-z_]+ error=\w+ action=([a-z_]+)")
@@ -79,10 +84,11 @@ def _late_alerts(lines: Sequence[str], mode: str, now: datetime) -> list[Alert]:
     for action in sorted(by_action):
         posts = ",".join(sorted(by_action[action], key=int))
         what = texts.get(action, f"the late layer reported action={action}")
-        if action == "prior":
-            # QA6 m2: the prior's value is public, so these posts are counted, never named, in public.
+        if action in ("prior", "floor"):
+            # QA6 m2 / QA7 n1: the prior's value is public, and a floor post may fall back to it, so these posts are
+            # counted, never named, in public.
             key, who, where = (
-                f"never-skip-late-prior-{_day(now)}-{len(by_action[action])}",
+                f"never-skip-late-{action}-{_day(now)}-{len(by_action[action])}",
                 (f"{len(by_action[action])} post(s)"),
                 "the private log",
             )
@@ -95,6 +101,36 @@ def _late_alerts(lines: Sequence[str], mode: str, now: datetime) -> list[Alert]:
                 f"{who} ({mode}): a step after the ensemble finished failed (aggregation, comment build or "
                 f"final validation); {what} (NEVER_SKIP_LATE action={action} in {where}). Check the private "
                 f"log and fix the bug. {_NO_REFORECAST}",
+            )
+        )
+    return out
+
+
+def _baseline_alerts(lines: Sequence[str], mode: str, now: datetime) -> list[Alert]:
+    """QA7 n5: a re-captured season baseline, and an override that cannot be this key's season start."""
+    out: list[Alert] = []
+    for m in {m.groups() for line in lines if (m := _RECAPTURE_RE.search(line))}:
+        reason, old_fp, new_fp = m
+        # QA7 n5: loud, with the (one-way, non-secret) key fingerprints, whenever the baseline is re-captured.
+        out.append(
+            (
+                "gov-season-baseline-recaptured",
+                f"gov-season-baseline-recaptured-{_day(now)}-{new_fp}",
+                f"The season-start usage baseline of the donated key was captured again ({mode}, reason={reason}, "
+                f"old key fingerprint {old_fp}, new key fingerprint {new_fp}), not on the season's first run. Spend "
+                "before today is not counted against SEASON_MAX_SPEND or the season budget. Set "
+                "vars.SEASON_USAGE_BASELINE to this key's usage at the season's start (GOV_SEASON_BASELINE_RECAPTURED "
+                "in the private log).",
+            )
+        )
+    for reason, fp in sorted({m.groups() for line in lines if (m := _OVERRIDE_RE.search(line))}):
+        out.append(
+            (
+                "gov-season-baseline-override-ignored",
+                f"gov-season-baseline-override-ignored-{_day(now)}-{fp}",
+                f"vars.SEASON_USAGE_BASELINE is above the donated key's current usage ({mode}, reason={reason}, key "
+                f"fingerprint {fp}), so it cannot be this key's season start (a value left set after a key rotation, "
+                "or a typo). It was ignored and the recorded baseline used. Clear or correct the variable.",
             )
         )
     return out
@@ -132,9 +168,11 @@ def scan_run(lines: Sequence[str], mode: str, *, floor_threshold: int, now: date
             (
                 "floor-forecasts",
                 f"floor-forecasts-{_day(now)}",
+                # QA7 n1: a count only. The ids are in the private log: a public floor id is half of what tells an
+                # observer the fixed prior went on an open question.
                 f"{len(floors)} questions ({mode}) in one run got the cheap FLOOR forecast instead of the ensemble "
-                f"(more than {floor_threshold}; FLOOR_FORECAST in the console): questions {','.join(floors)}. "
-                f"Check the private log for the reasons. {_NO_REFORECAST}",
+                f"(more than {floor_threshold}; FLOOR_USED in the console). The ids and reasons are in the private "
+                f"log only (FLOOR_FORECAST). {_NO_REFORECAST}",
             )
         )
     if any(_CREDIT_FLOOR_RE.search(line) for line in lines):
@@ -158,6 +196,7 @@ def scan_run(lines: Sequence[str], mode: str, *, floor_threshold: int, now: date
                 "vars.SEASON_USAGE_BASELINE to the key's usage at the season's start.",
             )
         )
+    out += _baseline_alerts(lines, mode, now)
     unknown = _ids(m.group(1) for line in lines if (m := _UNKNOWN_RE.search(line)))
     if unknown:
         out.append(
@@ -167,6 +206,20 @@ def scan_run(lines: Sequence[str], mode: str, *, floor_threshold: int, now: date
                 f"Posts {','.join(unknown)} ({mode}): a forecast POST failed ambiguously and the bot's own forecast "
                 "could not be read back, so nothing more was posted (FORECAST_STATE_UNKNOWN). The next poll reads "
                 "the forecast state again; if it shows no forecast the post is retried, never sent twice.",
+            )
+        )
+    at_deadline = sorted({(m.group(1), m.group(2)) for line in lines if (m := _UNKNOWN_DEADLINE_RE.search(line))})
+    posts = _ids(p for p, _r in at_deadline)
+    if posts:
+        # QA7 n2: the settle ran out of time (close or run deadline) with the forecast state still unknown.
+        out.append(
+            (
+                "forecast-unknown-at-deadline",
+                f"forecast-unknown-at-deadline-{','.join(posts)}",
+                f"Posts {','.join(posts)} ({mode}): a forecast POST failed ambiguously and the close or the run "
+                f"deadline (reason={','.join(sorted({r for _p, r in at_deadline}))}) ended the read-back before the "
+                "bot's forecast could be confirmed (FORECAST_STATE_UNKNOWN_AT_DEADLINE). Nothing more was posted. "
+                "Each later poll until close reads the state again. Check the posts by hand.",
             )
         )
     persist = _ids(m.group(1) for line in lines if (m := _PERSIST_RE.search(line)))

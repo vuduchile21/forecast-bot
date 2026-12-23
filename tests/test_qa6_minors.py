@@ -63,7 +63,7 @@ def test_m2_the_public_console_never_names_a_question_that_got_the_prior(tmp_pat
     ).stdout
     assert "question=7" not in out
     assert "post=17" not in out
-    assert "FLOOR_FORECAST: question=8" in out, "other allowlisted lines still pass"
+    assert "question=8" not in out, "QA7 n1: a floor line naming a question is private too"
 
 
 def _repair(tmp_path: Path, plan: dict) -> int:

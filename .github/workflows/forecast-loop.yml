@@ -503,13 +503,14 @@ jobs:
           # closed without it: no id (or a configured vars.METACULUS_BOT_USER_ID that is not the token's user) means
           # no forecast this run, and an alert. The comment-repair pass and the in-run comment check use this id.
           # QA6 M3: whoami retries a 5xx / timeout with backoff (~2.5 min) and exits 7 if it stays transient; an id
-          # verified earlier for the same token (in the encrypted cache) stands in. Only a definitive answer (a 4xx
-          # such as 401/403, no id, a mismatch: exit 6) fails closed for good; a transient one hands over to a successor.
+          # verified earlier for the same token (in the encrypted cache) stands in. Only a definitive answer (a 401, a 4xx
+          # with Metaculus's JSON error, no id, a mismatch: exit 6) fails closed for good; a transient one, including a
+          # 403/408 from an edge proxy with no Metaculus error body (QA7 n4), backs off and hands over to a successor.
           whoami_rc=0
           BOT_USER_ID=$(python3 .github/scripts/poll_open_questions.py whoami --expect "${METACULUS_BOT_USER_ID:-}" \
             --cache "$CACHE_DIR/bot_user_id.json" --retry-budget "${WHOAMI_RETRY_BUDGET_S:-150}") || whoami_rc=$?
           if [ "$whoami_rc" -eq 7 ]; then
-            alert "bot-user-id-transient-$(date -u +%Y%m%d%H)" "/users/me could not be read (5xx or timeout) for the retry window and no id was verified earlier for this token (BOT_ID_ERROR in the console). This job made NO forecasts; a successor was dispatched to try again." bot-user-id-transient
+            alert "bot-user-id-transient-$(date -u +%Y%m%d%H)" "/users/me could not be read (5xx, timeout, or an edge-proxy 403/408) for the retry window and no id was verified earlier for this token (BOT_ID_ERROR in the console). This job made NO forecasts; a successor was dispatched to try again." bot-user-id-transient
             dispatch_successor
             echo "healthy=false" >> "$GITHUB_OUTPUT"
             exit 1
@@ -590,7 +591,7 @@ jobs:
               case "$repair_rc" in
                 0) ;;
                 5) alert "comment-orphan-$(date -u +%Y%m%d%H)" "A published forecast had no bot comment and no saved explanation, so the loop posted a short value-free placeholder comment on it (COMMENT_PLACEHOLDER_POSTED in the comment audit log). No action is needed. Do not forecast it again: each question takes one forecast." comment-orphan ;;
-                *) alert "comment-repair-$(date -u +%Y%m%d%H)" "A forecast is published and the POST of its comment (repair or placeholder) failed (COMMENT_REPAIR_FAILED / COMMENT_PLACEHOLDER_FAILED in the run log). A comment that may have landed is not sent again; check the post on Metaculus and, if the comment is missing, post one by hand. Do not forecast it again." comment-repair ;;
+                *) alert "comment-repair-$(date -u +%Y%m%d%H)" "A forecast is published and the POST of its comment (repair or placeholder) failed, or a last repair was interrupted by a crash (COMMENT_REPAIR_FAILED / COMMENT_PLACEHOLDER_FAILED / COMMENT_REPAIR_RECHECK result=interrupted in the comment audit log). A comment that may have landed is not sent again; check the post on Metaculus and, if the comment is missing, post one by hand. Do not forecast it again." comment-repair ;;
               esac
               snapshot_cache
             fi
@@ -623,9 +624,11 @@ jobs:
             # Shadow forecasts (quant SHADOW, shadow arms) are kept until their questions can resolve and be scored.
             # QA5 N-03: a queued comment (explanations/*.md) is never pruned for age; only its repair retires it.
             # QA6 B1: the season-start usage baseline is written once per season, so it is never pruned for age.
+            # QA7 n7: the fallback queue (explanations_fallback/*.md) is a queued comment too, so it is kept as well.
             find "$CACHE_DIR" -type f -mtime "+${CACHE_KEEP_DAYS}" \
               -not -path "$CACHE_DIR/quant_shadow/*" -not -path "$CACHE_DIR/shadow_arms/*" \
-              -not -path "$CACHE_DIR/explanations/*.md" -not -name season_usage_baseline.json -delete
+              -not -path "$CACHE_DIR/explanations/*.md" -not -path "$CACHE_DIR/explanations_fallback/*.md" \
+              -not -name season_usage_baseline.json -delete
             find "$CACHE_DIR/quant_shadow" "$CACHE_DIR/shadow_arms" -type f -mtime "+${SHADOW_KEEP_DAYS}" -delete 2>/dev/null || true
           fi
 

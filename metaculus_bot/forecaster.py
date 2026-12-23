@@ -1562,7 +1562,10 @@ class TemplateForecaster(CompactLoggingForecastBot):
         """
         qid = question.id_of_question
         self._floor_forecasts_used += 1
+        # QA7 n1: the id goes to the private log only. The public console gets a counter, never the question id: a
+        # floor line plus a later floor failure would tell an observer that the (public, fixed) prior was posted.
         logger.warning("FLOOR_FORECAST: question=%s reason=%s", qid, reason)
+        logger.warning("FLOOR_USED: count=%d", self._floor_forecasts_used)
         if plan is None or plan.tier is not Tier.FLOOR:
             plan = self._governor.floor_plan(question, reason) if self._governor is not None else None
         research_text = research or ""

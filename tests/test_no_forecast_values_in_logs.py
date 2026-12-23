@@ -130,7 +130,7 @@ KEPT = [
     "PUBLISH_STATUS: post=11001 question=1001 forecast=ok comment=ok",
     "PUBLISH_STATUS: post=11001 question=1001 forecast=ok comment=queued",
     "TIER: question=1001 tier=LEAN est=0.1100 allowance=0.1312 reason=fits",
-    "FLOOR_FORECAST: question=1001 reason=pipeline_error:KeyError",
+    "FLOOR_USED: count=1",
     "QUANT_ROUTE: question=7001 class=price_rw series=cb:BTC-USD route=override reason=confidence_high",
     "QUANT_DEFER: question=7001 reason=m3_comparator_mismatch",
     "GOV_SUMMARY: tiers=FLOOR=1,LEAN=3 floor_used=1 exhausted=false remaining=83.12 allowance=0.1100 expected_llm_questions=600",
@@ -145,6 +145,10 @@ KEPT = [
     "US_GOV_SOURCE: question=2001 provider=federal_register status=ok reason=executive_order",
 ]
 DROPPED = [
+    # QA7 n1: floor lines that name a question stay in the private log
+    "FLOOR_FORECAST: question=1001 reason=pipeline_error:KeyError",
+    "FLOOR_FORECAST_LLM_FAILED: question=1001 error=TimeoutError",
+    "TIER: question=1001 tier=FLOOR est=0.0010 allowance=0.1312 reason=credit",
     "STACKING base combine: binary mean of [0.61, 0.7] = 0.655",
     "THIN_PUBLISH_FLOOR: question=1001 raw=0.0300 clamped=0.0500 survivors=1",
     "FORECASTERS_SURVIVED: question=1001 survived=2/2 models=sol,terra",

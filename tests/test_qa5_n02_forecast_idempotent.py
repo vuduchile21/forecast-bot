@@ -7,12 +7,13 @@ read-back through ``requests.get`` of the post's ``my_forecasts`` block.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
 import requests
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
+from urllib3.exceptions import NewConnectionError
 
 from metaculus_bot import publish_hardening
 from metaculus_bot.publish_hardening import ForecastStateUnknownError
@@ -44,7 +45,8 @@ class Server:
             self.forecast_posts += 1
             if self.fail_without_store:
                 self.fail_without_store -= 1
-                raise requests.ConnectionError("refused before send")
+                # QA7 n3: refused in the connect phase, so nothing was sent (the only in-run retry case).
+                raise requests.ConnectionError(NewConnectionError(cast("Any", None), "refused before send"))
             self.stored.append(json)
             if self.store_then_fail:
                 self.store_then_fail -= 1

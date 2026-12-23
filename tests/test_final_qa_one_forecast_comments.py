@@ -17,12 +17,13 @@ import sys
 import urllib.error
 from email.message import Message
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
 import requests
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
+from urllib3.exceptions import NewConnectionError
 
 from metaculus_bot import publish_hardening
 from metaculus_bot.constants import COMMENT_POST_ATTEMPTS
@@ -197,7 +198,8 @@ class TestInRunCommentIsSentOnce:
         def post(url: str, *_a: Any, **_k: Any) -> Any:
             events.append(url)
             if url.endswith("/questions/forecast/") and len(events) == 1:
-                raise requests.ConnectionError("blip")
+                # QA7 n3: a connect-phase blip sent nothing, so the forecast POST keeps its in-run retry.
+                raise requests.ConnectionError(NewConnectionError(cast("Any", None), "blip"))
             response = MagicMock()
             response.raise_for_status.return_value = None
             return response

@@ -26,15 +26,17 @@ ALLOWED: tuple[re.Pattern[str], ...] = tuple(
         rf"PUBLISH_STATUS: post={_ID} question={_ID} forecast=ok comment=(?:ok|queued|none)",
         rf"COMMENT_POST_FAILED: post={_ID} attempt=\d+/\d+ error=\w+",
         rf"PUBLISH_SKIPPED_CLOSED: question={_ID} reason={_WORD}",
-        rf"FLOOR_FORECAST: question={_ID} reason={_WORD}",
+        # QA7 n1: a floor is announced by a counter only. FLOOR_FORECAST, FLOOR_FORECAST_LLM_FAILED, NEVER_SKIP (floor),
+        # NEVER_SKIP_LATE action=floor and TIER tier=FLOOR name the question and stay in the private log: the floor's
+        # failure means the public fixed prior was posted on that open question.
+        r"FLOOR_USED: count=\d+",
         rf"FORECAST_RECONCILED: post={_ID} question={_ID} landed=true",
         rf"FORECAST_STATE_UNKNOWN: post={_ID} question={_ID}; not posting again",
+        rf"FORECAST_STATE_UNKNOWN_AT_DEADLINE: post={_ID} question={_ID} reason=(?:close|run_deadline)",
         # QA6 m2: FLOOR_PRIOR_POSTED is private-only: the prior is fixed in public code, so a question id here would
         # reveal the value posted on an open question. NEVER_SKIP_LATE action=prior is private-only for the same reason.
-        rf"FLOOR_FORECAST_LLM_FAILED: question={_ID} error=\w+",
-        rf"NEVER_SKIP: question={_ID} pipeline failed \(\w+\); running the floor forecast",
-        rf"NEVER_SKIP_LATE: post={_ID} question={_ID} stage=[a-z_]+ error=\w+ action=(?:floor|prior_disabled|none_no_time)",
-        rf"TIER: question={_ID} tier=[A-Z_]+ est=\d+\.\d+ allowance=-?(?:\d+\.\d+|nan) reason={_WORD}",
+        rf"NEVER_SKIP_LATE: post={_ID} question={_ID} stage=[a-z_]+ error=\w+ action=(?:prior_disabled|none_no_time)",
+        rf"TIER: question={_ID} tier=(?!FLOOR)[A-Z_]+ est=\d+\.\d+ allowance=-?(?:\d+\.\d+|nan) reason={_WORD}",
         rf"QUANT_ROUTE: question={_ID} class={_WORD} series={_WORD}(?:-[A-Z]+)? route={_WORD} reason={_WORD}",
         rf"QUANT_DEFER: question={_ID} reason={_WORD}",
         rf"QUANT_PUBLISH: question={_ID} route=(?:quant_only|blend)(?: members=\d+)?",
