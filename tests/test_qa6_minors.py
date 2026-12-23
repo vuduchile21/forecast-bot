@@ -152,5 +152,5 @@ def test_m5_a_full_last_page_is_flagged_and_alerted(
 def test_m9_a_real_host_is_refused_even_with_a_loopback_proxy_configured() -> None:
     """The suite's egress guard clears proxy variables, so a client dials the real host and the guard refuses it."""
     assert not any(os.environ.get(n) for n in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"))
-    with pytest.raises(requests.exceptions.ConnectionError):  # refused by the guard, or no DNS: never sent
+    with pytest.raises((RuntimeError, requests.exceptions.ConnectionError)):  # guard refusal, or no DNS: never sent
         requests.get("https://www.metaculus.com/api/posts/1/", timeout=5)
