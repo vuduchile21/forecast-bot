@@ -235,6 +235,14 @@ def _freeze_result(
 
 def _log_completion(state: _LoopState, log_prefix: str) -> None:
     """Log research activity separately from historical finding counts."""
+    if state.telemetry.steps and not state.telemetry.evidence_calls:
+        # An error, so it opens a Sentry issue: the session ends in a normal-looking report either way.
+        logger.error(
+            "%sRESEARCH_NO_EVIDENCE: stop=%s tool_calls=%s",
+            log_prefix,
+            state.telemetry.stop_reason,
+            state.telemetry.tool_calls,
+        )
     per_tool = state.telemetry.per_tool_counts
     searches = per_tool.get("search_news", 0) + per_tool.get("search_web", 0)
     t = state.telemetry
@@ -502,10 +510,11 @@ async def run_agentic_loop(
         wall = asyncio.timeout(config.wall_deadline_s)
         try:
             async with wall:
-                with agent_span("research_loop", config.model):
+                with agent_span("research_loop", config.model) as span:
                     await _run_loop_body(
                         state=state, tools=tools, config=config, llm_call=call, offered_tools=offered, now=now_fn
                     )
+                    span.set_attribute("bot.evidence_calls", state.telemetry.evidence_calls)
         except asyncio.CancelledError:
             if config.remaining_research_s is None or config.remaining_research_s() > 0:
                 raise

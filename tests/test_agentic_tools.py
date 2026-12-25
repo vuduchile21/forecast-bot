@@ -285,7 +285,9 @@ def _reset_tool_state() -> None:
     rendered_fetch.reset_render_state()
 
 
-def test_tool_schemas_include_private_forecast_and_research_tools() -> None:
+def test_tool_schemas_include_private_forecast_and_research_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("ASKNEWS_CLIENT_ID", "ASKNEWS_SECRET", "EXA_API_KEY"):
+        monkeypatch.setenv(name, "key")
     tools = agentic_tools.build_gap_fill_tools("topic")
     schemas = _tool_schemas(tools)
 

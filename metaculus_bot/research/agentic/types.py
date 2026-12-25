@@ -84,6 +84,8 @@ class LoopTelemetry:
     per_call_usage: list[CallUsage] = field(default_factory=list)
     tool_calls: int = 0
     per_tool_counts: dict[str, int] = field(default_factory=dict)
+    # Research calls that came back with something to read. Zero after a "report" means the report is the model's prior.
+    evidence_calls: int = 0
     rendered_fetches: int = 0
     dup_tool_calls: int = 0
     deadline_hit: bool = False
