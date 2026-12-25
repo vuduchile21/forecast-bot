@@ -47,8 +47,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/llama && cd /tmp/llama
-          gh release download -R ggml-org/llama.cpp --pattern '*bin-ubuntu-x64.*'
-          ls
+          URL=$(gh api 'repos/ggml-org/llama.cpp/releases?per_page=30' --jq '.[].assets[] | select(.name | test("ubuntu.*(x64|x86_64)")) | select(.name | test("vulkan|rocm|hip|sycl|openvino|cuda|cudart|kompute"; "i") | not) | .browser_download_url' | head -1)
+          if [ -z "$URL" ]; then
+            gh api 'repos/ggml-org/llama.cpp/releases?per_page=3' --jq '.[] | .tag_name, .assets[].name'
+            exit 1
+          fi
+          echo "runtime: $URL"
+          curl -fsSLO --retry 5 "$URL"
           for f in *.tar.gz; do [ -e "$f" ] && tar xzf "$f"; done
           for f in *.zip; do [ -e "$f" ] && unzip -q "$f"; done
           df -h /tmp /mnt || true
