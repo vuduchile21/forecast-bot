@@ -38,6 +38,9 @@ jobs:
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@v7
+        with:
+          # As production. nest_asyncio (via forecasting-tools) breaks asyncio.timeout on 3.14.
+          python-version: "3.12"
 
       - name: Install the bot
         run: uv sync --no-dev

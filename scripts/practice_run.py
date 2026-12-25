@@ -125,7 +125,8 @@ def _tool_statuses(transcript: list[dict[str, object]]) -> list[tuple[str, str]]
     return found
 
 
-async def run_one(name: str) -> None:
+async def run_one(name: str) -> bool:
+    """True when the agent really made model calls. The bot soft-fails, so a dead run otherwise exits 0."""
     question = practice_questions()[name]
     run_ref = os.getenv("GITHUB_RUN_ID", "local")
     started = time.monotonic()
@@ -164,6 +165,7 @@ async def run_one(name: str) -> None:
     }
     print("PRACTICE_SUMMARY " + json.dumps(summary, default=str), flush=True)
     print("PRACTICE_REPORT\n" + (loop.findings if loop else ""), flush=True)
+    return bool(summary["usage"])
 
 
 def main() -> None:
@@ -175,9 +177,11 @@ def main() -> None:
     logger.info("tracing=%s", "on" if tracing else "off (no SENTRY_DSN)")
     install_transport_guard()
     try:
-        asyncio.run(run_one(args.question))
+        did_work = asyncio.run(run_one(args.question))
     finally:
         sentry_sdk.flush(timeout=30)
+    if not did_work:
+        raise SystemExit("the agent made no model call")
 
 
 if __name__ == "__main__":
