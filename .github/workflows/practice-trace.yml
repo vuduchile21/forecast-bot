@@ -28,6 +28,7 @@ jobs:
         question: [treasury, starship, quakes, shutdown]
     env:
       PYTHONUNBUFFERED: "1"
+      LLAMA_BUILD: b12939
       MODEL_REPO: ggml-org/gpt-oss-20b-GGUF
       MODEL_REVISION: 41e8a94d15d62070b36cf4553a0250717ecf46b8
       MODEL_FILE: gpt-oss-20b-MXFP4.gguf
@@ -42,20 +43,12 @@ jobs:
         run: uv sync --no-dev
 
       - name: Download the runtime and the model
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/llama && cd /tmp/llama
-          URL=$(gh api 'repos/ggml-org/llama.cpp/releases?per_page=30' --jq '.[].assets[] | select(.name | test("ubuntu.*(x64|x86_64)")) | select(.name | test("vulkan|rocm|hip|sycl|openvino|cuda|cudart|kompute"; "i") | not) | .browser_download_url' | head -1)
-          if [ -z "$URL" ]; then
-            gh api 'repos/ggml-org/llama.cpp/releases?per_page=3' --jq '.[] | .tag_name, .assets[].name'
-            exit 1
-          fi
-          echo "runtime: $URL"
-          curl -fsSLO --retry 5 "$URL"
-          for f in *.tar.gz; do [ -e "$f" ] && tar xzf "$f"; done
-          for f in *.zip; do [ -e "$f" ] && unzip -q "$f"; done
+          curl -fsSL --retry 5 -o runtime.tar.gz \
+            "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_BUILD}/llama-${LLAMA_BUILD}-bin-ubuntu-x64.tar.gz"
+          tar xzf runtime.tar.gz
           df -h /tmp /mnt || true
           curl -fsSL --retry 5 -o model.gguf "https://huggingface.co/${MODEL_REPO}/resolve/${MODEL_REVISION}/${MODEL_FILE}"
 
