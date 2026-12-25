@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import pytest
 import sentry_sdk
+from sentry_sdk.envelope import Envelope
+from sentry_sdk.transport import Transport
 
 from metaculus_bot import agent_tracing
 from metaculus_bot.research.agentic.loop import _execute_one_tool_call
@@ -67,6 +70,23 @@ async def test_success_stays_ok_and_content_is_off_by_default(
     await _call(ToolOutcome(content_markdown="secret result"))
     assert spans[0].status == "ok"
     assert not any("private words" in str(v) or "secret result" in str(v) for v in spans[0].attributes.values())
+
+
+def test_a_logged_error_opens_an_issue(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[str] = []
+
+    class Capture(Transport):
+        def capture_envelope(self, envelope: Envelope) -> None:
+            sent.extend(str(item.type) for item in envelope.items)
+
+    monkeypatch.setenv(agent_tracing.SENTRY_DSN_ENV, "https://key@example.invalid/1")
+    try:
+        assert agent_tracing.init_tracing(environment="test", transport=Capture)
+        logging.getLogger("some.module").error("nothing was read")
+        sentry_sdk.flush()
+    finally:
+        sentry_sdk.get_global_scope().set_client(None)
+    assert "event" in sent
 
 
 def test_no_dsn_means_no_sentry(monkeypatch: pytest.MonkeyPatch) -> None:

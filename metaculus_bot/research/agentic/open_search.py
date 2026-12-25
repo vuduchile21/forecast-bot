@@ -24,9 +24,9 @@ _MAX_BODY_BYTES = 2 * 1024 * 1024
 _MAX_RESULTS = 8
 # GDELT asks for at most one request every five seconds and answers faster ones with a plain-text notice.
 _GDELT_SPACING_S = 6.0
-_GDELT_ATTEMPTS = 3
+_GDELT_ATTEMPTS = 2
 # GDELT ANDs every word, so a sentence matches nothing: keep the few words that carry the meaning.
-_GDELT_MAX_WORDS = 4
+_GDELT_MAX_WORDS = 3
 _STOP_WORDS = frozenset(
     [
         "the",

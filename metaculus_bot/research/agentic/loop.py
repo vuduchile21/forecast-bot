@@ -71,6 +71,12 @@ from metaculus_bot.structured_output_schema import (
 
 logger = logging.getLogger(__name__)
 
+_SEND_BACK_FOR_EVIDENCE = (
+    "You are finishing without having read a single source: none of your calls returned outside evidence. "
+    "Before reporting, look up the current value, the base rate or recent coverage with a search or fetch tool. "
+    "If every source fails, say so plainly in the report."
+)
+
 
 def _summarize_dry_run(dry_run_forecast: dict[str, Any] | None) -> dict[str, Any] | None:
     """Normalize a dry-run forecast for the GHOST_PRE_JSON marker."""
@@ -233,9 +239,14 @@ def _freeze_result(
     )
 
 
+def _finishing_blind(state: _LoopState) -> bool:
+    """Tools were called and none returned outside evidence. A report from the briefing alone is not blind."""
+    return state.telemetry.tool_calls > 0 and not state.telemetry.evidence_calls
+
+
 def _log_completion(state: _LoopState, log_prefix: str) -> None:
     """Log research activity separately from historical finding counts."""
-    if state.telemetry.steps and not state.telemetry.evidence_calls:
+    if _finishing_blind(state):
         # An error, so it opens a Sentry issue: the session ends in a normal-looking report either way.
         logger.error(
             "%sRESEARCH_NO_EVIDENCE: stop=%s tool_calls=%s",
@@ -392,6 +403,14 @@ async def _run_loop_body(
                 now=now,
                 must_conclude=must_conclude,
             )
+            continue
+
+        if _finishing_blind(state) and not must_conclude and not state.sent_back_for_evidence:
+            state.sent_back_for_evidence = True
+            logger.warning(
+                "%sRESEARCH_SENT_BACK: tool_calls=%s evidence=0", state.log_prefix, state.telemetry.tool_calls
+            )
+            state.messages.append({"role": "user", "content": _SEND_BACK_FOR_EVIDENCE})
             continue
 
         state.report = assistant_message["content"].strip()

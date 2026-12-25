@@ -28,7 +28,7 @@ def test_no_search_tool_needs_a_key_the_bot_refuses_to_hold(monkeypatch: pytest.
 
 def test_gdelt_terms_drop_filler_and_stay_short() -> None:
     assert open_search.gdelt_terms("latest news about the government shutdown January 2027") == "government shutdown"
-    assert len(open_search.gdelt_terms("one two three four five six seven").split()) <= 4
+    assert len(open_search.gdelt_terms("one two three four five six seven").split()) <= 3
 
 
 @pytest.mark.asyncio
@@ -55,25 +55,45 @@ async def test_news_results_and_failures(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "https://e.org/a" in outcome.content_markdown
     answers.append({})
     assert (await open_search.search_news_open("Senate appropriations")).status == "empty"
-    answers.extend([open_search.OpenSearchError("HTTP 429")] * 3)
+    answers.extend([open_search.OpenSearchError("HTTP 429")] * 2)
     assert (await open_search.search_news_open("Senate appropriations")).status == "error"
 
 
+def _reply(content: str | None, *, call: str | None = None) -> dict[str, Any]:
+    calls = [{"id": "1", "function": {"name": call, "arguments": "{}"}}] if call else []
+    message = {"content": content, "tool_calls": calls}
+    return {"choices": [{"message": message, "finish_reason": "stop"}]}
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("status", "alerts"), [("error", 1), ("ok", 0)])
-async def test_a_report_with_nothing_read_is_logged_as_an_error(
-    status: str, alerts: int, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(("status", "blind"), [("error", True), ("ok", False)])
+async def test_a_report_with_nothing_read_is_sent_back_once_then_logged_as_an_error(
+    status: str, blind: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
     async def search(**_: Any) -> ToolOutcome:
         return ToolOutcome(content_markdown="x", status=status)
 
-    call = {"id": "1", "function": {"name": "search", "arguments": "{}"}}
-    replies = [{"content": None, "tool_calls": [call]}, {"content": "A confident report."}]
+    replies = [_reply(None, call="search"), _reply("A confident report."), _reply("Still nothing read.")]
+    asked: list[int] = []
 
-    async def llm(*_: Any) -> dict[str, Any]:
-        return {"choices": [{"message": replies.pop(0), "finish_reason": "stop"}]}
+    async def llm(messages: list[dict[str, Any]], _tools: Any) -> dict[str, Any]:
+        asked.append(len(messages))
+        return replies[len(asked) - 1]
 
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.WARNING):
         result = await run_agentic_loop("s", "u", [tool_spec("search", search)], loop_config(), llm_call=llm)
     assert result.telemetry.stop_reason == "report"
-    assert sum("RESEARCH_NO_EVIDENCE" in record.message for record in caplog.records) == alerts
+    assert len(asked) == (3 if blind else 2)
+    assert ("Still nothing read." if blind else "A confident report.") in result.findings_markdown
+    assert sum("RESEARCH_NO_EVIDENCE" in record.message for record in caplog.records) == int(blind)
+
+
+@pytest.mark.asyncio
+async def test_a_report_from_the_briefing_alone_is_left_alone(caplog: pytest.LogCaptureFixture) -> None:
+    async def llm(*_: Any) -> dict[str, Any]:
+        return _reply("The briefing settles it.")
+
+    with caplog.at_level(logging.WARNING):
+        result = await run_agentic_loop("s", "u", [], loop_config(), llm_call=llm)
+    assert result.telemetry.steps == 1
+    assert not [record for record in caplog.records if "RESEARCH_" in record.message]

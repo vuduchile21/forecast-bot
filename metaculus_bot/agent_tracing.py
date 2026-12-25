@@ -45,7 +45,8 @@ def init_tracing(*, environment: str, **options: Any) -> bool:
         environment=environment,
         traces_sample_rate=1.0,
         auto_enabling_integrations=False,
-        integrations=[LoggingIntegration(level=logging.WARNING)],
+        # SDK 3 opens no issue for a logged error unless event_level is set.
+        integrations=[LoggingIntegration(level=logging.WARNING, event_level=logging.ERROR)],
         **options,
     )
     return True
