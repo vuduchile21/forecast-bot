@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -20,6 +21,18 @@ from metaculus_bot.constants import (
 )
 from metaculus_bot.research.agentic.types import ToolOutcome
 from metaculus_bot.research.workspace import PythonWorkspace
+
+# How a refused connection reads from inside the sandbox, whichever HTTP library the program used.
+_NETWORK_FAILURE = re.compile(
+    r"NameResolutionError|name resolution|gaierror|getaddrinfo|Failed to establish a new connection"
+)
+_URL_IN_CODE = re.compile(r"https?://[^\s'\"\\)]+")
+
+
+def _offline_hint(code: str) -> str:
+    urls = list(dict.fromkeys(_URL_IN_CODE.findall(code)))
+    targets = f" You asked for: {', '.join(urls)}" if urls else ""
+    return f"run_python has no network access, so no request from it can work. Call the fetch tool instead.{targets}"
 
 
 def _usage(root: Path) -> int:
@@ -118,7 +131,11 @@ async def _execute(code: str, ws: PythonWorkspace, timeout_s: float) -> ToolOutc
         shutil.rmtree(spill_dir)
     if _remaining_space(ws) < 0 or (process.returncode == -signal.SIGXFSZ):
         error = "Workspace limit reached. Output may be incomplete."
-    return _outcome(ws, path, name, error)
+    outcome = _outcome(ws, path, name, error)
+    if error and _NETWORK_FAILURE.search(outcome.content_markdown):
+        # The library traceback runs to kilobytes, stays in the conversation and never says the sandbox is offline.
+        return ToolOutcome(content_markdown=_offline_hint(code), method="run_python", status="error")
+    return outcome
 
 
 def _outcome(ws: PythonWorkspace, path: Path, name: str, error: str) -> ToolOutcome:
