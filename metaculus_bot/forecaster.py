@@ -24,6 +24,7 @@ from forecasting_tools.data_models.questions import ConditionalQuestion, DateQue
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
 from forecasting_tools.util.misc import clean_indents
 
+from metaculus_bot.agent_tracing import agent_span, record_tool_outcome, tool_span
 from metaculus_bot.aggregation_pipeline import AggregationPipeline
 from metaculus_bot.aggregation_strategies import (
     AggregationStrategy,
@@ -199,7 +200,8 @@ class ContinuationForecaster:
             raise ValueError("Continuation cannot be invoked with a different prompt")
         role_token = call_role.set(forecaster_role(OPUS_FORECASTER.model))
         try:
-            return await self._continue(self.messages)
+            with agent_span("forecaster", self.model):
+                return await self._continue(self.messages)
         finally:
             call_role.reset(role_token)
             if self.python_calls:
@@ -226,6 +228,12 @@ class ContinuationForecaster:
         raise ContinuationStepExhaustedError("Forecast continuation exhausted tool steps without emitting a forecast")
 
     async def _tool_reply(self, call: dict[str, Any]) -> dict[str, Any]:
+        with tool_span(call["function"]["name"], call["function"]["arguments"]) as span:
+            outcome, reply = await self._run_tool_reply(call)
+            record_tool_outcome(span, status=outcome.status, method=outcome.method, content=reply["content"])
+            return reply
+
+    async def _run_tool_reply(self, call: dict[str, Any]) -> tuple[ToolOutcome, dict[str, Any]]:
         name = call["function"]["name"]
         workspace = self.context.workspace
         max_chars = workspace.max_result_chars if workspace is not None else PYTHON_OUTPUT_LIMIT
@@ -254,7 +262,8 @@ class ContinuationForecaster:
                 else _CONTINUATION_RESEARCH_REFUSAL
             )
             outcome = ToolOutcome(content_markdown=refusal, status="error", method="internal")
-        return {"role": "tool", "tool_call_id": call["id"], "content": format_tool_content(name, outcome, max_chars)}
+        content = format_tool_content(name, outcome, max_chars)
+        return outcome, {"role": "tool", "tool_call_id": call["id"], "content": content}
 
 
 class ContinuationFallbackError(Exception):

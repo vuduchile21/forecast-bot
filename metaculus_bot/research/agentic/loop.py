@@ -15,6 +15,7 @@ from httpx import HTTPError
 from openai import OpenAIError
 from pydantic import ValidationError
 
+from metaculus_bot.agent_tracing import agent_span, record_tool_outcome, tool_span
 from metaculus_bot.numeric.date_axis import to_epoch
 from metaculus_bot.question_types import QuestionType
 from metaculus_bot.research.agentic.dispatch import (
@@ -140,6 +141,17 @@ async def _execute_one_tool_call(
     tools_by_name: dict[str, ToolSpec],
     config: LoopConfig,
 ) -> _ToolExecutionResult:
+    with tool_span(tool_call.name, tool_call.arguments) as span:
+        result = await _dispatch_tool_call(tool_call, tools_by_name, config)
+        record_tool_outcome(span, status=result.status, method=result.method, content=result.content)
+        return result
+
+
+async def _dispatch_tool_call(
+    tool_call: _ToolCall,
+    tools_by_name: dict[str, ToolSpec],
+    config: LoopConfig,
+) -> _ToolExecutionResult:
     try:
         arguments = parse_arguments(tool_call.arguments)
     except (json.JSONDecodeError, ValueError) as exc:
@@ -155,6 +167,7 @@ async def _execute_one_tool_call(
         content=format_tool_content(tool_call.name, outcome, config.max_result_chars),
         method=outcome.method,
         image_views=outcome.image_views,
+        status=outcome.status,
     )
 
 
@@ -171,7 +184,9 @@ async def _execute_tool_batch(
     research = []
     for call in tool_calls:
         if call.name == PRIVATE_FORECAST:
-            results[call.id] = _private_forecast(state, call, config)
+            with tool_span(call.name, call.arguments) as span:
+                result = results[call.id] = _private_forecast(state, call, config)
+                record_tool_outcome(span, status=result.status, method=result.method, content=result.content)
         else:
             research.append(call)
     admitted = _admit_tool_calls(research, state, config, must_conclude=must_conclude)
@@ -487,9 +502,10 @@ async def run_agentic_loop(
         wall = asyncio.timeout(config.wall_deadline_s)
         try:
             async with wall:
-                await _run_loop_body(
-                    state=state, tools=tools, config=config, llm_call=call, offered_tools=offered, now=now_fn
-                )
+                with agent_span("research_loop", config.model):
+                    await _run_loop_body(
+                        state=state, tools=tools, config=config, llm_call=call, offered_tools=offered, now=now_fn
+                    )
         except asyncio.CancelledError:
             if config.remaining_research_s is None or config.remaining_research_s() > 0:
                 raise

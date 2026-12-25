@@ -46,6 +46,7 @@ class _ToolExecutionResult:
     content: str
     method: str = ""
     image_views: list[ImageView] = field(default_factory=list)
+    status: str = "ok"
 
 
 def _get_field(value: Any, field: str) -> Any:

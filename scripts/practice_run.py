@@ -1,0 +1,184 @@
+"""Run the real research loop and forecaster on one practice question, traced in Sentry.
+
+Practice questions are written here, not taken from a live tournament, so nothing about an open question is exposed.
+Nothing is published to Metaculus. The model is whatever OPENROUTER_API_BASE serves (a local llama-server in CI), so
+a run costs nothing.
+
+    uv run python -m scripts.practice_run --question treasury
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+import re
+import time
+from datetime import UTC, datetime
+
+import sentry_sdk
+from forecasting_tools import BinaryQuestion, NumericQuestion
+
+from metaculus_bot.agent_tracing import conversation, init_tracing
+from metaculus_bot.forecaster import ContinuationForecaster
+from metaculus_bot.llm_transport import install_transport_guard
+from metaculus_bot.numeric.utils import bound_messages
+from metaculus_bot.prompts import binary_prompt, numeric_prompt
+from metaculus_bot.research.agentic_gap_fill import run_gap_fill_v2
+from metaculus_bot.structured_output_schema import parse_structured_block
+
+logger = logging.getLogger("practice_run")
+
+BRIEFING = "(Practice run: no briefing was prepared. Research the question yourself with the tools.)"
+_OPENS = datetime(2026, 12, 25, tzinfo=UTC)
+_CLOSES = datetime(2027, 1, 4, tzinfo=UTC)
+
+
+def _binary(post_id: int, text: str, criteria: str, resolves: datetime) -> BinaryQuestion:
+    return BinaryQuestion(
+        question_text=text,
+        id_of_post=post_id,
+        id_of_question=post_id,
+        resolution_criteria=criteria,
+        fine_print="",
+        scheduled_resolution_time=resolves,
+        open_time=_OPENS,
+        close_time=_CLOSES,
+    )
+
+
+def _numeric(
+    post_id: int, text: str, criteria: str, resolves: datetime, *, low: float, high: float, unit: str
+) -> NumericQuestion:
+    return NumericQuestion(
+        question_text=text,
+        id_of_post=post_id,
+        id_of_question=post_id,
+        resolution_criteria=criteria,
+        fine_print="",
+        scheduled_resolution_time=resolves,
+        lower_bound=low,
+        upper_bound=high,
+        open_lower_bound=low != 0,
+        open_upper_bound=True,
+        zero_point=None,
+        unit_of_measure=unit,
+        open_time=_OPENS,
+        close_time=_CLOSES,
+    )
+
+
+def practice_questions() -> dict[str, BinaryQuestion | NumericQuestion]:
+    return {
+        "treasury": _numeric(
+            900001,
+            "What will the 10-year US Treasury constant maturity yield be on January 8, 2027?",
+            "Resolves to the value of FRED series DGS10 for January 8, 2027, in percent.",
+            datetime(2027, 1, 11, tzinfo=UTC),
+            low=3.0,
+            high=6.0,
+            unit="%",
+        ),
+        "starship": _binary(
+            900002,
+            "Will SpaceX launch a Starship vehicle between January 1 and January 31, 2027?",
+            "Resolves Yes if a Starship/Super Heavy stack lifts off between January 1 and January 31, 2027 (UTC), "
+            "as reported by SpaceX or credible news coverage.",
+            datetime(2027, 2, 1, tzinfo=UTC),
+        ),
+        "quakes": _numeric(
+            900003,
+            "How many earthquakes of magnitude 6.0 or higher will occur worldwide from January 1 to January 14, 2027?",
+            "Resolves to the count returned by the USGS earthquake catalog (earthquake.usgs.gov/fdsnws/event/1/count) "
+            "for magnitude 6.0 and above, January 1 to January 14, 2027 inclusive, UTC.",
+            datetime(2027, 1, 16, tzinfo=UTC),
+            low=0.0,
+            high=20.0,
+            unit="earthquakes",
+        ),
+        "shutdown": _binary(
+            900004,
+            "Will a lapse in US federal appropriations begin between January 1 and February 15, 2027?",
+            "Resolves Yes if any federal agency enters a funding lapse that starts between January 1 and "
+            "February 15, 2027, according to the US Office of Personnel Management or credible news coverage.",
+            datetime(2027, 2, 16, tzinfo=UTC),
+        ),
+    }
+
+
+def _forecast_prompt(question: BinaryQuestion | NumericQuestion) -> str:
+    pointer = "Research is in the preceding conversation."
+    if isinstance(question, BinaryQuestion):
+        return binary_prompt(question, pointer)
+    upper, lower = bound_messages(question, stated_tail_fields=True)
+    return numeric_prompt(question, pointer, lower, upper)
+
+
+def _tool_statuses(transcript: list[dict[str, object]]) -> list[tuple[str, str]]:
+    found = []
+    for message in transcript:
+        if message.get("role") == "tool":
+            match = re.search(r"^status: (\S+)", str(message.get("content")), re.MULTILINE)
+            found.append((str(message.get("name")), match.group(1) if match else "ok"))
+    return found
+
+
+async def run_one(name: str) -> None:
+    question = practice_questions()[name]
+    run_ref = os.getenv("GITHUB_RUN_ID", "local")
+    started = time.monotonic()
+    with (
+        conversation(f"{name}-{run_ref}"),
+        sentry_sdk.start_span(
+            name=f"forecast_question {name}",
+            parent_span=None,
+            attributes={"sentry.op": "function", "bot.question": name, "bot.question_type": type(question).__name__},
+        ) as root,
+    ):
+        research = await run_gap_fill_v2(question, BRIEFING, is_benchmarking=False)
+        loop = research.research_loop_result
+        payload = research.archive_payload or {}
+        context = loop.continuation_context if loop else None
+        block = None
+        if loop is not None and context is not None:
+            root.set_attribute("bot.research_exit", loop.exit_cause)
+            try:
+                forecaster = ContinuationForecaster(context.driver_model, context, time.monotonic() + 900)
+                reply = await forecaster.invoke(_forecast_prompt(question))
+                kind = "binary" if isinstance(question, BinaryQuestion) else "numeric"
+                block = parse_structured_block(reply, kind)
+            finally:
+                await context.cleanup()
+        root.set_attribute("bot.forecast_parsed", block is not None)
+        trace_id = root.trace_id
+    summary = {
+        "question": name,
+        "trace_id": trace_id,
+        "wall_s": round(time.monotonic() - started, 1),
+        "research_exit": loop.exit_cause if loop else "none",
+        "tools": _tool_statuses(payload.get("transcript", [])),
+        "usage": payload.get("telemetry", {}).get("per_call_usage", []),
+        "forecast": block.model_dump(mode="json") if block is not None else None,
+    }
+    print("PRACTICE_SUMMARY " + json.dumps(summary, default=str), flush=True)
+    print("PRACTICE_REPORT\n" + (loop.findings if loop else ""), flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--question", choices=sorted(practice_questions()), required=True)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    tracing = init_tracing(environment="practice")
+    logger.info("tracing=%s", "on" if tracing else "off (no SENTRY_DSN)")
+    install_transport_guard()
+    try:
+        asyncio.run(run_one(args.question))
+    finally:
+        sentry_sdk.flush(timeout=30)
+
+
+if __name__ == "__main__":
+    main()

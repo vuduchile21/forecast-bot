@@ -10,6 +10,7 @@ from typing import Any, Protocol
 import openai
 from litellm import acompletion
 
+from metaculus_bot.agent_tracing import chat_span, record_response
 from metaculus_bot.constants import OAI_ANTH_OPENROUTER_KEY_ENV, OPENROUTER_API_KEY_ENV, PERSONAL_ANTHROPIC_KEY_ENV
 from metaculus_bot.credit_telemetry import DIRECT_KEY_ALIAS, DONATED_KEY_ALIAS, PERSONAL_KEY_ALIAS, llm_call_metadata
 from metaculus_bot.fallback_openrouter import (
@@ -101,7 +102,10 @@ async def _call_transport(
     if credit_latched():
         raise CreditLatchedError("credit latch set: no further paid call this run")
     try:
-        return await acompletion(**kwargs)
+        with chat_span(kwargs["model"], messages=messages, tools=tools_json) as span:
+            response = await acompletion(**kwargs)
+            record_response(span, response)
+            return response
     except Exception as exc:
         notify_if_credit_exhausted(exc)
         raise

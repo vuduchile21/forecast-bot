@@ -94,6 +94,8 @@ def _tool_error_result(tool_call: _ToolCall, message: str, max_result_chars: int
         tool_call_id=tool_call.id,
         tool_name=tool_call.name,
         content=format_tool_content(tool_call.name, outcome, max_result_chars),
+        method=outcome.method,
+        status=outcome.status,
     )
 
 

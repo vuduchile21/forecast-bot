@@ -1,0 +1,86 @@
+# Runs the real research loop and forecaster on practice questions and sends the traces to Sentry.
+#
+# Free: the model is gpt-oss-20b on the runner's own CPU. It never publishes to Metaculus and never sees the
+# donated OpenRouter key. Runs only for commits on the sentry-tracing branch whose message contains [trace].
+name: Practice trace (Sentry)
+
+on:
+  push:
+    branches: [sentry-tracing]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: practice-trace-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  trace:
+    if: contains(github.event.head_commit.message, '[trace]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        question: [treasury, starship, quakes, shutdown]
+    env:
+      PYTHONUNBUFFERED: "1"
+      MODEL_REPO: ggml-org/gpt-oss-20b-GGUF
+      MODEL_REVISION: 41e8a94d15d62070b36cf4553a0250717ecf46b8
+      MODEL_FILE: gpt-oss-20b-MXFP4.gguf
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the bot
+        run: uv sync --no-dev
+
+      - name: Download the runtime and the model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/llama && cd /tmp/llama
+          gh release download -R ggml-org/llama.cpp --pattern '*bin-ubuntu-x64.*'
+          ls
+          for f in *.tar.gz; do [ -e "$f" ] && tar xzf "$f"; done
+          for f in *.zip; do [ -e "$f" ] && unzip -q "$f"; done
+          df -h /tmp /mnt || true
+          curl -fsSL --retry 5 -o model.gguf "https://huggingface.co/${MODEL_REPO}/resolve/${MODEL_REVISION}/${MODEL_FILE}"
+
+      - name: Start the model server
+        run: |
+          set -euo pipefail
+          SERVER=$(find /tmp/llama -name llama-server -type f | head -1)
+          LD_LIBRARY_PATH=$(dirname "$SERVER") nohup "$SERVER" -m /tmp/llama/model.gguf -c 49152 -np 1 -t 4 \
+            --host 127.0.0.1 --port 8081 --jinja --temp 0 --seed 1234 --alias gpt-oss-20b \
+            --chat-template-kwargs '{"reasoning_effort":"low"}' > /tmp/llama/server.log 2>&1 &
+          for _ in $(seq 1 120); do curl -fsS http://127.0.0.1:8081/health && break; sleep 5; done
+          curl -fsS http://127.0.0.1:8081/health
+
+      - name: Forecast one practice question
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_RELEASE: ${{ github.sha }}
+          SENTRY_CAPTURE_CONTENT: "true"
+          SENTRY_GEN_AI_PROVIDER: llama.cpp
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          # Same key situation as production today: no AskNews grant yet, and no paid keys by rule.
+          OAI_ANTH_OPENROUTER_KEY: local-server-no-key
+          OPENROUTER_API_BASE: http://127.0.0.1:8081/v1
+          GAP_FILL_V2_ENABLED: "true"
+          GAP_FILL_V2_DRIVER_MODEL: openai/gpt-oss-20b
+          GAP_FILL_V2_DRIVER_EFFORT: low
+          GAP_FILL_V2_MAX_TOOL_CALLS: "14"
+          GAP_FILL_V2_WALL_DEADLINE: "2100"
+        run: .venv/bin/python -m scripts.practice_run --question "${{ matrix.question }}"
+
+      - name: Server log on failure
+        if: failure()
+        run: tail -60 /tmp/llama/server.log || true

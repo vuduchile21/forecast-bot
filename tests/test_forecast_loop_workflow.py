@@ -22,10 +22,16 @@ def _loop_job_text() -> str:
 
 def test_the_loop_is_the_only_forecasting_workflow() -> None:
     names = sorted(p.name for p in WORKFLOWS.glob("*.y*ml"))
-    assert names == ["ci.yaml", "forecast-loop.yml", "g2-backtest.yml", "test_slow.yaml"]
+    assert names == ["ci.yaml", "forecast-loop.yml", "g2-backtest.yml", "practice-trace.yml", "test_slow.yaml"]
     for path in WORKFLOWS.glob("*.y*ml"):
         if path != LOOP:
             assert "main.py" not in path.read_text(), f"{path.name} must not run the bot"
+
+
+def test_the_practice_trace_can_neither_publish_nor_spend() -> None:
+    text = (WORKFLOWS / "practice-trace.yml").read_text()
+    used = {part.split("}}")[0].strip() for part in text.split("secrets.")[1:]}
+    assert used == {"SENTRY_DSN", "FRED_API_KEY"}
 
 
 def test_no_paid_or_personal_key_reaches_the_bot() -> None:
