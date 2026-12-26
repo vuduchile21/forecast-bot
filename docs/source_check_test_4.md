@@ -42,7 +42,7 @@ The first two columns are the third test.
 | 69 | 4, 8 | no report, the model server rejected the output | no | 12 | `e63b8e5e` |
 | 70 | 5, 6 | 5.5 | yes | 6 | `565465a5` |
 
-Eight of the ten asked for January 2027 first. Each was told that it has not happened, and each then asked for past periods.
+Eight of the ten asked for January 2027. Each was told that it has not happened, and each has counts for past periods too.
 
 **The fix does what it should: no run took a number from the future.** The guesses are still uneven. Three of the five misses
 came from a small or odd sample, one from a made-up rate and one has no report. The five "before" runs landed close three
