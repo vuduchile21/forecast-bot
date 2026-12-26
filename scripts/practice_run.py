@@ -200,6 +200,8 @@ async def run_one(name: str) -> bool:
         "question": name,
         "arm": arm,
         "seed": seed,
+        "draft_sources": payload.get("telemetry", {}).get("draft_sources"),
+        "final_sources": payload.get("telemetry", {}).get("final_sources"),
         "evidence_calls": payload.get("telemetry", {}).get("evidence_calls"),
         "trace_id": trace_id,
         "wall_s": round(time.monotonic() - started, 1),
@@ -209,6 +211,9 @@ async def run_one(name: str) -> bool:
         "forecast": block.model_dump(mode="json") if block is not None else None,
     }
     print("PRACTICE_SUMMARY " + json.dumps(summary, default=str), flush=True)
+    transcript = payload.get("transcript", [])
+    replies = [str(m.get("content") or "") for m in transcript if m.get("role") == "assistant"]
+    print("PRACTICE_RAW_REPORT\n" + (replies[-1] if replies else ""), flush=True)
     print("PRACTICE_REPORT\n" + (loop.findings if loop else ""), flush=True)
     return bool(summary["usage"])
 

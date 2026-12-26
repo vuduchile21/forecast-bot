@@ -228,7 +228,9 @@ class ContinuationForecaster:
         raise ContinuationStepExhaustedError("Forecast continuation exhausted tool steps without emitting a forecast")
 
     async def _tool_reply(self, call: dict[str, Any]) -> dict[str, Any]:
-        with tool_span(call["function"]["name"], call["function"]["arguments"]) as span:
+        name = call["function"]["name"]
+        offered = any((tool.get("function") or tool).get("name") == name for tool in self.context.tools_json)
+        with tool_span(name, call["function"]["arguments"], offered=offered) as span:
             outcome, reply = await self._run_tool_reply(call)
             record_tool_outcome(span, status=outcome.status, method=outcome.method, content=reply["content"])
             return reply

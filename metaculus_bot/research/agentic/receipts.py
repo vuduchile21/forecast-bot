@@ -1,0 +1,261 @@
+"""Check the sources a report names against what the run's own tools returned.
+
+A model that found nothing can still write "Reuters, Dec 15" in its table of evidence. The conversation holds every
+result it was given, so a source that appears in none of them has no receipt. That proves only that nothing in this
+run returned it. It does not prove the source is fake, and a receipt does not prove the source says what the row says.
+
+Plain rules, no model: the same report always gets the same answer.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from metaculus_bot.research.agentic.dispatch import NOT_EVIDENCE
+
+Receipt = Literal["opened", "seen", "none", "recalled"]
+
+_SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}")
+_OK_RESULT = re.compile(r"^status: ok\b", re.MULTILINE)
+_RECALLED = re.compile(
+    r"memory|recall|unverified|training|prior knowledge|general knowledge|background knowledge", re.I
+)
+# A row that reports a failed lookup claims nothing.
+_NOT_FOUND = re.compile(
+    r"\b(?:unable|could not|couldn't|cannot|failed|not (?:available|accessible|found|retrieved)|unavailable|no (?:data|result|access))",
+    re.I,
+)
+_DASHES = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013", "-"))
+# A run of capitalised words, or one with inner capitals or digits (SpaceNews, DGS10).
+_NAME = re.compile(r"(?:[A-Z][\w&']*|[a-z]+[A-Z]\w*)(?:[ .-](?:[A-Z][\w&']*|of the|of|for)(?=[ .,-]|$))*[\w&']*")
+_GENERIC = frozenset(
+    [
+        "a",
+        "an",
+        "analysis",
+        "and",
+        "announcement",
+        "article",
+        "assumption",
+        "average",
+        "base",
+        "briefing",
+        "calculated",
+        "calculation",
+        "calendar",
+        "computed",
+        "current",
+        "data",
+        "date",
+        "estimate",
+        "expert",
+        "external",
+        "fact",
+        "forecast",
+        "general",
+        "google",
+        "historical",
+        "history",
+        "index",
+        "industry",
+        "internal",
+        "key",
+        "latest",
+        "law",
+        "major",
+        "market",
+        "markets",
+        "media",
+        "memo",
+        "model",
+        "multiple",
+        "my",
+        "national",
+        "news",
+        "no",
+        "none",
+        "notes",
+        "official",
+        "online",
+        "other",
+        "outlet",
+        "outlets",
+        "own",
+        "page",
+        "poisson",
+        "press",
+        "primary",
+        "prior",
+        "private",
+        "public",
+        "python",
+        "question",
+        "rate",
+        "recent",
+        "record",
+        "records",
+        "release",
+        "report",
+        "reports",
+        "research",
+        "resolution",
+        "result",
+        "results",
+        "run",
+        "same",
+        "schedule",
+        "search",
+        "secondary",
+        "series",
+        "several",
+        "simulation",
+        "site",
+        "snapshot",
+        "source",
+        "sources",
+        "statement",
+        "statistical",
+        "statistics",
+        "status",
+        "summary",
+        "table",
+        "the",
+        "this",
+        "tool",
+        "update",
+        "various",
+        "web",
+        "website",
+        "wire",
+    ]
+)
+# Names a tool stands for even when its text spells them another way.
+_ALIASES = {
+    "fred": ("stlouisfed",),
+    "federal reserve economic data": ("stlouisfed",),
+    "st louis fed": ("stlouisfed",),
+    "hvo": ("hawaiian volcano observatory", "volcanoes.usgs.gov"),
+    "ap": ("associated press", "apnews"),
+    "associated press": ("apnews",),
+    "eia": ("eia.gov", "energy information administration"),
+    "bls": ("bls.gov", "bureau of labor statistics"),
+    "opm": ("opm.gov", "office of personnel management"),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class SourceRow:
+    name: str
+    receipt: Receipt
+
+
+def _cells(line: str) -> list[str]:
+    return [re.sub(r"[*_`]", "", cell).strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _source_rows(report: str) -> list[tuple[str, str]]:
+    """The source cell and the whole row, for every table with a Source column."""
+    rows: list[tuple[str, str]] = []
+    lines = report.translate(_DASHES).splitlines()
+    column: int | None = None
+    for index, line in enumerate(lines):
+        if "|" not in line:
+            column = None
+            continue
+        if _SEPARATOR.match(line):
+            header = [cell.lower() for cell in _cells(lines[index - 1])] if index else []
+            column = next((i for i, cell in enumerate(header) if cell.startswith("source")), None)
+            if column is not None and header[column].startswith("source tier"):
+                column = None
+            continue
+        cells = _cells(line)
+        if column is not None and column < len(cells) and cells[column].strip("-— "):
+            rows.append((cells[column], line))
+    return rows
+
+
+def _names(cell: str) -> list[str]:
+    """The proper names in a source cell; those in brackets count only when nothing outside them does."""
+    outside = re.sub(r"\(.*?\)|\[.*?\]", " ", cell)
+    acronyms = re.findall(r"\(([A-Z]{2,6})\)", cell)
+    for text in (outside, cell):
+        found = []
+        for match in _NAME.finditer(re.sub(r"https?://(?:www\.)?|\bU\.?S\.? |(?<=\bSt)\.", "", text)):
+            words = match.group(0).strip(" .-").split()
+            while words and words[0].lower() in _GENERIC:
+                words = words[1:]
+            while words and words[-1].lower() in _GENERIC:
+                words = words[:-1]
+            if words and len(" ".join(words)) > 1:
+                found.append(" ".join(words))
+        if found:
+            return found + acronyms
+    return re.findall(r"\b[\w-]+\.(?:com|org|gov|net|edu|int)\b", cell)
+
+
+def _spellings(names: list[str]) -> list[str]:
+    """The first name is the source; codes in it (FRED DGS10) and its bracketed acronym stand for it too."""
+    first = names[0]
+    codes = [word for word in first.split() if len(word) > 2 and re.fullmatch(r"[A-Z0-9&]+", word)]
+    return [first, *codes, *(name for name in names[1:] if re.fullmatch(r"[A-Z]{2,6}", name))]
+
+
+def _returned(messages: Sequence[Any]) -> tuple[str, str]:
+    """All text the lookups returned, and the addresses of the pages and series they opened."""
+    arguments: dict[str, str] = {}
+    text, opened = [], []
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        for call in message.get("tool_calls") or []:
+            function = call.get("function") or {}
+            arguments[str(call.get("id"))] = f"{function.get('name', '')} {function.get('arguments', '')}"
+        if message.get("role") != "tool" or str(message.get("name", "")) in NOT_EVIDENCE:
+            continue
+        content = message.get("content")
+        body = content if isinstance(content, str) else json.dumps(content, default=str)
+        asked = arguments.get(str(message.get("tool_call_id")), "")
+        if asked.split(" ", 1)[0] in NOT_EVIDENCE or not _OK_RESULT.search(body):
+            continue
+        text.append(body)
+        if not asked.startswith("search"):
+            opened.append(asked)
+            opened.extend(re.findall(r"https?://\S+", body.split("\n\n", 1)[0]))
+    return "\n".join(text).translate(_DASHES).lower(), "\n".join(opened).lower()
+
+
+def _mentions(name: str, haystack: str) -> bool:
+    spellings = (name.lower(), *_ALIASES.get(name.lower(), ()))
+    return any(
+        re.search(rf"(?<![a-z0-9]){re.escape(spelling)}(?![a-z0-9])", haystack)
+        or (len(spelling) > 4 and spelling.replace(" ", "") in haystack)
+        for spelling in spellings
+    )
+
+
+def _receipt(names: list[str], row: str, text: str, opened: str) -> Receipt:
+    if any(_mentions(name, opened) for name in names):
+        return "opened"
+    if any(_mentions(name, text) for name in names):
+        return "seen"
+    return "recalled" if _RECALLED.search(row) else "none"
+
+
+def check_sources(report: str, messages: Sequence[Any]) -> list[SourceRow]:
+    """One entry per named source in the report's source tables, in order, without repeats."""
+    text, opened = _returned(messages)
+    checked: dict[str, SourceRow] = {}
+    for cell, row in _source_rows(report):
+        names = _names(cell)
+        if not names or cell.lower().startswith("no ") or _NOT_FOUND.search(row):
+            continue
+        checked.setdefault(names[0].lower(), SourceRow(names[0], _receipt(_spellings(names), row, text, opened)))
+    return list(checked.values())
+
+
+def without_receipt(rows: Sequence[SourceRow]) -> list[str]:
+    return [row.name for row in rows if row.receipt == "none"]

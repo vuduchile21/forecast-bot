@@ -15,7 +15,7 @@ from httpx import HTTPError
 from openai import OpenAIError
 from pydantic import ValidationError
 
-from metaculus_bot.agent_tracing import agent_span, record_tool_outcome, tool_span
+from metaculus_bot.agent_tracing import agent_span, record_evidence, record_tool_outcome, tool_span
 from metaculus_bot.numeric.date_axis import to_epoch
 from metaculus_bot.question_types import QuestionType
 from metaculus_bot.research.agentic.dispatch import (
@@ -45,6 +45,7 @@ from metaculus_bot.research.agentic.loop_state import (
     replay_response_message,
 )
 from metaculus_bot.research.agentic.peer_transcript import shareable_text
+from metaculus_bot.research.agentic.receipts import check_sources
 from metaculus_bot.research.agentic.tool_schemas import PRIVATE_FORECAST, _tool_schemas
 from metaculus_bot.research.agentic.tools import materialize_cached_file
 from metaculus_bot.research.agentic.types import (
@@ -71,6 +72,12 @@ from metaculus_bot.structured_output_schema import (
 )
 
 logger = logging.getLogger(__name__)
+
+_SEND_BACK_FOR_SOURCES = (
+    "Your source table names these, but no tool in this investigation returned them: {names}. For each one, look it "
+    "up now, or mark the row as from memory, or remove it along with anything that rests on it. Then give the whole "
+    "report again."
+)
 
 
 def _summarize_dry_run(dry_run_forecast: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -142,7 +149,7 @@ async def _execute_one_tool_call(
     tools_by_name: dict[str, ToolSpec],
     config: LoopConfig,
 ) -> _ToolExecutionResult:
-    with tool_span(tool_call.name, tool_call.arguments) as span:
+    with tool_span(tool_call.name, tool_call.arguments, offered=tool_call.name in tools_by_name) as span:
         result = await _dispatch_tool_call(tool_call, tools_by_name, config)
         record_tool_outcome(span, status=result.status, method=result.method, content=result.content)
         return result
@@ -246,10 +253,44 @@ def _finishing_blind(state: _LoopState, config: LoopConfig) -> bool:
     return lookups > 0 or not config.has_briefing
 
 
+def _unmet_request(state: _LoopState, config: LoopConfig, *, must_conclude: bool) -> str | None:
+    """What the finished report still lacks, asked for once: receipts for its sources."""
+    unbacked = _check_receipts(state, config)
+    if must_conclude:
+        return None
+    if unbacked and not state.sent_back_for_sources:
+        state.sent_back_for_sources = True
+        logger.warning("%sRESEARCH_SOURCES_SENT_BACK: count=%s", state.log_prefix, len(unbacked))
+        return _SEND_BACK_FOR_SOURCES.format(names=", ".join(unbacked))
+    return None
+
+
+def _check_receipts(state: _LoopState, config: LoopConfig) -> list[str]:
+    """Record which named sources a tool returned. Gives those with no receipt, when that is to be acted on."""
+    sources = {row.name: row.receipt for row in check_sources(state.report, state.messages)}
+    state.telemetry.final_sources = dict(sources)
+    if not state.sent_back_for_sources:
+        state.telemetry.draft_sources = dict(sources)
+    return [name for name, receipt in sources.items() if receipt == "none"] if config.enforce_receipts else []
+
+
+def _flag_unbacked(state: _LoopState, config: LoopConfig, log_prefix: str) -> None:
+    """Open an issue for sources nothing in this run returned, and tell every reader of the report which they are."""
+    unbacked = [name for name, receipt in state.telemetry.final_sources.items() if receipt == "none"]
+    if not unbacked:
+        return
+    logger.error("%sRESEARCH_UNBACKED_SOURCES: count=%s", log_prefix, len(unbacked))
+    if config.enforce_receipts:
+        note = f"Unverified: no tool in this investigation returned {', '.join(unbacked)}. Give those rows no weight."
+        state.report = f"{state.report}\n\n{note}"
+        state.messages.append({"role": "user", "content": note})
+
+
 def _log_completion(state: _LoopState, log_prefix: str, config: LoopConfig) -> None:
     """Log research activity separately from historical finding counts."""
-    if _finishing_blind(state, config):
-        # An error, so it opens a Sentry issue: the session ends in a normal-looking report either way.
+    if _finishing_blind(state, config) and (state.report or state.telemetry.tool_calls):
+        # An error, so it opens a Sentry issue: the session ends in a normal-looking report either way. With neither
+        # a report nor a tool call the attempt is void, and the fallback driver runs and answers for itself.
         logger.error(
             "%sRESEARCH_NO_EVIDENCE: stop=%s tool_calls=%s",
             log_prefix,
@@ -407,7 +448,13 @@ async def _run_loop_body(
             )
             continue
 
-        state.report = assistant_message["content"].strip()
+        # Kept even when sent back: the extra turn can crash, come back empty or run out of time.
+        state.report = assistant_message["content"].strip() or state.report
+        if request := _unmet_request(state, config, must_conclude=must_conclude):
+            state.telemetry.concluded_early = bool(state.report)
+            state.messages.append({"role": "user", "content": request})
+            continue
+
         state.telemetry.concluded_early = bool(state.report)
         state.telemetry.stop_reason = (
             ("report" if state.telemetry.tool_calls else "briefing_only") if state.report else "empty"
@@ -441,6 +488,7 @@ def _finalize_loop_exit(
         t.stop_reason = "deadline"
     elif t.error:
         t.stop_reason = "error"
+    _flag_unbacked(state, config, log_prefix)
     report = shareable_text(state.report or state.private_update_report_candidate)
     if report and not state.report:
         report = f"*Partial findings from an interrupted investigation.*\n\n{report}"
@@ -527,7 +575,7 @@ async def run_agentic_loop(
                     await _run_loop_body(
                         state=state, tools=tools, config=config, llm_call=call, offered_tools=offered, now=now_fn
                     )
-                    span.set_attribute("bot.evidence_calls", state.telemetry.evidence_calls)
+                    record_evidence(span, state.telemetry)
         except asyncio.CancelledError:
             if config.remaining_research_s is None or config.remaining_research_s() > 0:
                 raise
