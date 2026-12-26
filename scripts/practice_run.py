@@ -209,6 +209,27 @@ def practice_questions() -> dict[str, BinaryQuestion | NumericQuestion]:
             "January 5 to January 18, 2027 inclusive, UTC.",
             datetime(2027, 1, 20, tzinfo=UTC),
         ),
+        # The fifth test: docs/source_check_test_5.md. Two other databases that answer 0 for days ahead.
+        "trials": _numeric(
+            900201,
+            "How many studies will ClinicalTrials.gov first post from January 1 to January 14, 2027?",
+            "Resolves to totalCount from the ClinicalTrials.gov API (clinicaltrials.gov/api/v2/studies?countTotal=true"
+            "&filter.advanced=AREA[StudyFirstPostDate]RANGE[start,end]) for January 1 to January 14, 2027 inclusive.",
+            datetime(2027, 1, 16, tzinfo=UTC),
+            low=0.0,
+            high=5000.0,
+            unit="studies",
+        ),
+        "crossref": _numeric(
+            900202,
+            "How many records will be created in Crossref from January 1 to January 14, 2027?",
+            "Resolves to total-results from the Crossref API (api.crossref.org/works?rows=0"
+            "&filter=from-created-date:start,until-created-date:end) for January 1 to January 14, 2027 inclusive.",
+            datetime(2027, 1, 16, tzinfo=UTC),
+            low=0.0,
+            high=1000000.0,
+            unit="records",
+        ),
         **_test_questions(),
     }
 
