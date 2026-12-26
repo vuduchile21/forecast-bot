@@ -270,8 +270,9 @@ def _log_ladder_markers(result: FetchResult) -> None:
 
 def _asknews_disabled_outcome() -> ToolOutcome:
     return ToolOutcome(
-        content_markdown="AskNews is out of credits for this month. search_news is disabled for the rest of the run; use search_web.",
+        content_markdown="AskNews is out of credits for this month. search_news is disabled for the rest of the run; use another search tool.",
         method="news",
+        status="error",
     )
 
 

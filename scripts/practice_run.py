@@ -31,7 +31,6 @@ from metaculus_bot.structured_output_schema import parse_structured_block
 
 logger = logging.getLogger("practice_run")
 
-BRIEFING = "(Practice run: no briefing was prepared. Research the question yourself with the tools.)"
 _OPENS = datetime(2026, 12, 25, tzinfo=UTC)
 _CLOSES = datetime(2027, 1, 4, tzinfo=UTC)
 
@@ -105,6 +104,38 @@ def practice_questions() -> dict[str, BinaryQuestion | NumericQuestion]:
             "February 15, 2027, according to the US Office of Personnel Management or credible news coverage.",
             datetime(2027, 2, 16, tzinfo=UTC),
         ),
+        "mortgage": _numeric(
+            900005,
+            "What will the average US 30-year fixed mortgage rate be in the week ending January 14, 2027?",
+            "Resolves to the value of FRED series MORTGAGE30US for January 14, 2027, in percent.",
+            datetime(2027, 1, 15, tzinfo=UTC),
+            low=4.0,
+            high=9.0,
+            unit="%",
+        ),
+        "gasoline": _numeric(
+            900006,
+            "What will the US average retail price of regular gasoline be on January 11, 2027?",
+            "Resolves to the value of FRED series GASREGW for January 11, 2027, in dollars per gallon.",
+            datetime(2027, 1, 13, tzinfo=UTC),
+            low=1.5,
+            high=6.0,
+            unit="$/gallon",
+        ),
+        "kilauea": _binary(
+            900007,
+            "Will the USGS report lava fountaining at the summit of Kilauea between January 5 and January 18, 2027?",
+            "Resolves Yes if a Hawaiian Volcano Observatory notice reports lava fountaining in Halemaumau crater that "
+            "occurred between January 5 and January 18, 2027 (HST).",
+            datetime(2027, 1, 20, tzinfo=UTC),
+        ),
+        "bigquake": _binary(
+            900008,
+            "Will an earthquake of magnitude 7.0 or higher occur anywhere from January 5 to January 18, 2027?",
+            "Resolves Yes if the USGS earthquake catalog lists at least one event of magnitude 7.0 or higher from "
+            "January 5 to January 18, 2027 inclusive, UTC.",
+            datetime(2027, 1, 20, tzinfo=UTC),
+        ),
     }
 
 
@@ -128,17 +159,24 @@ def _tool_statuses(transcript: list[dict[str, object]]) -> list[tuple[str, str]]
 async def run_one(name: str) -> bool:
     """True when the agent really made model calls. The bot soft-fails, so a dead run otherwise exits 0."""
     question = practice_questions()[name]
-    run_ref = os.getenv("GITHUB_RUN_ID", "local")
+    arm, seed = os.getenv("PRACTICE_ARM", "after"), os.getenv("PRACTICE_SEED", "1")
+    run_ref = f"{arm}-s{seed}-{os.getenv('GITHUB_RUN_ID', 'local')}"
     started = time.monotonic()
     with (
         conversation(f"{name}-{run_ref}"),
         sentry_sdk.start_span(
             name=f"forecast_question {name}",
             parent_span=None,
-            attributes={"sentry.op": "function", "bot.question": name, "bot.question_type": type(question).__name__},
+            attributes={
+                "sentry.op": "function",
+                "bot.question": name,
+                "bot.arm": arm,
+                "bot.seed": seed,
+                "bot.question_type": type(question).__name__,
+            },
         ) as root,
     ):
-        research = await run_gap_fill_v2(question, BRIEFING, is_benchmarking=False)
+        research = await run_gap_fill_v2(question, "", is_benchmarking=False)
         loop = research.research_loop_result
         payload = research.archive_payload or {}
         context = loop.continuation_context if loop else None
@@ -156,6 +194,9 @@ async def run_one(name: str) -> bool:
         trace_id = root.trace_id
     summary = {
         "question": name,
+        "arm": arm,
+        "seed": seed,
+        "evidence_calls": payload.get("telemetry", {}).get("evidence_calls"),
         "trace_id": trace_id,
         "wall_s": round(time.monotonic() - started, 1),
         "research_exit": loop.exit_cause if loop else "none",
@@ -173,7 +214,7 @@ def main() -> None:
     parser.add_argument("--question", choices=sorted(practice_questions()), required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    tracing = init_tracing(environment="practice")
+    tracing = init_tracing(environment=os.getenv("SENTRY_ENVIRONMENT", "practice"))
     logger.info("tracing=%s", "on" if tracing else "off (no SENTRY_DSN)")
     install_transport_guard()
     try:

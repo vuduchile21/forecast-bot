@@ -537,6 +537,13 @@ def _render_matches(matches: list[MarketMatch], venue: str) -> KnownApiResult:
     )
 
 
+def _not_loaded(venue: str, instead: str) -> KnownApiResult:
+    """The run holds no copy of this venue's market list, so nothing was looked up: a failure, not a no-match."""
+    return KnownApiResult(
+        status="error", content_markdown=f"{venue}'s market list is not loaded in this run. {instead}", source_url=""
+    )
+
+
 async def market_snapshot(
     *,
     venue: str,
@@ -566,13 +573,11 @@ async def market_snapshot(
             match = await _kalshi_by_ticker(session, market.upper(), budget)
             return _render_matches([match] if match is not None else [], venue)
         if not kalshi_catalogue:
-            return KnownApiResult(
-                status="empty", content_markdown="Kalshi catalogue unavailable for a free-text lookup.", source_url=""
-            )
+            return _not_loaded("Kalshi", "Give a Kalshi ticker, or use polymarket or manifold.")
         return _render_matches(_kalshi_fuzzy(kalshi_catalogue, market), venue)
     if venue == "predictit":
         if not predictit_markets:
-            return KnownApiResult(status="empty", content_markdown="PredictIt dump unavailable.", source_url="")
+            return _not_loaded("PredictIt", "Use polymarket or manifold.")
         return _render_matches(_predictit_matches(predictit_markets, market), venue)
     return KnownApiResult(status="error", content_markdown=f"Unknown venue {venue!r}.", source_url="")
 

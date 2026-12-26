@@ -150,10 +150,10 @@ class TestKalshi:
         assert result.status == "ok"
         assert "unemployment rate in August" in result.content_markdown.lower() or "KXU3" in result.content_markdown
 
-    async def test_free_text_without_a_catalogue_is_empty(self):
+    async def test_free_text_without_a_catalogue_is_an_error(self):
         result = await backends.market_snapshot(venue="kalshi", market="unemployment rate", session=object())
 
-        assert result.status == "empty"
+        assert result.status == "error"
 
     async def test_ticker_reads_the_event_endpoint(self, monkeypatch: pytest.MonkeyPatch):
         calls: list[str] = []
@@ -274,7 +274,16 @@ class TestPredictIt:
         assert result.status == "ok"
         assert "Senate" in result.content_markdown
 
-    async def test_without_a_dump_is_empty(self):
+    async def test_without_a_dump_is_an_error(self):
         result = await backends.market_snapshot(venue="predictit", market="Senate", session=object())
 
-        assert result.status == "empty"
+        assert result.status == "error"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("venue", ["kalshi", "predictit"])
+async def test_a_market_list_that_was_never_loaded_is_a_failure_with_a_way_out(venue: str) -> None:
+    """An instant "empty" reads as "no such market", and nothing was looked up."""
+    result = await backends.market_snapshot(venue=venue, market="government shutdown", session=object())
+    assert result.status == "error"
+    assert "polymarket" in result.content_markdown

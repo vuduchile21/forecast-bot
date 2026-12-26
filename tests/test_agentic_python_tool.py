@@ -207,3 +207,28 @@ while not pathlib.Path('continue').exists():
         assert "fetch tool" in result.content_markdown
         assert "https://earthquake.usgs.gov/fdsnws/event/1/count" in result.content_markdown
         assert len(result.content_markdown) < 400
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "request_",
+        ["requests.get(base + 'count', params={'minmagnitude': 6})", "urllib.request.urlopen('http://1.1.1.1/count')"],
+    )
+    @pytest.mark.parametrize("caught", [True, False])
+    async def test_what_the_program_printed_is_kept(self, ws, request_, caught):
+        code = f"import requests, urllib.request\nbase='https://e.org/'\nprint('base rate 5.1')\n{request_}"
+        if caught:
+            code = code.replace(request_, f"try:\n    {request_}\nexcept Exception as e:\n    print('failed', e)")
+        result = await run_python(code, ws)
+        assert result.status == ("ok" if caught else "error")
+        assert "base rate 5.1" in result.content_markdown
+        assert "fetch tool" in result.content_markdown
+        if "requests.get" in request_:
+            assert "https://e.org/count?minmagnitude=6" in result.content_markdown
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "code",
+        ["print('a guide to DNS name resolution')", "print('name resolution')\nraise ValueError('bad date')"],
+    )
+    async def test_text_about_networking_is_not_a_network_failure(self, ws, code):
+        assert "fetch tool" not in (await run_python(code, ws)).content_markdown

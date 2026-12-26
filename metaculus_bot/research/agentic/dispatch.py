@@ -15,7 +15,7 @@ from metaculus_bot.research.agentic.loop_state import (
 from metaculus_bot.research.agentic.types import LoopConfig, ToolOutcome
 
 # Calls that read nothing from the outside world.
-_NOT_EVIDENCE = frozenset({"run_python", "private_forecast"})
+NOT_EVIDENCE = frozenset({"run_python", "private_forecast"})
 
 
 def _truncate_content(content: str, max_chars: int) -> tuple[str, bool]:
@@ -144,7 +144,7 @@ def _admit_tool_calls(
 
 def _absorb_tool_results(state: _LoopState, results: Sequence[_ToolExecutionResult]) -> None:
     for result in results:
-        if result.status == "ok" and result.tool_name not in _NOT_EVIDENCE:
+        if result.status == "ok" and result.tool_name not in NOT_EVIDENCE:
             state.telemetry.evidence_calls += 1
         if result.method == "rendered":
             state.telemetry.rendered_fetches += 1

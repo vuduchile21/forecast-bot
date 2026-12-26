@@ -19,6 +19,7 @@ from metaculus_bot.agent_tracing import agent_span, record_tool_outcome, tool_sp
 from metaculus_bot.numeric.date_axis import to_epoch
 from metaculus_bot.question_types import QuestionType
 from metaculus_bot.research.agentic.dispatch import (
+    NOT_EVIDENCE,
     _admit_tool_calls,
     _append_tool_messages,
     _tool_error_result,
@@ -239,14 +240,21 @@ def _freeze_result(
     )
 
 
-def _finishing_blind(state: _LoopState) -> bool:
-    """Tools were called and none returned outside evidence. A report from the briefing alone is not blind."""
-    return state.telemetry.tool_calls > 0 and not state.telemetry.evidence_calls
+def _finishing_blind(state: _LoopState, config: LoopConfig) -> bool:
+    """Tools were called and none returned outside evidence.
+
+    With a briefing in hand, a session that only ran calculations is not blind. One whose lookups all failed is.
+    """
+    t = state.telemetry
+    if not t.tool_calls or t.evidence_calls:
+        return False
+    lookups = sum(count for name, count in t.per_tool_counts.items() if name not in NOT_EVIDENCE)
+    return lookups > 0 or not config.has_briefing
 
 
-def _log_completion(state: _LoopState, log_prefix: str) -> None:
+def _log_completion(state: _LoopState, log_prefix: str, config: LoopConfig) -> None:
     """Log research activity separately from historical finding counts."""
-    if _finishing_blind(state):
+    if _finishing_blind(state, config):
         # An error, so it opens a Sentry issue: the session ends in a normal-looking report either way.
         logger.error(
             "%sRESEARCH_NO_EVIDENCE: stop=%s tool_calls=%s",
@@ -255,7 +263,7 @@ def _log_completion(state: _LoopState, log_prefix: str) -> None:
             state.telemetry.tool_calls,
         )
     per_tool = state.telemetry.per_tool_counts
-    searches = per_tool.get("search_news", 0) + per_tool.get("search_web", 0)
+    searches = sum(count for name, count in per_tool.items() if name.startswith("search_"))
     t = state.telemetry
     logger.info(
         "%sRESEARCH_SESSION: model=%s stop=%s pre=%s steps=%s tool_calls=%s searches=%s fetches=%s rendered=%s reads=%s "
@@ -405,15 +413,17 @@ async def _run_loop_body(
             )
             continue
 
-        if _finishing_blind(state) and not must_conclude and not state.sent_back_for_evidence:
+        if _finishing_blind(state, config) and not must_conclude and not state.sent_back_for_evidence:
             state.sent_back_for_evidence = True
+            # Kept in case the extra turn crashes, comes back empty or runs out of time.
+            state.report = assistant_message["content"].strip()
             logger.warning(
                 "%sRESEARCH_SENT_BACK: tool_calls=%s evidence=0", state.log_prefix, state.telemetry.tool_calls
             )
             state.messages.append({"role": "user", "content": _SEND_BACK_FOR_EVIDENCE})
             continue
 
-        state.report = assistant_message["content"].strip()
+        state.report = assistant_message["content"].strip() or state.report
         state.telemetry.concluded_early = bool(state.report)
         state.telemetry.stop_reason = (
             ("report" if state.telemetry.tool_calls else "briefing_only") if state.report else "empty"
@@ -455,7 +465,7 @@ def _finalize_loop_exit(
         state.messages.append(
             {"role": "user", "content": f"Research interrupted ({t.stop_reason}). No finished report."}
         )
-    _log_completion(state, log_prefix)
+    _log_completion(state, log_prefix, config)
     result = _freeze_result(state, findings_markdown)
     result.continuation_context = _continuation_context(state, tools, llm_call, config)
     return result

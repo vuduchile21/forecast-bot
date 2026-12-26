@@ -140,6 +140,7 @@ async def _run_with_fallback(
     initial_images: list[ImageView],
     resolution_source_urls: list[str],
     bin_labels: tuple[str, ...] | None,
+    has_briefing: bool = True,
 ) -> tuple[LoopResult, LoopConfig, GapFillDriverConfig]:
     async def run_driver(driver: GapFillDriverConfig) -> tuple[LoopResult, LoopConfig]:
         remaining = remaining_research_s() if remaining_research_s is not None else float("inf")
@@ -158,6 +159,7 @@ async def _run_with_fallback(
             question_ref=question_ref,
             remaining_research_s=remaining_research_s,
             bin_labels=bin_labels,
+            has_briefing=has_briefing,
             **_plan_loop_caps(),
         )
         result = await run_agentic_loop(
@@ -263,6 +265,7 @@ async def run_gap_fill_v2(
                 initial_images=initial_images,
                 resolution_source_urls=resolution_source_urls or [],
                 bin_labels=bin_labels,
+                has_briefing=bool(bundle_markdown.strip()),
             )
         archive_payload: dict[str, Any] = {
             "transcript": result.transcript,

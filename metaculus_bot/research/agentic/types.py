@@ -61,6 +61,8 @@ class LoopConfig:
     question_ref: str | None = None
     remaining_research_s: Callable[[], float] | None = None
     bin_labels: tuple[str, ...] | None = None
+    # False when no earlier research reached the prompt, so a session that looks nothing up is guessing.
+    has_briefing: bool = True
 
 
 @dataclass(slots=True)

@@ -47,7 +47,7 @@ async def test_wallet_exhaustion_disables_provider_and_loop(monkeypatch, caplog)
     assert sum("ASKNEWS_OUT_OF_CREDITS" in rec.message for rec in caplog.records) == 1
     assert tools.search_news not in [tool.handler for tool in tools.build_gap_fill_tools("question")]
     outcome = await tools.search_news("query")
-    assert outcome.status == "ok"
+    assert outcome.status == "error"
 
 
 @pytest.mark.asyncio
@@ -65,5 +65,5 @@ async def test_loop_marks_wallet_error_but_other_api_errors_remain_errors(monkey
         new=AsyncMock(side_effect=APIError(MagicMock(), code=ASKNEWS_OUT_OF_CREDITS_CODE)),
     ):
         result = await tools.search_news("query")
-        assert result.status == "ok"
+        assert result.status == "error"
         assert providers.asknews_out_of_credits()

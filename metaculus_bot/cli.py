@@ -9,6 +9,7 @@ from typing import Any, Literal, NamedTuple, get_args
 from forecasting_tools import ForecastReport
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
 
+from metaculus_bot.agent_tracing import init_tracing
 from metaculus_bot.aggregation_strategies import AggregationStrategy
 from metaculus_bot.api_preflight import verify_api_identity, verify_metaculus_api_identity
 from metaculus_bot.ci_privacy import install_ci_log_privacy
@@ -515,6 +516,7 @@ def _run_cli() -> None:
     """
     run_mode, only_posts, force_posts = _parse_cli_args()
     _configure_process(run_mode)
+    init_tracing(environment=run_mode)
 
     # ERROR now, red exit after publishing, every run mode. See docs/operations.md "the exit ladder".
     fall_cup_reminder = check_fall_cup_reminder(logger)

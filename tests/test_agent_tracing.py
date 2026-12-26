@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import http.client
+import json
 import logging
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
 import pytest
@@ -10,83 +16,239 @@ import sentry_sdk
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
-from metaculus_bot import agent_tracing
+from metaculus_bot import agent_tracing, cli
+from metaculus_bot.forecaster import ContinuationForecaster
+from metaculus_bot.research.agentic import llm
 from metaculus_bot.research.agentic.loop import _execute_one_tool_call
 from metaculus_bot.research.agentic.loop_state import _ToolCall
-from metaculus_bot.research.agentic.types import ToolOutcome
+from metaculus_bot.research.agentic.types import ContinuationContext, ToolOutcome
 from tests.agentic_fakes import loop_config, tool_spec
 
+SECRET = "private words"
 
-class _FakeSpan:
-    def __init__(self, name: str, attributes: dict[str, Any]) -> None:
-        self.name, self.attributes, self.status = name, dict(attributes), "ok"
 
-    def set_attribute(self, key: str, value: Any) -> None:
-        self.attributes[key] = value
+class _Sent:
+    """Everything the SDK would have put on the wire."""
 
-    def __enter__(self) -> _FakeSpan:
-        return self
+    def __init__(self) -> None:
+        self.items: list[tuple[str, Any]] = []
 
-    def __exit__(self, *_: object) -> None:
-        return None
+    def payload(self) -> str:
+        sentry_sdk.flush()
+        return json.dumps(self.items, default=str)
+
+    def spans(self) -> list[dict[str, Any]]:
+        sentry_sdk.flush()
+        return [span for kind, body in self.items if kind == "span" for span in body["items"]]
+
+    def events(self) -> list[dict[str, Any]]:
+        sentry_sdk.flush()
+        return [body for kind, body in self.items if kind == "event"]
 
 
 @pytest.fixture
-def spans(monkeypatch: pytest.MonkeyPatch) -> list[_FakeSpan]:
-    started: list[_FakeSpan] = []
-
-    def start_span(*, name: str, attributes: dict[str, Any]) -> _FakeSpan:
-        started.append(_FakeSpan(name, attributes))
-        return started[-1]
-
-    monkeypatch.setattr(sentry_sdk, "start_span", start_span)
-    return started
-
-
-async def _call(outcome: ToolOutcome) -> None:
-    async def handler(**_: Any) -> ToolOutcome:
-        return outcome
-
-    await _execute_one_tool_call(
-        _ToolCall("c1", "search_web", '{"query": "private words"}'),
-        {"search_web": tool_spec("search_web", handler)},
-        loop_config(),
-    )
-
-
-@pytest.mark.asyncio
-async def test_failure_returned_as_text_is_a_failed_span(spans: list[_FakeSpan]) -> None:
-    await _call(ToolOutcome(content_markdown="no key", status="error", method="search"))
-    assert spans[0].name == "execute_tool search_web"
-    assert spans[0].status == "error"
-    assert spans[0].attributes["error.type"] == "error"
-
-
-@pytest.mark.asyncio
-async def test_success_stays_ok_and_content_is_off_by_default(
-    spans: list[_FakeSpan], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(agent_tracing.SENTRY_CAPTURE_CONTENT_ENV, raising=False)
-    await _call(ToolOutcome(content_markdown="secret result"))
-    assert spans[0].status == "ok"
-    assert not any("private words" in str(v) or "secret result" in str(v) for v in spans[0].attributes.values())
-
-
-def test_a_logged_error_opens_an_issue(monkeypatch: pytest.MonkeyPatch) -> None:
-    sent: list[str] = []
+def sent(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Sent]:
+    wire = _Sent()
 
     class Capture(Transport):
         def capture_envelope(self, envelope: Envelope) -> None:
-            sent.extend(str(item.type) for item in envelope.items)
+            wire.items.extend((str(item.type), json.loads(item.payload.get_bytes())) for item in envelope.items)
 
     monkeypatch.setenv(agent_tracing.SENTRY_DSN_ENV, "https://key@example.invalid/1")
+    monkeypatch.delenv(agent_tracing.SENTRY_CAPTURE_CONTENT_ENV, raising=False)
+    assert agent_tracing.init_tracing(environment="test", transport=Capture)
+    yield wire
+    sentry_sdk.get_global_scope().set_client(None)
+
+
+def _attributes(span: dict[str, Any]) -> dict[str, Any]:
+    return {key: attribute["value"] for key, attribute in span["attributes"].items()}
+
+
+async def _call(outcome: ToolOutcome, name: str = "search_web") -> None:
+    async def handler(**_: Any) -> ToolOutcome:
+        await asyncio.sleep(0.01)
+        return outcome
+
+    await _execute_one_tool_call(
+        _ToolCall("c1", name, json.dumps({"query": SECRET})), {name: tool_spec(name, handler)}, loop_config()
+    )
+
+
+def _response() -> dict[str, Any]:
+    usage = {
+        "prompt_tokens": 100,
+        "completion_tokens": 7,
+        "total_tokens": 107,
+        "prompt_tokens_details": {"cached_tokens": 60},
+    }
+    choice = {"message": {"role": "assistant", "content": SECRET}, "finish_reason": "stop"}
+    return {"model": "served-model", "choices": [choice], "usage": usage}
+
+
+@pytest.mark.asyncio
+async def test_failure_returned_as_text_is_a_failed_span(sent: _Sent) -> None:
+    await _call(ToolOutcome(content_markdown="no key", status="error", method="search"))
+    (span,) = sent.spans()
+    assert span["name"] == "execute_tool search_web"
+    assert span["status"] == "error"
+    assert _attributes(span)["error.type"] == "error"
+    assert _attributes(span)["gen_ai.tool.name"] == "search_web"
+
+
+@pytest.mark.asyncio
+async def test_success_is_an_ok_span(sent: _Sent) -> None:
+    await _call(ToolOutcome(content_markdown="result"))
+    assert sent.spans()[0]["status"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_content_is_sent_only_when_asked_for(sent: _Sent, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(agent_tracing.SENTRY_CAPTURE_CONTENT_ENV, "true")
+    await _call(ToolOutcome(content_markdown="result"))
+    assert SECRET in sent.payload()
+
+
+@pytest.mark.asyncio
+async def test_nothing_written_by_the_model_leaves_by_default(sent: _Sent) -> None:
+    """Spans, logs, and an error raised, logged with arguments, logged as an f-string, or logged while in a frame."""
+    messages = [{"role": "user", "content": SECRET}]
+    await _call(ToolOutcome(content_markdown=SECRET, status="error"))
+    log = logging.getLogger("some.module")
+    with agent_tracing.chat_span("m", messages=messages, tools=None) as span:
+        agent_tracing.record_response(span, _response())
+    log.warning("breadcrumb %s", SECRET)
+    log.error("%sRESEARCH_NO_EVIDENCE: why=%s", SECRET, SECRET)
+    log.error(f"broke on {SECRET}")
     try:
-        assert agent_tracing.init_tracing(environment="test", transport=Capture)
-        logging.getLogger("some.module").error("nothing was read")
-        sentry_sdk.flush()
-    finally:
-        sentry_sdk.get_global_scope().set_client(None)
-    assert "event" in sent
+        raise ValueError(SECRET)
+    except ValueError:
+        log.exception("failed on %s", SECRET)
+    with pytest.raises(RuntimeError), agent_tracing.agent_span("research_loop", "m"):
+        raise RuntimeError(SECRET)
+    events = sent.events()
+    assert [event["logentry"]["message"] for event in events] == [
+        "RESEARCH_NO_EVIDENCE",
+        "error logged by some.module",
+        "error logged by some.module",
+    ]
+    assert events[2]["exception"]["values"][0]["type"] == "ValueError"
+    assert len(sent.spans()) == 3
+    assert SECRET not in sent.payload()
+
+
+@pytest.mark.asyncio
+async def test_token_counts_land_in_their_own_fields(sent: _Sent) -> None:
+    with (
+        agent_tracing.conversation("q-1"),
+        agent_tracing.agent_span("forecaster", "asked-model"),
+        agent_tracing.chat_span("asked-model", messages=[], tools=None) as span,
+    ):
+        agent_tracing.record_response(span, _response())
+    chat, agent = sent.spans()
+    seen = _attributes(chat)
+    assert seen["gen_ai.usage.input_tokens"] == 100
+    assert seen["gen_ai.usage.output_tokens"] == 7
+    assert seen["gen_ai.usage.cache_read.input_tokens"] == 60
+    assert seen["gen_ai.response.model"] == "served-model"
+    for span_ in (chat, agent):
+        assert _attributes(span_)["gen_ai.agent.name"] == "forecaster"
+        assert _attributes(span_)["gen_ai.conversation.id"] == "q-1"
+
+
+@pytest.mark.asyncio
+async def test_calls_made_side_by_side_are_siblings(sent: _Sent) -> None:
+    with agent_tracing.agent_span("research_loop", "m"):
+        await asyncio.gather(*(_call(ToolOutcome(content_markdown="x"), name) for name in ("a", "b", "c")))
+        await _call(ToolOutcome(content_markdown="x"), "later")
+    spans = {span["name"]: span for span in sent.spans()}
+    root = spans.pop("invoke_agent research_loop")
+    assert {span["parent_span_id"] for span in spans.values()} == {root["span_id"]}
+    assert len(spans) == 4
+
+
+@pytest.mark.asyncio
+async def test_the_bot_makes_the_calls_that_are_traced(sent: _Sent, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The transport is the seam: dropping the span or the usage from it would leave every trace empty."""
+
+    async def acompletion(**_: Any) -> dict[str, Any]:
+        return _response()
+
+    monkeypatch.setattr(llm, "acompletion", acompletion)
+    await llm._call_transport(
+        [{"role": "user", "content": "x"}], None, model="m", config=loop_config(), api_key=None, key_alias="test"
+    )
+    (chat,) = sent.spans()
+    assert chat["name"].startswith("chat ")
+    assert _attributes(chat)["gen_ai.usage.input_tokens"] == 100
+
+
+@pytest.mark.asyncio
+async def test_a_request_to_another_site_is_neither_recorded_nor_tagged(sent: _Sent) -> None:
+    seen: dict[str, str] = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.update(self.headers.items())
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.handle_request, daemon=True).start()
+
+    def get() -> None:
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+        connection.request("GET", "/?q=private+words")
+        connection.getresponse().read()
+        connection.close()
+
+    with agent_tracing.agent_span("research_loop", "m"):
+        await asyncio.to_thread(get)
+    server.server_close()
+    assert [span["name"] for span in sent.spans()] == ["invoke_agent research_loop"]
+    assert seen
+    assert not {"sentry-trace", "baggage"} & {name.lower() for name in seen}
+
+
+@pytest.mark.asyncio
+async def test_a_tool_the_forecaster_may_not_use_is_a_failed_span(sent: _Sent) -> None:
+    async def llm_call(*_: Any) -> Any:
+        raise AssertionError("not reached")
+
+    context = ContinuationContext([], [], llm_call, "m")
+    reply = await ContinuationForecaster("m", context)._tool_reply(
+        {"id": "1", "function": {"name": "search_news", "arguments": "{}"}}
+    )
+    (span,) = sent.spans()
+    assert span["status"] == "error"
+    assert reply["tool_call_id"] == "1"
+
+
+def test_the_live_entry_point_starts_tracing_and_does_nothing_without_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tracing that only the practice script switched on would leave production dark."""
+    started: list[str] = []
+
+    class Stop(Exception):
+        pass
+
+    def init(*, environment: str) -> bool:
+        started.append(environment)
+        raise Stop
+
+    monkeypatch.setattr(cli, "_parse_cli_args", lambda: ("test_questions", None, None))
+    monkeypatch.setattr(cli, "_configure_process", lambda _mode: None)
+    monkeypatch.setattr(cli, "init_tracing", init)
+    with pytest.raises(Stop):
+        cli._run_cli()
+    assert started == ["test_questions"]
+
+
+def test_a_logged_error_opens_an_issue(sent: _Sent) -> None:
+    logging.getLogger("some.module").error("nothing was read")
+    assert len(sent.events()) == 1
 
 
 def test_no_dsn_means_no_sentry(monkeypatch: pytest.MonkeyPatch) -> None:

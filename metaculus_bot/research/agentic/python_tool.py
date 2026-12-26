@@ -24,15 +24,43 @@ from metaculus_bot.research.workspace import PythonWorkspace
 
 # How a refused connection reads from inside the sandbox, whichever HTTP library the program used.
 _NETWORK_FAILURE = re.compile(
-    r"NameResolutionError|name resolution|gaierror|getaddrinfo|Failed to establish a new connection"
+    r"NameResolutionError|gaierror|\[Errno -\d+\] [^\n]*name|Failed to establish a new connection|ENETUNREACH"
 )
-_URL_IN_CODE = re.compile(r"https?://[^\s'\"\\)]+")
+# A numeric address skips the name lookup and fails as a plain permission error.
+_BLOCKED_SOCKET = re.compile(r"\[Errno (?:1|13|101)\]")
+_NETWORK_CODE = re.compile(r"\b(?:requests|urllib|httpx|aiohttp|socket|yfinance)\b")
+_URL_IN_CODE = re.compile(r"https?://[^\s'\"\\){}]+")
+# urllib3 names the host and the full path, query string included, which the program text often builds in pieces.
+_FAILED_REQUEST = re.compile(
+    r"HTTP(S?)ConnectionPool\(host='([^']+)', port=\d+\): Max retries exceeded with url: (\S+)"
+)
+_TRACEBACK = "Traceback (most recent call last):"
 
 
-def _offline_hint(code: str) -> str:
-    urls = list(dict.fromkeys(_URL_IN_CODE.findall(code)))
+def _hit_the_sandbox_wall(code: str, text: str) -> bool:
+    return bool(_NETWORK_FAILURE.search(text)) or bool(_BLOCKED_SOCKET.search(text) and _NETWORK_CODE.search(code))
+
+
+def _offline_hint(code: str, output: str) -> str:
+    urls = [f"http{s.lower()}://{host}{path}" for s, host, path in _FAILED_REQUEST.findall(output)]
+    urls = list(dict.fromkeys(urls or _URL_IN_CODE.findall(code)))
     targets = f" You asked for: {', '.join(urls)}" if urls else ""
     return f"run_python has no network access, so no request from it can work. Call the fetch tool instead.{targets}"
+
+
+def _with_offline_hint(outcome: ToolOutcome, code: str) -> ToolOutcome:
+    """Say that the sandbox is offline, which no library's error does, and drop the kilobytes of its traceback.
+
+    What the program printed first is kept, and so is the output of one that caught the error and carried on.
+    """
+    text = outcome.content_markdown
+    printed, _, traceback = text.partition(_TRACEBACK)
+    if not _hit_the_sandbox_wall(code, traceback if outcome.status == "error" and traceback else text):
+        return outcome
+    kept = printed if outcome.status == "error" else text
+    kept = kept.removeprefix("Python execution failed.").strip()
+    hint = _offline_hint(code, text)
+    return outcome.model_copy(update={"content_markdown": f"{kept}\n{hint}" if kept else hint})
 
 
 def _usage(root: Path) -> int:
@@ -131,11 +159,7 @@ async def _execute(code: str, ws: PythonWorkspace, timeout_s: float) -> ToolOutc
         shutil.rmtree(spill_dir)
     if _remaining_space(ws) < 0 or (process.returncode == -signal.SIGXFSZ):
         error = "Workspace limit reached. Output may be incomplete."
-    outcome = _outcome(ws, path, name, error)
-    if error and _NETWORK_FAILURE.search(outcome.content_markdown):
-        # The library traceback runs to kilobytes, stays in the conversation and never says the sandbox is offline.
-        return ToolOutcome(content_markdown=_offline_hint(code), method="run_python", status="error")
-    return outcome
+    return _with_offline_hint(_outcome(ws, path, name, error), code)
 
 
 def _outcome(ws: PythonWorkspace, path: Path, name: str, error: str) -> ToolOutcome:
