@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from time import monotonic
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 import httpx
 from asknews_sdk.errors import APIError
@@ -1190,6 +1192,44 @@ def _with_working_search(tools: list[ToolSpec]) -> list[ToolSpec]:
     return working
 
 
+_URL_DATE = re.compile(r"(?<!\d)(20\d\d-[01]\d-[0-3]\d)(?!\d)")
+# Longer than this is a page to read, such as a release calendar. Shorter is a bare answer like a count.
+_BARE_ANSWER_CHARS = 200
+
+
+def _query_dates(url: str) -> list[date]:
+    found = []
+    for text in _URL_DATE.findall(urlsplit(url).query):
+        try:
+            found.append(date.fromisoformat(text))
+        except ValueError:
+            continue
+    return sorted(found)
+
+
+def flag_unreached_period(url: str, outcome: ToolOutcome, today: date) -> ToolOutcome:
+    """Say so when the request asks about days that have not happened.
+
+    A database asked for next month answers 0 like any other count, and the agent took that 0 for the forecast. One
+    day of slack covers time zones. When the whole period is ahead, a bare answer counts as nothing read.
+    """
+    if outcome.status != "ok":
+        return outcome
+    days = _query_dates(url)
+    if not days or days[-1] <= today + timedelta(days=1):
+        return outcome
+    body = outcome.content_markdown.strip()
+    note = (
+        f"Today is {today.isoformat()} and this request runs to {days[-1].isoformat()}, so some or all of that period has "
+        "not happened yet. Whatever it returned, a count of 0 included, is not evidence about those days. Ask for past "
+        "periods to get a base rate."
+    )
+    unreached = days[0] > today + timedelta(days=1) and len(body) < _BARE_ANSWER_CHARS
+    return outcome.model_copy(
+        update={"content_markdown": f"{note}\n\n{body}", "status": "empty" if unreached else "ok"}
+    )
+
+
 def build_gap_fill_tools(question_topic: str, *, ctx: LadderContext | None = None) -> list[ToolSpec]:
     """The tools the driver sees, in the order it sees them.
 
@@ -1216,7 +1256,7 @@ def build_gap_fill_tools(question_topic: str, *, ctx: LadderContext | None = Non
             ctx=ctx,
             image_state=image_state,
         )
-        return _attach_local_file(outcome)
+        return _attach_local_file(flag_unreached_period(url, outcome, datetime.now(UTC).date()))
 
     async def _run_python(code: str) -> ToolOutcome:
         return await python_tool.run_python(code, workspace.get())
