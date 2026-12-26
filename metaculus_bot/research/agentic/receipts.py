@@ -29,13 +29,29 @@ _NOT_FOUND = re.compile(
     r"\b(?:unable|could not|couldn't|cannot|failed|not (?:available|accessible|found|retrieved)|unavailable|no (?:data|result|access))",
     re.I,
 )
-_DASHES = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013", "-"))
+_DASHES = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013", "-") | dict.fromkeys("\u00a0\u202f", " "))
 # A run of capitalised words, or one with inner capitals or digits (SpaceNews, DGS10).
 _NAME = re.compile(r"(?:[A-Z][\w&']*|[a-z]+[A-Z]\w*)(?:[ .-](?:[A-Z][\w&']*|of the|of|for)(?=[ .,-]|$))*[\w&']*")
 _GENERIC = frozenset(
     [
         "a",
         "an",
+        "aggregator",
+        "company",
+        "government",
+        "global",
+        "blog",
+        "database",
+        "tracker",
+        "newsletter",
+        "literature",
+        "studies",
+        "study",
+        "observation",
+        "observations",
+        "trend",
+        "trends",
+        "volatility",
         "analysis",
         "and",
         "announcement",
@@ -133,6 +149,8 @@ _GENERIC = frozenset(
         "wire",
     ]
 )
+# Generic at the start of a name but part of it at the end: Office of the Inspector General.
+_LEADING_ONLY = frozenset(["general", "national"])
 # Names a tool stands for even when its text spells them another way.
 _ALIASES = {
     "fred": ("stlouisfed",),
@@ -151,6 +169,8 @@ _ALIASES = {
 class SourceRow:
     name: str
     receipt: Receipt
+    # The proper name inside it, to find the same source in running text.
+    key: str
 
 
 def _cells(line: str) -> list[str]:
@@ -188,13 +208,19 @@ def _names(cell: str) -> list[str]:
             words = match.group(0).strip(" .-").split()
             while words and words[0].lower() in _GENERIC:
                 words = words[1:]
-            while words and words[-1].lower() in _GENERIC:
+            while words and words[-1].lower() in _GENERIC - _LEADING_ONLY and words != ["Associated", "Press"]:
                 words = words[:-1]
             if words and len(" ".join(words)) > 1:
                 found.append(" ".join(words))
         if found:
             return found + acronyms
     return re.findall(r"\b[\w-]+\.(?:com|org|gov|net|edu|int)\b", cell)
+
+
+def _label(cell: str) -> str:
+    """The source as the report writes it, without dates and detail, for messages a person reads."""
+    label = re.split(r"\s[-(\[;]|[(\[;]", cell, maxsplit=1)[0].strip(" -,.")
+    return label[:60].rstrip() if len(label) > 1 else cell[:60]
 
 
 def _spellings(names: list[str]) -> list[str]:
@@ -253,12 +279,24 @@ def check_sources(report: str, messages: Sequence[Any]) -> list[SourceRow]:
         names = _names(cell)
         if not names or cell.lower().startswith("no ") or _NOT_FOUND.search(row):
             continue
-        checked.setdefault(names[0].lower(), SourceRow(names[0], _receipt(_spellings(names), row, text, opened)))
+        checked.setdefault(
+            names[0].lower(), SourceRow(_label(cell), _receipt(_spellings(names), row, text, opened), names[0])
+        )
     return list(checked.values())
 
 
-def has_source_table(report: str) -> bool:
-    return bool(_source_rows(report))
+def still_claimed(draft: Sequence[SourceRow], report: str, brief: str) -> list[SourceRow]:
+    """Sources with no receipt that left the table but are still cited in the text.
+
+    Seen in the practice runs: asked to look its sources up or drop them, the agent dropped the table and kept "Reuters
+    and SpaceNews have reported". A name the question itself uses is skipped, since the report has to use it too.
+    """
+    table_free = "\n".join(line for line in report.translate(_DASHES).splitlines() if "|" not in line)
+    claims = "\n".join(s for s in re.split(r"(?<=[.!?])\s+|\n", table_free) if not _NOT_FOUND.search(s)).lower()
+    brief = brief.translate(_DASHES).lower()
+    return [
+        row for row in draft if row.receipt == "none" and _mentions(row.key, claims) and not _mentions(row.key, brief)
+    ]
 
 
 def without_receipt(rows: Sequence[SourceRow]) -> list[str]:

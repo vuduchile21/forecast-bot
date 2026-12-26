@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from metaculus_bot.research.agentic.types import (
     LoopConfig,
     LoopTelemetry,
 )
 from metaculus_bot.research.image_assets import ImageView
+
+if TYPE_CHECKING:
+    from metaculus_bot.research.agentic.receipts import SourceRow
 
 
 @dataclass(slots=True)
@@ -26,6 +29,7 @@ class _LoopState:
     fallback_config: bool = False
     sent_back_for_evidence: bool = False
     sent_back_for_sources: bool = False
+    draft_rows: list[SourceRow] = field(default_factory=list)
     sent_back_for_report: bool = False
     # Pixel identity is the attachment identity; sources retain every URL alias
     # that produced those pixels without attaching the image more than once.

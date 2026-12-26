@@ -44,8 +44,8 @@ from metaculus_bot.research.agentic.loop_state import (
     parse_replay_message,
     replay_response_message,
 )
-from metaculus_bot.research.agentic.peer_transcript import has_forecast_block, shareable_text
-from metaculus_bot.research.agentic.receipts import check_sources, has_source_table
+from metaculus_bot.research.agentic.peer_transcript import is_only_a_forecast, shareable_text
+from metaculus_bot.research.agentic.receipts import check_sources, still_claimed, without_receipt
 from metaculus_bot.research.agentic.tool_schemas import PRIVATE_FORECAST, _tool_schemas
 from metaculus_bot.research.agentic.tools import materialize_cached_file
 from metaculus_bot.research.agentic.types import (
@@ -80,9 +80,9 @@ _SEND_BACK_FOR_REPORT = (
 )
 
 _SEND_BACK_FOR_SOURCES = (
-    "Your source table names these, but no tool in this investigation returned them: {names}. For each one, look it "
-    "up now, or mark the row as from memory, or remove it along with anything that rests on it. Then give the whole "
-    "report again."
+    "Your source table names these, but no tool in this investigation returned them: {names}. Look each one "
+    "up now. If you cannot, take it out together with every statement that rests on it, and say what you could not "
+    "check. Calling it memory does not count: you have no memory of recent events. Then give the whole report again."
 )
 
 _SEND_BACK_FOR_EVIDENCE = (
@@ -275,7 +275,7 @@ def _unmet_request(state: _LoopState, config: LoopConfig, *, must_conclude: bool
         state.sent_back_for_evidence = True
         logger.warning("%sRESEARCH_SENT_BACK: tool_calls=%s evidence=0", state.log_prefix, state.telemetry.tool_calls)
         return _SEND_BACK_FOR_EVIDENCE
-    if not state.sent_back_for_report and has_forecast_block(state.report) and not has_source_table(state.report):
+    if not state.sent_back_for_report and is_only_a_forecast(state.report):
         state.sent_back_for_report = True
         logger.info("%sRESEARCH_REPORT_REQUESTED", state.log_prefix)
         return _SEND_BACK_FOR_REPORT
@@ -288,22 +288,42 @@ def _unmet_request(state: _LoopState, config: LoopConfig, *, must_conclude: bool
 
 def _check_receipts(state: _LoopState, config: LoopConfig) -> list[str]:
     """Record which named sources a tool returned. Gives those with no receipt, when that is to be acted on."""
-    sources = {row.name: row.receipt for row in check_sources(state.report, state.messages)}
-    state.telemetry.final_sources = dict(sources)
-    if not state.sent_back_for_sources:
-        state.telemetry.draft_sources = dict(sources)
-    return [name for name, receipt in sources.items() if receipt == "none"] if config.enforce_receipts else []
+    rows = check_sources(state.report, state.messages)
+    if state.sent_back_for_sources:
+        listed = {row.key.lower() for row in rows}
+        brief = str(state.messages[1].get("content", ""))
+        rows += [row for row in still_claimed(state.draft_rows, state.report, brief) if row.key.lower() not in listed]
+    else:
+        state.draft_rows = rows
+        state.telemetry.draft_sources = {row.name: row.receipt for row in rows}
+    state.telemetry.final_sources = {row.name: row.receipt for row in rows}
+    return without_receipt(rows) if config.enforce_receipts else []
 
 
 def _flag_unbacked(state: _LoopState, config: LoopConfig, log_prefix: str) -> None:
-    """Open an issue for sources nothing in this run returned, and tell every reader of the report which they are."""
-    unbacked = [name for name, receipt in state.telemetry.final_sources.items() if receipt == "none"]
-    if not unbacked:
+    """Open an issue for sources nothing in this run returned, and tell every reader of the report which they are.
+
+    The note is written here and not by the model. Asked to fix its own sources, the model has relabelled them as
+    memory and has moved them from the table into the text.
+    """
+    unbacked = [name for name, receipt in state.telemetry.final_sources.items() if receipt in ("none", "recalled")]
+    if unbacked:
+        logger.error("%sRESEARCH_UNBACKED_SOURCES: count=%s", log_prefix, len(unbacked))
+    if not config.enforce_receipts or not state.report:
         return
-    logger.error("%sRESEARCH_UNBACKED_SOURCES: count=%s", log_prefix, len(unbacked))
-    if config.enforce_receipts:
-        note = f"Unverified: no tool in this investigation returned {', '.join(unbacked)}. Give those rows no weight."
-        state.report = f"{state.report}\n\n{note}"
+    notes = []
+    if _finishing_blind(state, config):
+        notes.append(
+            "No lookup in this investigation returned anything from outside. Treat every recent fact, date and source "
+            "below as unchecked."
+        )
+    if unbacked:
+        notes.append(
+            f"No tool in this investigation returned these sources, so give them no weight: {', '.join(unbacked)}."
+        )
+    if notes:
+        note = "Unverified. " + " ".join(notes)
+        state.report = f"**{note}**\n\n{state.report}"
         state.messages.append({"role": "user", "content": note})
 
 

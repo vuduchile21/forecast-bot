@@ -47,10 +47,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [treasury, starship, quakes, shutdown]
+        question: [treasury, starship, gasoline]
         # outage: the dead search tools of "before", with the source check acting. It isolates the check.
-        arm: [before, outage, after]
-        seed: [6]
+        arm: [outage, after]
+        seed: [7]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939

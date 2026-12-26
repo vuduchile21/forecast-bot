@@ -48,10 +48,6 @@ _BALLOT_ROW = re.compile(
 _FENCE = re.compile(r"^```[^\n]*\n.*?^```[ \t]*$", re.MULTILINE | re.DOTALL)
 
 
-def has_forecast_block(text: str) -> bool:
-    return _FORECAST.search(text) is not None
-
-
 def _redact_block(match: re.Match[str]) -> str:
     block = match.group()
     return _REDACTED if _FORECAST.search(block) else block
@@ -207,3 +203,9 @@ def render_peer_transcript(messages: list[dict[str, Any]], initial_files: str = 
         elif role == "user" and index > 1:
             parts.append(f"### Research status\n{content}")
     return "## Research agent transcript\n\n" + "\n\n".join(parts) if parts else ""
+
+
+def is_only_a_forecast(text: str) -> bool:
+    """True when nothing is left for colleagues to read once the private forecast is withheld."""
+    shared = shareable_text(text)
+    return _REDACTED in shared and len(shared.replace(_REDACTED, "").strip()) < 40
