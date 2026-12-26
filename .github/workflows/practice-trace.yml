@@ -46,10 +46,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [unemployment, measles, chess, boxoffice, bankrate, newglenn, elnino, goldenglobe]
+        question: [quakes]
         # The second test: docs/source_check_test_2.md.
         arm: [after]
-        seed: [31, 32]
+        seed: [41]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939

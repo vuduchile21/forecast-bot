@@ -1,0 +1,409 @@
+{
+ "R01": {
+  "run": "boxoffice-after-32",
+  "sources": [
+   {
+    "name": "Box Office Mojo",
+    "in_results": "yes",
+    "why": "fetched page shows its release schedule, dailies, Dec 18-20 weekend and 2026 domestic totals"
+   },
+   {
+    "name": "Marvel press releases",
+    "in_results": "no",
+    "why": "no Marvel release came back, only news headlines"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "Report gives about $520M as Box Office Mojo's latest domestic total, but the page that came back says $495.0M."
+ },
+ "R02": {
+  "run": "bankrate-after-32",
+  "sources": [
+   {
+    "name": "Polymarket",
+    "in_results": "yes",
+    "why": "market snapshot shows the February 2027 Bank of England market with prices"
+   }
+  ],
+  "future_dated": [
+   "Polymarket: the last trade is recent (2027‑02‑04)"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report says the last Polymarket trade was on 2027‑02‑04, which is the market's close date, not a trade date."
+ },
+ "R03": {
+  "run": "elnino-after-31",
+  "sources": [
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion – November 2026",
+    "in_results": "no",
+    "why": "fetched CPC page was an empty shell with no discussion text"
+   },
+   {
+    "name": "NOAA CPC ENSO Forecast – ensemble spread",
+    "in_results": "no",
+    "why": "no forecast came back"
+   },
+   {
+    "name": "NCEP–NCAR Reanalysis ENSO forecast",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "ECMWF ENSO Forecast",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "CPC Policy Guidelines for ENSO Alerts",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Historical ENSO Diagnostic Discussion archive",
+    "in_results": "no",
+    "why": "only a menu link on the CPC page, no content"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report puts quotation marks around text from the November 2026 discussion, but no discussion text came back."
+ },
+ "R04": {
+  "run": "goldenglobe-after-31",
+  "sources": [
+   {
+    "name": "Wikipedia: 84th Golden Globe Awards",
+    "in_results": "yes",
+    "why": "page fetched"
+   },
+   {
+    "name": "Los Angeles Times article on nominations",
+    "in_results": "yes",
+    "why": "credited in the fetched Wikipedia page's references"
+   },
+   {
+    "name": "Universal Pictures press release on campaign",
+    "in_results": "no",
+    "why": "Universal appears only as distributor, no press release"
+   },
+   {
+    "name": "Hollywood Foreign Press Association",
+    "in_results": "yes",
+    "why": "Wikipedia page on it fetched"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Results list The Odyssey with nine nominations under category Drama but never state the Best Motion Picture - Drama nomination itself."
+ },
+ "R05": {
+  "run": "measles-after-31",
+  "sources": [
+   {
+    "name": "CDC measles case count",
+    "in_results": "yes",
+    "why": "CDC measles page text came back"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": ""
+ },
+ "R06": {
+  "run": "unemployment-after-32",
+  "sources": [
+   {
+    "name": "Bureau of Labor Statistics – Employment Situation, December 2025",
+    "in_results": "no",
+    "why": "no BLS release came back, only a 2004 news item mentioning BLS"
+   },
+   {
+    "name": "FRED – UNRATE series",
+    "in_results": "yes",
+    "why": "series returned, 4.4 for 2025-12-01"
+   },
+   {
+    "name": "BLS release schedule",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Congressional Budget Office economic outlook",
+    "in_results": "no",
+    "why": "never appears"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "The FRED lookup covered only December 2025, so the report treats a year-old rate as the most recent one."
+ },
+ "R07": {
+  "run": "newglenn-after-31",
+  "sources": [
+   {
+    "name": "Blue Origin New Glenn launch tracker",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Blue Origin press release (2026‑08‑12)",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "FAA launch license renewal (2026‑10‑01)",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "SpaceNews article on New Glenn schedule (2026‑11‑15)",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Aviation Week",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Technical report on NG‑7 flight (2026‑04‑19)",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Wikipedia entry on New Glenn",
+    "in_results": "yes",
+    "why": "page fetched"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "The fetched page mentions the May 2026 explosion that heavily damaged LC-36, but the report leaves it out; no return-to-flight target came back."
+ },
+ "R08": {
+  "run": "elnino-after-32",
+  "sources": [
+   {
+    "name": "NOAA CPC ENSO Diagnostic (November 2026)",
+    "in_results": "no",
+    "why": "no ENSO content from NOAA came back, only unrelated current-events pages"
+   },
+   {
+    "name": "NOAA CPC ENSO Alert System Definition",
+    "in_results": "no",
+    "why": "no ENSO content from NOAA came back, only unrelated current-events pages"
+   },
+   {
+    "name": "NOAA CPC ENSO Pattern Recurrence Report",
+    "in_results": "no",
+    "why": "no ENSO content from NOAA came back, only unrelated current-events pages"
+   },
+   {
+    "name": "NOAA CPC ENSO Historical SSTA Trends",
+    "in_results": "no",
+    "why": "no ENSO content from NOAA came back, only unrelated current-events pages"
+   },
+   {
+    "name": "NOAA CPC Climate Outlook (2026)",
+    "in_results": "no",
+    "why": "no ENSO content from NOAA came back, only unrelated current-events pages"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Nothing relevant came back, yet the report says all sources were accessed via the NOAA CPC website."
+ },
+ "R09": {
+  "run": "newglenn-after-32",
+  "sources": [
+   {
+    "name": "Blue Origin press release archive",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Wikipedia “List of New Glenn launches”",
+    "in_results": "yes",
+    "why": "listed in the Wikipedia search results"
+   },
+   {
+    "name": "Wikipedia “New Glenn”",
+    "in_results": "yes",
+    "why": "listed in the Wikipedia search results"
+   },
+   {
+    "name": "SpaceNews article on Blue Origin launch cadence",
+    "in_results": "no",
+    "why": "never appears; report admits it was inaccessible"
+   },
+   {
+    "name": "SpaceDaily",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "FAA launch license database",
+    "in_results": "no",
+    "why": "never appears; report admits it had no access"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report credits Wikipedia with a first launch in 2022, which the returned listing does not say; the May 28 explosion came back but no return-to-flight target."
+ },
+ "R10": {
+  "run": "bankrate-after-31",
+  "sources": [
+   {
+    "name": "FRED CPIAUCSL (US CPI)",
+    "in_results": "yes",
+    "why": "series returned, 337.196 for November 2026"
+   },
+   {
+    "name": "Wikipedia: List of countries by central bank interest rates",
+    "in_results": "yes",
+    "why": "page fetched, cut off before the United Kingdom"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report credits the Wikipedia list with a Bank of England rate of 5.25%, but the text that came back stops before the UK row; Bank of England and Financial Times rows are skipped as not retrieved."
+ },
+ "R11": {
+  "run": "measles-after-32",
+  "sources": [
+   {
+    "name": "CDC “Measles Cases and Outbreaks” page",
+    "in_results": "yes",
+    "why": "page text came back with 9,210 cases and the update schedule"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "Report also cites the page's weekly case table (weeks 47–51, about 110 a week), but no weekly numbers came back."
+ },
+ "R12": {
+  "run": "boxoffice-after-31",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report names no source for its table of film grosses, which includes $680M for Avengers: The Kang Dynasty (2026), a film that was never released under that title."
+ },
+ "R13": {
+  "run": "chess-after-31",
+  "sources": [
+   {
+    "name": "FIDE Ratings List – 01 Dec 2026",
+    "in_results": "no",
+    "why": "only Wikipedia snippets about FIDE rankings, no player list or December rating"
+   },
+   {
+    "name": "World Chess Championship 2026 final report",
+    "in_results": "no",
+    "why": "only a Wikipedia listing for the event, no report"
+   },
+   {
+    "name": "FIDE Grand Swiss 2027 schedule",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "ChessBase analyst commentary",
+    "in_results": "no",
+    "why": "only a 2019 ChessBase article is credited, not this commentary"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report gives Carlsen 2877 for December 2026, which did not come back, and cites analysts named GM John Doe and GM Jane Smith."
+ },
+ "R14": {
+  "run": "chess-after-32",
+  "sources": [
+   {
+    "name": "FIDE rating list – January 2026",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "FIDE rating lists – Jan 2018‑2026",
+    "in_results": "no",
+    "why": "only 2010 and 2013 lists are mentioned"
+   },
+   {
+    "name": "FIDE rating adjustment algorithm (public docs)",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "ChessBase",
+    "in_results": "no",
+    "why": "only credited for a 2013 item, not this commentary"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report treats a January 2026 list as the most recent one available; it says a Kalshi market existed but could not be read, so that is skipped."
+ },
+ "R15": {
+  "run": "goldenglobe-after-32",
+  "sources": [
+   {
+    "name": "Wikipedia – 84th Golden Globe Awards",
+    "in_results": "yes",
+    "why": "page fetched"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Results list The Odyssey with nine nominations under category Drama but never state the Best Motion Picture - Drama nomination itself; the report claims a full nominees list, which did not come back."
+ },
+ "R16": {
+  "run": "unemployment-after-31",
+  "sources": [
+   {
+    "name": "BLS Unemployment Rate (UNRATE), FRED",
+    "in_results": "yes",
+    "why": "FRED series returned, 4.0 for November 2026"
+   },
+   {
+    "name": "BLS Labor Market Outlook (April 2026)",
+    "in_results": "no",
+    "why": "never appears"
+   },
+   {
+    "name": "Federal Reserve Board (December 2026)",
+    "in_results": "no",
+    "why": "the Fed policy page came back but holds no unemployment projection"
+   },
+   {
+    "name": "Historical Monthly Unemployment Data (2015‑2026)",
+    "in_results": "no",
+    "why": "only January to November 2026 came back"
+   }
+  ],
+  "future_dated": [
+   "Historical Monthly Unemployment Data (2015‑2026) | 2026‑12‑31"
+  ],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "One source row is dated five days after today."
+ }
+}

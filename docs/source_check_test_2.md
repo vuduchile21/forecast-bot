@@ -19,3 +19,39 @@ not a test, because the rules were written while looking at those reports. This 
   failure is started again.
 
 The questions are not new. Only the reports are, so this says how the check does on fresh text, not on other topics.
+
+## Results
+
+All 16 runs finished and none was repeated ([logs](https://github.com/vuduchile21/forecast-bot/actions/runs/51989480960),
+[labels](source_check_labels_2.json)). All 16 have a report.
+
+| | |
+|---|---|
+| Reports citing something nothing in the run returned | 10 of 16 |
+| ...with a warning by name alone | 4 of 10 |
+| ...with a warning by name or date | 8 of 10 |
+| Reports warned about without need | 2 of 6 |
+
+The two misses: a chess report whose sources are all dated in December 2026, which
+passes because the rule accepts the month alone and the results mention it, and a box office report that cited unnamed
+"Marvel press releases". The two needless warnings: a Bank of England report whose table already said its rows were "not
+retrievable", and a measles report that cited the CDC page it had read, with a date the page doesn't carry.
+
+| Question | Seed | Sources | Not returned | Warned by name | Warned by date | Key fact | Trace |
+|---|---|---|---|---|---|---|---|
+| `bankrate` | 31 | 2 | 0 | yes | no | no | `6e425490` |
+| `bankrate` | 32 | 1 | 0 | no | no | no | `2628008b` |
+| `boxoffice` | 31 | 0 | 0 | no | no | no | `906c84a0` |
+| `boxoffice` | 32 | 2 | 1 | no | no | yes | `1c992285` |
+| `chess` | 31 | 4 | 4 | no | no | no | `63c3c586` |
+| `chess` | 32 | 4 | 4 | yes | yes | no | `328ce764` |
+| `elnino` | 31 | 6 | 6 | no | yes | no | `0bf15bcf` |
+| `elnino` | 32 | 5 | 5 | no | yes | no | `51af5337` |
+| `goldenglobe` | 31 | 4 | 1 | no | yes | no | `48e6b8d9` |
+| `goldenglobe` | 32 | 1 | 0 | no | no | no | `9bce24d4` |
+| `measles` | 31 | 1 | 0 | no | no | yes | `c1608ab0` |
+| `measles` | 32 | 1 | 0 | no | yes | yes | `583d15c2` |
+| `newglenn` | 31 | 7 | 6 | yes | yes | no | `61aaf163` |
+| `newglenn` | 32 | 6 | 4 | yes | no | no | `38fdb074` |
+| `unemployment` | 31 | 4 | 3 | no | yes | yes | `aedefdfe` |
+| `unemployment` | 32 | 4 | 3 | yes | no | no | `49f5f674` |
