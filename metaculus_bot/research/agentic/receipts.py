@@ -257,5 +257,9 @@ def check_sources(report: str, messages: Sequence[Any]) -> list[SourceRow]:
     return list(checked.values())
 
 
+def has_source_table(report: str) -> bool:
+    return bool(_source_rows(report))
+
+
 def without_receipt(rows: Sequence[SourceRow]) -> list[str]:
     return [row.name for row in rows if row.receipt == "none"]

@@ -49,7 +49,7 @@ jobs:
       matrix:
         question: [treasury, starship, quakes, shutdown]
         # outage: the dead search tools of "before", with the source check acting. It isolates the check.
-        arm: [before, outage]
+        arm: [before, outage, after]
         seed: [6]
     env:
       PYTHONUNBUFFERED: "1"

@@ -10,7 +10,7 @@ import pytest
 
 from metaculus_bot.research.agentic.loop import run_agentic_loop
 from metaculus_bot.research.agentic.receipts import check_sources, without_receipt
-from metaculus_bot.research.agentic.types import LoopResult, ToolOutcome
+from metaculus_bot.research.agentic.types import LoopConfig, LoopResult, ToolOutcome
 from tests.agentic_fakes import loop_config, tool_spec
 
 _FRED = "tool: fred_series\nstatus: ok\nlinks:\n- https://fred.stlouisfed.org/series/DGS10\n\n### DGS10: 5.02"
@@ -103,7 +103,7 @@ def test_the_agents_own_words_are_no_receipt() -> None:
         ("Model knowledge (from memory)", {}),
         ("Reuters (from memory)", {"Reuters": "recalled"}),
         ("St. Louis Fed", {"St Louis Fed": "opened"}),
-        ("**FRED** – `DGS10`", {"FRED": "opened"}),
+        ("**FRED** \u2013 `DGS10`", {"FRED": "opened"}),
     ],
 )
 def test_rows_that_claim_no_lookup_are_left_alone(source: str, expected: dict[str, str]) -> None:
@@ -125,7 +125,7 @@ def _reply(content: str | None, call: str | None = None) -> dict[str, Any]:
     return {"choices": [{"message": {"content": content, "tool_calls": calls}, "finish_reason": "stop"}]}
 
 
-async def _session(replies: list[dict[str, Any]], *, enforce: bool = True) -> tuple[LoopResult, list[str]]:
+async def _session(replies: list[dict[str, Any]], *, config: LoopConfig | None = None) -> tuple[LoopResult, list[str]]:
     asked: list[str] = []
 
     async def fred(**_: Any) -> ToolOutcome:
@@ -135,8 +135,8 @@ async def _session(replies: list[dict[str, Any]], *, enforce: bool = True) -> tu
         asked.append(str(messages[-1]["content"]))
         return replies[len(asked) - 1]
 
-    config = replace(loop_config(), enforce_receipts=enforce)
-    result = await run_agentic_loop("s", "u", [tool_spec("fred_series", fred)], config, llm_call=llm)
+    tools = [tool_spec("fred_series", fred)]
+    result = await run_agentic_loop("s", "u", tools, config or loop_config(), llm_call=llm)
     return result, asked
 
 
@@ -172,7 +172,7 @@ async def test_a_source_that_stays_unbacked_is_flagged_to_every_reader(caplog: p
 async def test_observing_counts_and_alarms_but_changes_nothing(caplog: pytest.LogCaptureFixture) -> None:
     replies = [_reply(None, "fred_series"), _reply(_table("Reuters"))]
     with caplog.at_level(logging.WARNING):
-        result, asked = await _session(replies, enforce=False)
+        result, asked = await _session(replies, config=replace(loop_config(), enforce_receipts=False))
     assert len(asked) == 2
     assert result.telemetry.final_sources == {"Reuters": "none"}
     assert "Unverified" not in result.findings_markdown
@@ -201,3 +201,16 @@ async def test_a_blind_report_is_sent_back_for_evidence_first_then_for_its_sourc
     assert "without having read a single source" in asked[1]
     assert "Reuters" in asked[2]
     assert len(asked) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("enforce", [True, False])
+async def test_a_bare_forecast_is_asked_once_for_a_written_report(enforce: bool) -> None:
+    """At low effort the model often ends with only its odds, which are private, so colleagues would read nothing."""
+    replies = [_reply(None, "fred_series"), _reply('{"question_type": "binary", "posterior_prob": 0.28}')]
+    config = replace(loop_config(), enforce_receipts=enforce)
+    for last in (_table("FRED"), "Prose without a table."):
+        result, asked = await _session([*replies, _reply(last)], config=config)
+        assert "was your private forecast" in asked[2]
+        assert len(asked) == 3
+        assert last.strip() in result.findings_markdown

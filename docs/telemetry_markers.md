@@ -31,6 +31,7 @@ incidents behind the design.
 | `RESEARCH_SENT_BACK` | `research/agentic/loop.py:_run_loop_body` | The model tried to finish with no outside evidence and was asked once to look something up. |
 | `RESEARCH_NO_EVIDENCE` | `research/agentic/loop.py:_log_completion` | ERROR: the attempt ended with every lookup failed or empty, or with none made and no briefing. |
 | `SENTRY_DISABLED` | `agent_tracing.py:init_tracing` | The DSN could not be used, so the run goes untraced. |
+| `RESEARCH_REPORT_REQUESTED` | `research/agentic/loop.py:_unmet_request` | The final message was a forecast instead of a report, and the model was asked once for a written report. |
 | `RESEARCH_SOURCES_SENT_BACK` | `research/agentic/loop.py:_run_loop_body` | The report named sources no tool returned, and the model was asked once to look them up, mark them as memory or drop them. |
 | `RESEARCH_UNBACKED_SOURCES` | `research/agentic/loop.py:_flag_unbacked` | ERROR: the final report still names sources that no tool in the run returned. |
 | `OPEN_NEWS_FALLBACK` | `research/agentic/open_search.py:search_news_open` | GDELT failed, so the news search used Wikipedia's Current Events pages. |

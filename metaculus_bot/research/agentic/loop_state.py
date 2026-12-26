@@ -26,6 +26,7 @@ class _LoopState:
     fallback_config: bool = False
     sent_back_for_evidence: bool = False
     sent_back_for_sources: bool = False
+    sent_back_for_report: bool = False
     # Pixel identity is the attachment identity; sources retain every URL alias
     # that produced those pixels without attaching the image more than once.
     image_views_by_id: dict[str, ImageView] = field(default_factory=dict)

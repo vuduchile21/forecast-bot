@@ -157,14 +157,21 @@ def _tool_statuses(transcript: list[dict[str, object]]) -> list[tuple[str, str]]
     return found
 
 
+def _print_exchanges(transcript: list[dict[str, object]]) -> None:
+    """What the agent wrote and the start of what it was given, so a run can be audited without Sentry access."""
+    for message in transcript[2:]:
+        limit = 1500 if message.get("role") == "tool" else 20_000
+        said = {key: message[key] for key in ("role", "name", "content", "tool_calls") if message.get(key)}
+        print("PRACTICE_MESSAGE " + json.dumps(said, default=str)[:limit], flush=True)
+
+
 async def run_one(name: str) -> bool:
     """True when the agent really made model calls. The bot soft-fails, so a dead run otherwise exits 0."""
     question = practice_questions()[name]
     arm, seed = os.getenv("PRACTICE_ARM", "after"), os.getenv("PRACTICE_SEED", "1")
-    run_ref = f"{arm}-s{seed}-{os.getenv('GITHUB_RUN_ID', 'local')}"
     started = time.monotonic()
     with (
-        conversation(f"{name}-{run_ref}"),
+        conversation(f"{name}-{arm}-s{seed}-{os.getenv('GITHUB_RUN_ID', 'local')}"),
         sentry_sdk.start_span(
             name=f"forecast_question {name}",
             parent_span=None,
@@ -196,24 +203,23 @@ async def run_one(name: str) -> bool:
                 await context.cleanup()
         root.set_attribute("bot.forecast_parsed", block is not None)
         trace_id = root.trace_id
+    telemetry = payload.get("telemetry", {})
     summary = {
         "question": name,
         "arm": arm,
         "seed": seed,
-        "draft_sources": payload.get("telemetry", {}).get("draft_sources"),
-        "final_sources": payload.get("telemetry", {}).get("final_sources"),
-        "evidence_calls": payload.get("telemetry", {}).get("evidence_calls"),
+        "draft_sources": telemetry.get("draft_sources"),
+        "final_sources": telemetry.get("final_sources"),
+        "evidence_calls": telemetry.get("evidence_calls"),
         "trace_id": trace_id,
         "wall_s": round(time.monotonic() - started, 1),
         "research_exit": loop.exit_cause if loop else "none",
         "tools": _tool_statuses(payload.get("transcript", [])),
-        "usage": payload.get("telemetry", {}).get("per_call_usage", []),
+        "usage": telemetry.get("per_call_usage", []),
         "forecast": block.model_dump(mode="json") if block is not None else None,
     }
     print("PRACTICE_SUMMARY " + json.dumps(summary, default=str), flush=True)
-    transcript = payload.get("transcript", [])
-    replies = [str(m.get("content") or "") for m in transcript if m.get("role") == "assistant"]
-    print("PRACTICE_RAW_REPORT\n" + (replies[-1] if replies else ""), flush=True)
+    _print_exchanges(payload.get("transcript", []))
     print("PRACTICE_REPORT\n" + (loop.findings if loop else ""), flush=True)
     return bool(summary["usage"])
 
