@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         question: [treasury]
-        arm: [before, after]
+        arm: [after]
         seed: [1]
     env:
       PYTHONUNBUFFERED: "1"
@@ -52,47 +52,14 @@ jobs:
       - name: Install the bot
         run: uv sync --no-dev
 
-      - name: Download the runtime and the model
+      - name: Probe
         run: |
-          set -euo pipefail
-          mkdir -p /tmp/llama && cd /tmp/llama
-          curl -fsSL --retry 5 -o runtime.tar.gz \
-            "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_BUILD}/llama-${LLAMA_BUILD}-bin-ubuntu-x64.tar.gz"
-          sha256sum runtime.tar.gz
-          tar xzf runtime.tar.gz
-          df -h /tmp /mnt || true
-          curl -fsSL --retry 5 -o model.gguf "https://huggingface.co/${MODEL_REPO}/resolve/${MODEL_REVISION}/${MODEL_FILE}"
-          sha256sum model.gguf
-
-      - name: Start the model server
-        run: |
-          set -euo pipefail
-          SERVER=$(find /tmp/llama -name llama-server -type f | head -1)
-          LD_LIBRARY_PATH=$(dirname "$SERVER") nohup "$SERVER" -m /tmp/llama/model.gguf -c 49152 -np 1 -t 4 \
-            --host 127.0.0.1 --port 8081 --jinja --temp 1.0 --seed ${{ matrix.seed }} --alias gpt-oss-20b \
-            --chat-template-kwargs '{"reasoning_effort":"low"}' > /tmp/llama/server.log 2>&1 &
-          for _ in $(seq 1 120); do curl -fsS http://127.0.0.1:8081/health && break; sleep 5; done
-          curl -fsS http://127.0.0.1:8081/health
-
-      - name: Forecast one practice question
-        env:
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-          SENTRY_ENVIRONMENT: practice-ab
-          PRACTICE_ARM: ${{ matrix.arm }}
-          PRACTICE_SEED: ${{ matrix.seed }}
-          SENTRY_CAPTURE_CONTENT: "true"
-          SENTRY_GEN_AI_PROVIDER: llama.cpp
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-          # Same key situation as production today: no AskNews grant yet, and no paid keys by rule.
-          OAI_ANTH_OPENROUTER_KEY: local-server-no-key
-          OPENROUTER_API_BASE: http://127.0.0.1:8081/v1
-          GAP_FILL_V2_ENABLED: "true"
-          GAP_FILL_V2_DRIVER_MODEL: openai/gpt-oss-20b
-          GAP_FILL_V2_DRIVER_EFFORT: low
-          GAP_FILL_V2_MAX_TOOL_CALLS: "14"
-          GAP_FILL_V2_WALL_DEADLINE: "2100"
-        run: SENTRY_RELEASE=$(git rev-parse HEAD) .venv/bin/python -m scripts.practice_run --question "${{ matrix.question }}"
-
-      - name: Server log on failure
-        if: failure()
-        run: tail -60 /tmp/llama/server.log || true
+          .venv/bin/python - <<'PY'
+          import asyncio
+          from metaculus_bot.research.agentic import open_search as o
+          async def main():
+              for q in ["US government shutdown", "Kilauea eruption", "Starship launch", "magnitude 7 earthquake"]:
+                  r = await o.search_news_open(q); print("PROBE", q, r.status, r.method, r.content_markdown[:700], flush=True)
+                  r = await o._wikipedia(o._current_events_search(q), method="current_events", srsort="create_timestamp_desc"); print("PORTAL", q, r.status, r.content_markdown[:900], flush=True)
+          asyncio.run(main())
+          PY
