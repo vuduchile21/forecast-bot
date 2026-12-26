@@ -13,14 +13,25 @@ import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Any, Literal
 
 from metaculus_bot.research.agentic.dispatch import NOT_EVIDENCE
+from metaculus_bot.research.agentic.fetch_outcomes import MISSING_PAGE
 
 Receipt = Literal["opened", "seen", "none", "recalled"]
 
 _SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}")
 _OK_RESULT = re.compile(r"^status: ok\b", re.MULTILINE)
+_DATE = re.compile(
+    r"\b(?:(?P<iso>\d{4}-\d{2}-\d{2})|(?:(?P<day>\d{1,2}) )?(?P<month>[A-Z][a-z]{2})[a-z]*\.? (?:(?P<day2>\d{1,2}),? )?"
+    r"(?P<year>20\d{2}))\b"
+)
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+# A timetable may carry the date of what it announces.
+_PLANNED = re.compile(
+    r"schedul|calendar|upcoming|anticipated|planned|expected|will be|to be (?:released|published)", re.I
+)
 _RECALLED = re.compile(
     r"memory|recall|unverified|training|prior knowledge|general knowledge|background knowledge", re.I
 )
@@ -177,11 +188,11 @@ def _cells(line: str) -> list[str]:
     return [re.sub(r"[*_`]", "", cell).strip() for cell in line.strip().strip("|").split("|")]
 
 
-def _source_rows(report: str) -> list[tuple[str, str]]:
-    """The source cell and the whole row, for every table with a Source column."""
-    rows: list[tuple[str, str]] = []
+def _source_rows(report: str) -> list[tuple[str, str, str]]:
+    """The source cell, the whole row and the date cell, for every table with a Source column."""
+    rows: list[tuple[str, str, str]] = []
     lines = report.translate(_DASHES).splitlines()
-    column: int | None = None
+    column = date_column = None
     for index, line in enumerate(lines):
         if "|" not in line:
             column = None
@@ -191,10 +202,12 @@ def _source_rows(report: str) -> list[tuple[str, str]]:
             column = next((i for i, cell in enumerate(header) if cell.startswith("source")), None)
             if column is not None and header[column].startswith("source tier"):
                 column = None
+            date_column = next((i for i, cell in enumerate(header) if "date" in cell or "published" in cell), None)
             continue
         cells = _cells(line)
         if column is not None and column < len(cells) and cells[column].strip("-— "):
-            rows.append((cells[column], line))
+            dated = cells[date_column] if date_column is not None and date_column < len(cells) else ""
+            rows.append((cells[column], line, dated))
     return rows
 
 
@@ -245,7 +258,7 @@ def _returned(messages: Sequence[Any]) -> tuple[str, str]:
         content = message.get("content")
         body = content if isinstance(content, str) else json.dumps(content, default=str)
         asked = arguments.get(str(message.get("tool_call_id")), "")
-        if asked.split(" ", 1)[0] in NOT_EVIDENCE or not _OK_RESULT.search(body):
+        if asked.split(" ", 1)[0] in NOT_EVIDENCE or not _OK_RESULT.search(body) or MISSING_PAGE.search(body):
             continue
         text.append(body)
         if not asked.startswith("search"):
@@ -275,7 +288,7 @@ def check_sources(report: str, messages: Sequence[Any]) -> list[SourceRow]:
     """One entry per named source in the report's source tables, in order, without repeats."""
     text, opened = _returned(messages)
     checked: dict[str, SourceRow] = {}
-    for cell, row in _source_rows(report):
+    for cell, row, _ in _source_rows(report):
         names = _names(cell)
         if not names or cell.lower().startswith("no ") or _NOT_FOUND.search(row):
             continue
@@ -301,3 +314,27 @@ def still_claimed(draft: Sequence[SourceRow], report: str, brief: str) -> list[S
 
 def without_receipt(rows: Sequence[SourceRow]) -> list[str]:
     return [row.name for row in rows if row.receipt == "none"]
+
+
+def _dates(text: str) -> list[date]:
+    found = []
+    for match in _DATE.finditer(text):
+        try:
+            if match["iso"]:
+                found.append(date.fromisoformat(match["iso"]))
+            elif match["month"] in _MONTHS:
+                day = int(match["day"] or match["day2"] or 1)
+                found.append(date(int(match["year"]), _MONTHS.index(match["month"]) + 1, day))
+        except ValueError:
+            continue
+    return found
+
+
+def dated_ahead(report: str, today: date) -> list[str]:
+    """Sources the report dates after today, so they cannot exist yet. One day of slack covers time zones."""
+    ahead = [
+        _label(cell)
+        for cell, row, dated in _source_rows(report)
+        if any(found > today + timedelta(days=1) for found in _dates(dated)) and not _PLANNED.search(row)
+    ]
+    return list(dict.fromkeys(ahead))

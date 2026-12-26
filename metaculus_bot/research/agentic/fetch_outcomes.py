@@ -8,6 +8,7 @@ shared ladder is entered.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
@@ -18,6 +19,9 @@ from metaculus_bot.research.resolution_fetch_result import LocalKind
 from metaculus_bot.research.resolution_url_scan import is_metaculus_self_ref
 
 _FETCH_LINK_CAP = 25
+
+# What a reader service puts above a site's own "page not found" text. The page came back, the source did not.
+MISSING_PAGE = re.compile(r"Target URL returned error [45]\d\d")
 
 
 @dataclass(slots=True)

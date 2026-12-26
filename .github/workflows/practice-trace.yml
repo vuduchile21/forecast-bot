@@ -46,10 +46,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [unemployment, measles, chess, boxoffice, bankrate, newglenn, elnino, goldenglobe]
+        question: [quakes, shutdown, newglenn, elnino]
         # outage: the dead search tools of "before", with the source check acting. It isolates the check.
-        arm: [before, outage, after]
-        seed: [11, 12]
+        arm: [after]
+        seed: [21]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939

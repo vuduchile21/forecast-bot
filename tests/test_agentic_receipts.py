@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
+from datetime import date
 from typing import Any
 
 import pytest
 
+from metaculus_bot.research.agentic import tools as agentic_tools
+from metaculus_bot.research.agentic.fetch_outcomes import PlainFetchResult
 from metaculus_bot.research.agentic.loop import run_agentic_loop
-from metaculus_bot.research.agentic.receipts import check_sources, still_claimed, without_receipt
+from metaculus_bot.research.agentic.receipts import check_sources, dated_ahead, still_claimed, without_receipt
 from metaculus_bot.research.agentic.types import LoopConfig, LoopResult, ToolOutcome
 from tests.agentic_fakes import loop_config, tool_spec
 
@@ -271,3 +274,58 @@ async def test_a_blind_report_says_so_at_the_top_even_when_it_names_no_source() 
     result = await run_agentic_loop("s", "u", [], config, llm_call=llm)
     body = result.findings_markdown.split("\n\n", 1)[1]
     assert body.startswith("**Unverified. No lookup in this investigation returned anything")
+
+
+def test_a_missing_page_is_no_receipt() -> None:
+    """New Glenn question, trace of seed 11: the agent guessed an address and got the site's own "not found" page."""
+    page = "tool: fetch\nstatus: ok\n\nTitle: Page not found - SpaceNews\nWarning: Target URL returned error 404: Not Found"
+    messages = _turn("fetch", page, '{"url": "https://spacenews.com/blue-origin-new-glenn-launch-window-2027"}')
+    assert _receipts(_table("SpaceNews article"), messages) == {"SpaceNews article": "none"}
+
+
+@pytest.mark.parametrize(
+    ("dated", "ahead"),
+    [
+        ("2027-01-25", True),
+        ("2026\u201112\u201130", True),
+        ("15\u202fJanuary\u202f2027", True),
+        ("January 5, 2027", True),
+        ("January 2027", True),
+        ("2026-12-26 to 2027-01-24", True),
+        ("2026-12-27", False),  # already tomorrow somewhere
+        ("2026-12-26", False),
+        ("2024-2027", False),
+        ("2027-13-45", False),
+        ("n/a", False),
+    ],
+)
+def test_a_source_dated_after_today_cannot_exist(dated: str, ahead: bool) -> None:
+    report = f"| Source | Date | What it says |\n|---|---|---|\n| USGS Earthquake Catalog | {dated} | 17 events. |\n"
+    assert dated_ahead(report, date(2026, 12, 26)) == (["USGS Earthquake Catalog"] if ahead else [])
+
+
+def test_a_timetable_may_look_ahead() -> None:
+    report = "| Source | Date | Note |\n|---|---|---|\n| BLS release schedule | 2027-01-08 | Next report. |\n"
+    assert not dated_ahead(report, date(2026, 12, 26))
+
+
+@pytest.mark.asyncio
+async def test_a_future_dated_source_is_flagged_even_when_the_site_was_read(caplog: pytest.LogCaptureFixture) -> None:
+    report = "| Source | Date | Note |\n|---|---|---|\n| FRED | 2999-01-01 | 5.02 |\n"
+    result, _ = await _session([_reply(None, "fred_series"), _reply(report)])
+    assert "dated after today, so they cannot exist yet: FRED." in result.findings_markdown
+    assert "RESEARCH_FUTURE_DATED_SOURCES: count=1" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_fetch_reports_a_sites_own_error_page_as_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "https://spacenews.com/guessed-address"
+    text = "Title: Page not found - SpaceNews\n\nWarning: Target URL returned error 404: Not Found\n\nMenu"
+
+    async def ladder(*_: Any, **__: Any) -> PlainFetchResult:
+        return PlainFetchResult(url=url, status="ok", method="plain", text=text, links=[])
+
+    monkeypatch.setattr(agentic_tools, "_fetch_via_ladder", ladder)
+    outcome = await agentic_tools.fetch(url)
+    assert outcome.status == "error"
+    assert "Page not found" in outcome.content_markdown

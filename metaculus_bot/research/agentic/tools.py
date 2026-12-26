@@ -44,6 +44,7 @@ from metaculus_bot.research.agentic import image_tools, ladder_adapter, local_do
 from metaculus_bot.research.agentic.dispatch import tool_content_body_budget
 from metaculus_bot.research.agentic.fetch_outcomes import (
     DOCUMENT_NEEDED_METHOD,
+    MISSING_PAGE,
     PlainFetchResult,
     _fetch_plain_url_block,
 )
@@ -786,6 +787,12 @@ def _special_fetch_outcome(
     member: str | None,
     sheet: str | None,
 ) -> ToolOutcome | None:
+    if plain.status == "ok" and MISSING_PAGE.search(plain.text[:2000]):
+        return _format_fetch_error(
+            f"Page not found: {plain.url}. The site answered with its own error page. Nothing from this URL was read; do "
+            "NOT cite it as a fetched source.",
+            method=plain.method,
+        )
     if plain.status == "blocked":
         return _blocked_outcome(plain)
     if plain.status == "throttled":

@@ -255,5 +255,6 @@ def record_evidence(span: Any, telemetry: LoopTelemetry) -> None:
     for receipt in ("opened", "seen", "recalled", "none"):
         span.set_attribute(f"bot.sources.{receipt}", receipts.count(receipt))
     span.set_attribute("bot.sources.none_in_draft", list(telemetry.draft_sources.values()).count("none"))
+    span.set_attribute("bot.sources.dated_ahead", len(telemetry.sources_dated_ahead))
     if _capture_content():
         span.set_attribute("bot.sources.unbacked", ", ".join(name for name, kind in final.items() if kind == "none"))

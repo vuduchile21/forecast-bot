@@ -9,6 +9,7 @@ import logging
 import tempfile
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any, get_args
 
 from httpx import HTTPError
@@ -45,7 +46,7 @@ from metaculus_bot.research.agentic.loop_state import (
     replay_response_message,
 )
 from metaculus_bot.research.agentic.peer_transcript import is_only_a_forecast, shareable_text
-from metaculus_bot.research.agentic.receipts import check_sources, still_claimed, without_receipt
+from metaculus_bot.research.agentic.receipts import check_sources, dated_ahead, still_claimed, without_receipt
 from metaculus_bot.research.agentic.tool_schemas import PRIVATE_FORECAST, _tool_schemas
 from metaculus_bot.research.agentic.tools import materialize_cached_file
 from metaculus_bot.research.agentic.types import (
@@ -309,6 +310,10 @@ def _flag_unbacked(state: _LoopState, config: LoopConfig, log_prefix: str) -> No
     unbacked = [name for name, receipt in state.telemetry.final_sources.items() if receipt in ("none", "recalled")]
     if unbacked:
         logger.error("%sRESEARCH_UNBACKED_SOURCES: count=%s", log_prefix, len(unbacked))
+    ahead = dated_ahead(state.report, datetime.now(UTC).date())
+    state.telemetry.sources_dated_ahead = ahead
+    if ahead:
+        logger.error("%sRESEARCH_FUTURE_DATED_SOURCES: count=%s", log_prefix, len(ahead))
     if not config.enforce_receipts or not state.report:
         return
     notes = []
@@ -321,6 +326,8 @@ def _flag_unbacked(state: _LoopState, config: LoopConfig, log_prefix: str) -> No
         notes.append(
             f"No tool in this investigation returned these sources, so give them no weight: {', '.join(unbacked)}."
         )
+    if ahead:
+        notes.append(f"These sources are dated after today, so they cannot exist yet: {', '.join(ahead)}.")
     if notes:
         note = "Unverified. " + " ".join(notes)
         state.report = f"**{note}**\n\n{state.report}"
