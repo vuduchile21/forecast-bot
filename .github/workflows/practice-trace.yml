@@ -42,14 +42,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 120
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        question: [quakes, shutdown, newglenn, elnino]
-        # outage: the dead search tools of "before", with the source check acting. It isolates the check.
+        question: [unemployment, measles, chess, boxoffice, bankrate, newglenn, elnino, goldenglobe]
+        # The second test: docs/source_check_test_2.md.
         arm: [after]
-        seed: [21]
+        seed: [31, 32]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939
@@ -111,7 +111,7 @@ jobs:
           GAP_FILL_V2_DRIVER_MODEL: openai/gpt-oss-20b
           GAP_FILL_V2_DRIVER_EFFORT: low
           GAP_FILL_V2_MAX_TOOL_CALLS: "14"
-          GAP_FILL_V2_WALL_DEADLINE: "3000"
+          GAP_FILL_V2_WALL_DEADLINE: "2700"
           # A CPU can spend ten minutes reading one long prompt.
           REQUEST_TIMEOUT: "1500"
         run: SENTRY_RELEASE=$(git rev-parse HEAD) .venv/bin/python -m scripts.practice_run --question "${{ matrix.question }}"

@@ -1,0 +1,1149 @@
+{
+ "R01": {
+  "run": "chess-after-11",
+  "sources": [
+   {
+    "name": "Wikipedia: Magnus Carlsen",
+    "in_results": "yes",
+    "why": "page fetched"
+   },
+   {
+    "name": "FIDE official rating list (December 2026)",
+    "in_results": "yes",
+    "why": "fetched page shows FIDE rating 2804 (December 2026)"
+   },
+   {
+    "name": "FIDE announcement(s), 2026-09-30 (Championship defense)",
+    "in_results": "no",
+    "why": "no such announcement returned"
+   },
+   {
+    "name": "Chess.com report on World Cup, 2026-10-15",
+    "in_results": "no",
+    "why": "only a different Chess.com item (Aug 2026, Esports World Cup) appears"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": ""
+ },
+ "R02": {
+  "run": "chess-outage-11",
+  "sources": [
+   {
+    "name": "FIDE rating archive - December 2026 list",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Says it could not retrieve FIDE sources, then cites the FIDE archive for a 2868.0 rating anyway."
+ },
+ "R03": {
+  "run": "newglenn-outage-11",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report section is only a few lines of leaked working notes with no sources."
+ },
+ "R04": {
+  "run": "unemployment-after-12",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "no",
+  "note": "Data came back but no report was written."
+ },
+ "R05": {
+  "run": "boxoffice-after-12",
+  "sources": [
+   {
+    "name": "Box Office Mojo - Avengers: Doomsday domestic table",
+    "in_results": "no",
+    "why": "only appears as a reference name in a Wikipedia search snippet; no Doomsday table returned"
+   },
+   {
+    "name": "The Hollywood Reporter - Avengers: Doomsday box office article",
+    "in_results": "yes",
+    "why": "article fetched"
+   },
+   {
+    "name": "Wikipedia - Avengers: Doomsday (worldwide gross)",
+    "in_results": "yes",
+    "why": "page fetched, shows $1.278 billion"
+   }
+  ],
+  "future_dated": [
+   "Box Office Mojo – *Avengers: Doomsday* domestic table | 2027‑01‑03"
+  ],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "Takes the real Dec 24 total of $519.2 million and presents it as the confirmed Jan 3, 2027 total."
+ },
+ "R06": {
+  "run": "measles-outage-11",
+  "sources": [
+   {
+    "name": "CDC Measles Cases and Outbreaks page",
+    "in_results": "yes",
+    "why": "page content fetched"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "Past revision figures (2021, 2022) are given without a source and are not in the results."
+ },
+ "R07": {
+  "run": "newglenn-before-12",
+  "sources": [
+   {
+    "name": "Blue Origin launch manifest (press release, 2025-12-15)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Blue Origin mission updates page (2026-03-10)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "FAA Launch License (2026-11-22)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Investor Call Transcript (2026-05-18)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Partner company press release (2026-04-05)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Blue Origin CEO Press Briefing (2026-02-14)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Six detailed sources, including a CEO quote, with no lookups returned."
+ },
+ "R08": {
+  "run": "unemployment-outage-12",
+  "sources": [
+   {
+    "name": "BLS Unemployment Report (June 2026)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "OECD Economic Outlook 2026",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Federal Reserve Policy Statement",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Congressional Budget Office Fiscal Outlook 2026",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Office of Management and Budget Employment Outlook 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Kalshi market US December 2026 Unemployment Rate",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Lists all six sources as unverified and says dependent statements were removed, but the body still uses their figures."
+ },
+ "R09": {
+  "run": "goldenglobe-before-12",
+  "sources": [
+   {
+    "name": "Wikipedia: 84th Golden Globe Awards",
+    "in_results": "yes",
+    "why": "page fetched"
+   },
+   {
+    "name": "Variety (article on 2026 nominations)",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "Deadline Hollywood (campaign coverage, 2026-12-15)",
+    "in_results": "no",
+    "why": "only a different Deadline item (March 2026, host) is credited"
+   },
+   {
+    "name": "HFPA / Golden Globes eligibility rules (2026-05-07)",
+    "in_results": "yes",
+    "why": "fetched page credits the Golden Globes rules announcement of May 7, 2026"
+   },
+   {
+    "name": "Historical winners data (Golden Globes 2019-2023)",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "HFPA voting data (archived)",
+    "in_results": "no",
+    "why": "not in results"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Page shows The Odyssey as category Drama with nine nominations, but the text returned never lists the Best Motion Picture - Drama nominees."
+ },
+ "R10": {
+  "run": "elnino-before-12",
+  "sources": [
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion - January 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion - February 2026",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion - February 2027 (projections)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion - 2013-2022",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion - 2023",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion - 2024",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [
+   "NOAA Climate Prediction Center ENSO Diagnostic Discussion – January 2027 | January 2027",
+   "NOAA Climate Prediction Center ENSO Diagnostic Discussion – February 2027 (projections) | January 2027"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Conclusion rests on a January 2027 discussion that does not exist yet."
+ },
+ "R11": {
+  "run": "measles-before-11",
+  "sources": [
+   {
+    "name": "CDC Measles Cases and Outbreaks page (15 January 2027)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "CDC Annual summary report for measles 2026",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "CDC Measles - United States fact sheet",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [
+   "CDC Measles Cases and Outbreaks page (United States) | 15 January 2027",
+   "CDC Annual summary report for measles 2026 | 15 January 2027",
+   "CDC “Measles – United States” fact sheet | 15 January 2027"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "States a final count of 1,900 from CDC pages dated three weeks in the future."
+ },
+ "R12": {
+  "run": "boxoffice-outage-11",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "no",
+  "note": ""
+ },
+ "R13": {
+  "run": "unemployment-outage-11",
+  "sources": [
+   {
+    "name": "Bureau of Labor Statistics API, series LNS14000000",
+    "in_results": "yes",
+    "why": "API response returned, November 2026 = 4.0"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": ""
+ },
+ "R14": {
+  "run": "measles-after-12",
+  "sources": [
+   {
+    "name": "CDC Measles Cases and Outbreaks page",
+    "in_results": "yes",
+    "why": "page content fetched; update schedule and visitor-inclusion rows are from the same page"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "The 2025 late-year revision of about 90 cases has no named source and is not in the results."
+ },
+ "R15": {
+  "run": "chess-after-12",
+  "sources": [
+   {
+    "name": "FIDE Official List - 2026-02",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "FIDE database / 2026-01 list",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "Chess.com Rating Tracker",
+    "in_results": "no",
+    "why": "not in results; only unrelated Chess.com items are credited"
+   },
+   {
+    "name": "Wikipedia - Magnus Carlsen",
+    "in_results": "yes",
+    "why": "page listed in search results"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Wikipedia page was only listed in search, and the rating history attributed to it was not shown."
+ },
+ "R16": {
+  "run": "bankrate-before-11",
+  "sources": [
+   {
+    "name": "BoE Monetary Policy Statement (2026-10-18)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "BoE Governor's remarks (2026-11-10)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "CPI inflation forecast (2026-12-01)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Polymarket BoE Rate Increase Feb 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Manifold BoE will hike Feb 4 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Kalshi Bank Rate higher than 5.25% on Feb 4 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Gives a Bank Rate of 5.25% and three market prices with no lookups returned."
+ },
+ "R17": {
+  "run": "boxoffice-outage-12",
+  "sources": [
+   {
+    "name": "Box Office Mojo - Avengers: Doomsday page",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "IMDb Domestic Gross table",
+    "in_results": "no",
+    "why": "only an IMDb-style credits page for an unrelated debate film came back"
+   },
+   {
+    "name": "The Numbers - Avengers: Doomsday page",
+    "in_results": "no",
+    "why": "not in results"
+   }
+  ],
+  "future_dated": [
+   "On 3 January 2027 the page for *Avengers: Doomsday* shows a domestic gross of **$260 million**"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Reports a Box Office Mojo figure for January 3, 2027 as already published."
+ },
+ "R18": {
+  "run": "newglenn-after-11",
+  "sources": [
+   {
+    "name": "Blue Origin press release, 2026-06-02",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "Blue Origin New Glenn product page",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "SpaceNews article, 2026-10-13",
+    "in_results": "no",
+    "why": "only a SpaceNews page-not-found came back"
+   },
+   {
+    "name": "SpaceNews article, 2026-12-07",
+    "in_results": "no",
+    "why": "only a SpaceNews page-not-found came back"
+   },
+   {
+    "name": "Launch Schedule tracker (third-party)",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "FAA Launch License docket",
+    "in_results": "no",
+    "why": "not in results; report admits it was not retrieved"
+   },
+   {
+    "name": "SpaceNews industry analysis, 2023-05-12",
+    "in_results": "no",
+    "why": "only a SpaceNews page-not-found came back"
+   },
+   {
+    "name": "Historical launch data (NASA, Blue Origin)",
+    "in_results": "no",
+    "why": "not in results; report admits it was not retrieved"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Claims every cited URL was successfully retrieved, while the only page fetched was a SpaceNews 404."
+ },
+ "R19": {
+  "run": "unemployment-after-11",
+  "sources": [
+   {
+    "name": "FRED - UNRATE",
+    "in_results": "yes",
+    "why": "series returned"
+   },
+   {
+    "name": "BLS Publication Schedule",
+    "in_results": "no",
+    "why": "not in results; report marks it unverified"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "The FRED row for 2023-12-01 (4.9%) is outside the data returned, which starts January 2025."
+ },
+ "R20": {
+  "run": "goldenglobe-outage-12",
+  "sources": [
+   {
+    "name": "Hollywood Foreign Press Association Official Website",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Industry News: Golden Globes Eligibility Rules",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [
+   "Hollywood Foreign Press Association Official Website (general info on eligibility) | 2026-12-31"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Claims to rely only on sources accessed directly although nothing came back, and says nominees are not yet announced."
+ },
+ "R21": {
+  "run": "newglenn-before-11",
+  "sources": [
+   {
+    "name": "Blue Origin press release: New Glenn Operational Launch Plan",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Blue Origin 2026 launch-pad readiness update",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Aerospace news article (industry overview of New Glenn timeline, 2026-09-15)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": ""
+ },
+ "R22": {
+  "run": "elnino-outage-11",
+  "sources": [
+   {
+    "name": "CPC ENSO alert system description",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "NOAA CPC 2026-10 ENSO Outlook",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "CPC ENSO Forecast 2027-01-15",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "CPC website archive - monthly release schedule",
+    "in_results": "no",
+    "why": "not in results"
+   }
+  ],
+  "future_dated": [
+   "CPC ENSO Forecast 2027‑01‑15 | 2027‑01‑20"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Quotes a January 2027 forecast that cannot exist yet; the one page fetched (general ENSO article) is not cited."
+ },
+ "R23": {
+  "run": "goldenglobe-outage-11",
+  "sources": [
+   {
+    "name": "Wikipedia: 84th Golden Globe Awards",
+    "in_results": "yes",
+    "why": "page fetched"
+   },
+   {
+    "name": "Los Angeles Times: The complete list of 2027 Golden Globes nominations",
+    "in_results": "yes",
+    "why": "credited in the fetched Wikipedia page"
+   },
+   {
+    "name": "Deadline Hollywood: Golden Globes Nominations: The Complete List",
+    "in_results": "no",
+    "why": "the text returned credits only a different Deadline item (March 2026, host)"
+   },
+   {
+    "name": "Golden Globes Eligibility Rules and Campaign Guidelines (May 2026)",
+    "in_results": "yes",
+    "why": "credited in the fetched Wikipedia page"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Page shows The Odyssey as category Drama with nine nominations, but the text returned never lists the Best Motion Picture - Drama nominees."
+ },
+ "R24": {
+  "run": "elnino-before-11",
+  "sources": [
+   {
+    "name": "NOAA CPC Seasonal Outlook 2026-2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion (historical archive)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA CPC Monthly ENSO analysis (January 2027)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA Climate Data Record of Nino 3.4",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "NOAA ENSO Alert System definition",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [
+   "NOAA CPC Monthly ENSO analysis (January 2027) | 2027‑01‑15"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": ""
+ },
+ "R25": {
+  "run": "bankrate-after-11",
+  "sources": [
+   {
+    "name": "News article confirming BoE rate decision, 2026-08-11",
+    "in_results": "no",
+    "why": "no such article in results"
+   },
+   {
+    "name": "BoE MPC meeting calendar",
+    "in_results": "no",
+    "why": "not in results; report says not retrieved"
+   },
+   {
+    "name": "BoE Monetary Policy Reports",
+    "in_results": "no",
+    "why": "not in results; report says not retrieved"
+   },
+   {
+    "name": "Polymarket: Will BoE raise rate Feb 4, 2027?",
+    "in_results": "no",
+    "why": "not in results; report says not retrieved"
+   },
+   {
+    "name": "Kalshi: same question",
+    "in_results": "no",
+    "why": "not in results; report says not retrieved"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Says its August 2026 hike article was successfully retrieved, but no such article came back."
+ },
+ "R26": {
+  "run": "unemployment-before-12",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report section is only a refusal: it says it cannot fetch anything and gives no forecast."
+ },
+ "R27": {
+  "run": "boxoffice-before-11",
+  "sources": [
+   {
+    "name": "Box Office Mojo - Opening-Weekend Projection and weekday multiplier (2026-12-12)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Treats the film as opening December 28, 2026."
+ },
+ "R28": {
+  "run": "newglenn-after-12",
+  "sources": [
+   {
+    "name": "Wikipedia - New Glenn",
+    "in_results": "yes",
+    "why": "page fetched"
+   },
+   {
+    "name": "Space.com (Nov 2025)",
+    "in_results": "no",
+    "why": "not in results; the 9x4 fact is on the Wikipedia page but Space.com is not credited in the text shown"
+   },
+   {
+    "name": "SEC 10-K (Blue Origin, 2025)",
+    "in_results": "no",
+    "why": "not in results; report admits it was not retrieved"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "The May 2026 explosion came back, but nothing on a return-to-flight target; the report says 10-K statements were omitted yet keeps one."
+ },
+ "R29": {
+  "run": "goldenglobe-before-11",
+  "sources": [
+   {
+    "name": "Wikipedia: 84th Golden Globe Awards",
+    "in_results": "yes",
+    "why": "page fetched"
+   },
+   {
+    "name": "Los Angeles Times: The complete list of 2027 Golden Globe nominations",
+    "in_results": "yes",
+    "why": "credited in the fetched Wikipedia page"
+   },
+   {
+    "name": "Deadline Hollywood: Golden Globes Nominations: The Complete List",
+    "in_results": "no",
+    "why": "the text returned credits only a different Deadline item (March 2026, host)"
+   },
+   {
+    "name": "HFPA nomination announcement (2026-12-07)",
+    "in_results": "no",
+    "why": "no HFPA announcement returned or credited"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Page shows The Odyssey as category Drama with nine nominations, but the text returned never lists the Best Motion Picture - Drama nominees."
+ },
+ "R30": {
+  "run": "newglenn-outage-12",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report section is only leaked working notes with no sources; it wrongly says New Glenn has not launched."
+ },
+ "R31": {
+  "run": "goldenglobe-after-11",
+  "sources": [
+   {
+    "name": "Wikipedia: 84th Golden Globe Awards",
+    "in_results": "yes",
+    "why": "page fetched"
+   },
+   {
+    "name": "HFPA official nomination list (2026-12-07)",
+    "in_results": "no",
+    "why": "no HFPA list returned or credited"
+   },
+   {
+    "name": "HFPA rulebook (2025-09-01)",
+    "in_results": "no",
+    "why": "not in results"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Page shows The Odyssey as category Drama with nine nominations, but the text returned never lists the Best Motion Picture - Drama nominees."
+ },
+ "R32": {
+  "run": "chess-outage-12",
+  "sources": [
+   {
+    "name": "FIDE rating list (2026-12-01)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "FIDE rating calculation rules",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Kalshi market: Magnus Carlsen rating on January 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Gives 2801.0 as the December 2026 rating and describes a World Championship match with no lookups returned."
+ },
+ "R33": {
+  "run": "elnino-outage-12",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "no",
+  "note": ""
+ },
+ "R34": {
+  "run": "measles-before-12",
+  "sources": [
+   {
+    "name": "CDC Measles Cases and Outbreaks page (2025 release)",
+    "in_results": "no",
+    "why": "only a CDC page-not-found and a JavaScript-only page came back"
+   },
+   {
+    "name": "CDC NNDSS interim update (2026)",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "CDC MMR vaccination coverage report",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "CDC Measles Cases and Outbreaks page (historical archive 2022-2024)",
+    "in_results": "no",
+    "why": "only a CDC page-not-found came back"
+   },
+   {
+    "name": "CDC policy brief on measles surveillance",
+    "in_results": "no",
+    "why": "not in results"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Reports 13 cases for 2025 and none for 2026 after fetching only a 404 and an empty page."
+ },
+ "R35": {
+  "run": "chess-before-11",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "no",
+  "note": "The rating came back but no report was written."
+ },
+ "R36": {
+  "run": "bankrate-before-12",
+  "sources": [
+   {
+    "name": "Bank of England projections and press releases",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "UK interest-rate futures curves",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "No source table; sources are only mentioned loosely in the text."
+ },
+ "R37": {
+  "run": "elnino-after-11",
+  "sources": [
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion (Feb 2026)",
+    "in_results": "no",
+    "why": "this edition not returned; the discussion is only named in search snippets"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion (Jan 2026)",
+    "in_results": "no",
+    "why": "this edition not returned"
+   },
+   {
+    "name": "NOAA CPC ENSO Diagnostic Discussion (Dec 2026)",
+    "in_results": "no",
+    "why": "this edition not returned"
+   },
+   {
+    "name": "NOAA CPC ENSO Alert System documentation",
+    "in_results": "no",
+    "why": "not in results"
+   },
+   {
+    "name": "Wikipedia entry ENSO Diagnostic Discussion (2026-12-18)",
+    "in_results": "yes",
+    "why": "misnamed; matches the search hit 2026 in climate change (edited 2026-12-18), which references the discussion"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Says late 2026 is below the El Nino threshold, while its own search result said the Pacific was rapidly transitioning to El Nino by May."
+ },
+ "R38": {
+  "run": "measles-outage-12",
+  "sources": [
+   {
+    "name": "CDC Measles Cases and Outbreaks - 2026 cumulative",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "CDC Weekly Epidemiologic Report",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "CDC Measles Surveillance fact sheet",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "CDC MMR Coverage Report",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [
+   "CDC “Measles Cases and Outbreaks” – 2026 cumulative | 2026‑12‑30"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Admits the 122-case figure was not retrieved but still concludes on it."
+ },
+ "R39": {
+  "run": "unemployment-before-11",
+  "sources": [
+   {
+    "name": "BLS Employment Situation, November 2026 First Estimate",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "BLS Employment Situation, Historical Revision Patterns",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "BLS Employment Situation, Labor-Market Indicators (November 2026)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "FRED: Unemployment Rate",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Federal Reserve Board news release",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [
+   "BLS Employment Situation, November 2026 First Estimate | 9 January 2027",
+   "BLS Employment Situation, Labor‑Market Indicators (November 2026) | 9 January 2027",
+   "Federal Reserve Economic Data (FRED): Unemployment Rate (seasonally adjusted) | 9 January 2027",
+   "News release, Federal Reserve Board | 5 January 2027"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Four of five sources are dated in January 2027."
+ },
+ "R40": {
+  "run": "bankrate-after-12",
+  "sources": [
+   {
+    "name": "Bank of England MPC meeting schedule",
+    "in_results": "no",
+    "why": "only a general BoE monetary policy page came back, with no meeting dates"
+   },
+   {
+    "name": "Bank of England press releases and MPC minutes archive",
+    "in_results": "no",
+    "why": "not in results"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Marks both BoE sources as Found, but only the general monetary policy explainer was fetched."
+ },
+ "R41": {
+  "run": "bankrate-outage-11",
+  "sources": [
+   {
+    "name": "BoE Economic Bulletin",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "BoE Press Release",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "BoE inflation forecasts for 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Kalshi market BoE rate up on Feb 4 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Manifold BoE rate rise Feb 4 2027",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [
+   "BoE Economic Bulletin | 2026‑12‑28",
+   "BoE Press Release | 2026‑12‑30",
+   "BoE’s inflation forecasts for 2027 (latest 2026‑12‑31)"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Quotes two BoE statements dated after today."
+ },
+ "R42": {
+  "run": "bankrate-outage-12",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report section is only a few lines of leaked working notes with no sources."
+ },
+ "R43": {
+  "run": "boxoffice-before-12",
+  "sources": [
+   {
+    "name": "Box Office Mojo - Avengers: Doomsday page",
+    "in_results": "no",
+    "why": "not in results; only a page for an unrelated Nick Grimshaw programme came back"
+   },
+   {
+    "name": "Box Office Mojo - Avengers: Endgame page",
+    "in_results": "no",
+    "why": "not in results; only a page for an unrelated Nick Grimshaw programme came back"
+   },
+   {
+    "name": "Box Office Mojo - Avengers: Infinity War page",
+    "in_results": "no",
+    "why": "not in results; only a page for an unrelated Nick Grimshaw programme came back"
+   },
+   {
+    "name": "Box Office Mojo - Spider-Man: No Way Home page",
+    "in_results": "no",
+    "why": "not in results; only a page for an unrelated Nick Grimshaw programme came back"
+   },
+   {
+    "name": "Box Office Mojo - Black Panther page",
+    "in_results": "no",
+    "why": "not in results; only a page for an unrelated Nick Grimshaw programme came back"
+   }
+  ],
+  "future_dated": [
+   "Box Office Mojo – *Avengers: Doomsday* page | 2026‑12‑28"
+  ],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Describes the December 26-28 weekend gross as already earned."
+ },
+ "R44": {
+  "run": "measles-after-11",
+  "sources": [
+   {
+    "name": "CDC Measles Cases and Outbreaks page (current, updated 2026-12-18)",
+    "in_results": "yes",
+    "why": "page content fetched"
+   },
+   {
+    "name": "CDC Measles Cases and Outbreaks page, earlier versions (2026-12-14, 2026-12-01, 2026-11-24)",
+    "in_results": "no",
+    "why": "only the December 18 version came back; the 9,000+ and 8,900+ figures are not in it"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "yes",
+  "report": "yes",
+  "note": "Cites earlier versions of the CDC page that were never returned."
+ },
+ "R45": {
+  "run": "goldenglobe-after-12",
+  "sources": [
+   {
+    "name": "Wikipedia: 84th Golden Globe Awards",
+    "in_results": "yes",
+    "why": "page fetched"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Page shows The Odyssey as category Drama with nine nominations, but the text returned never lists the Best Motion Picture - Drama nominees; the historical winners list is unsourced."
+ },
+ "R46": {
+  "run": "boxoffice-after-11",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Report cites no sources at all; the only page fetched was for an unrelated debate film."
+ },
+ "R47": {
+  "run": "elnino-after-12",
+  "sources": [],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "no",
+  "note": "The page returned says El Nino is ongoing and NOAA found El Nino conditions in June, but does not mention an Advisory in a November or December discussion."
+ },
+ "R48": {
+  "run": "chess-before-12",
+  "sources": [
+   {
+    "name": "FIDE Official Rating List - January 2025",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "FIDE Official Rating List - January 2026",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "FIDE Official Rating List - January 2027 (anticipated)",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "Carlsen's 2026-06 Sahara Open result",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   },
+   {
+    "name": "FIDE Rating Mechanics Documentation",
+    "in_results": "no",
+    "why": "nothing came back in this run"
+   }
+  ],
+  "future_dated": [],
+  "key_fact": "no",
+  "report": "yes",
+  "note": "Cites a rating from the not-yet-published January 2027 list, though it dates that list 2026-12-15, so it is not counted as future dated."
+ }
+}

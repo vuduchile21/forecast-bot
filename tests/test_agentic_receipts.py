@@ -12,7 +12,13 @@ import pytest
 from metaculus_bot.research.agentic import tools as agentic_tools
 from metaculus_bot.research.agentic.fetch_outcomes import PlainFetchResult
 from metaculus_bot.research.agentic.loop import run_agentic_loop
-from metaculus_bot.research.agentic.receipts import check_sources, dated_ahead, still_claimed, without_receipt
+from metaculus_bot.research.agentic.receipts import (
+    check_sources,
+    date_not_seen,
+    dated_ahead,
+    still_claimed,
+    without_receipt,
+)
 from metaculus_bot.research.agentic.types import LoopConfig, LoopResult, ToolOutcome
 from tests.agentic_fakes import loop_config, tool_spec
 
@@ -155,7 +161,7 @@ async def _session(replies: list[dict[str, Any]], *, config: LoopConfig | None =
     asked: list[str] = []
 
     async def fred(**_: Any) -> ToolOutcome:
-        return ToolOutcome(content_markdown="DGS10 5.02", links=["https://fred.stlouisfed.org/series/DGS10"])
+        return ToolOutcome(content_markdown="DGS10 2026-12-15 5.02", links=["https://fred.stlouisfed.org/series/DGS10"])
 
     async def llm(messages: list[dict[str, Any]], _tools: Any) -> dict[str, Any]:
         asked.append(str(messages[-1]["content"]))
@@ -329,3 +335,41 @@ async def test_fetch_reports_a_sites_own_error_page_as_a_failure(monkeypatch: py
     outcome = await agentic_tools.fetch(url)
     assert outcome.status == "error"
     assert "Page not found" in outcome.content_markdown
+
+
+_CDC = "tool: fetch\nstatus: ok\nlinks:\n- https://www.cdc.gov/x\n\nUpdated on December 18, 2026. As of December 17, 2026, 9,210 cases."
+
+
+@pytest.mark.parametrize(
+    ("source", "dated", "expected"),
+    [
+        ("CDC page", "2026-12-17", []),
+        ("CDC page", "18 December 2026", []),
+        ("CDC page", "2026-12-01", []),  # "December 2026" is on the page as a month: the lenient side
+        ("CDC page", "2026-11-24", ["CDC page (2026-11-24)"]),
+        ("CDC page", "2026-12-26", []),  # the day it looked
+        ("CDC page", "2027-01-15", []),  # dated_ahead reports it
+        ("Reuters", "2026-11-24", []),  # no receipt at all, already reported by name
+        ("CDC page", "n/a", []),
+    ],
+)
+def test_a_date_that_never_came_back_is_reported(source: str, dated: str, expected: list[str]) -> None:
+    """Measles question, seed 11: one CDC page came back and the report cited it on four other dates."""
+    page = _CDC + (" December 2026" if dated == "2026-12-01" else "")
+    report = f"| Source | Date | Note |\n|---|---|---|\n| {source} | {dated} | A claim. |\n"
+    assert date_not_seen(report, _turn("fetch", page), date(2026, 12, 26)) == expected
+
+
+def test_a_date_printed_by_python_was_seen() -> None:
+    messages = [*_turn("fred_series", _FRED), *_turn("run_python", "tool: run_python\nstatus: ok\n\n2023-12-01 3.8")]
+    report = "| Source | Date | Note |\n|---|---|---|\n| FRED | 2023-12-01 | 3.8 |\n"
+    assert not date_not_seen(report, messages, date(2026, 12, 26))
+
+
+@pytest.mark.asyncio
+async def test_a_date_that_never_came_back_warns_the_reader(caplog: pytest.LogCaptureFixture) -> None:
+    report = "| Source | Date | Note |\n|---|---|---|\n| FRED | 2001-05-05 | 5.02 |\n"
+    result, _ = await _session([_reply(None, "fred_series"), _reply(report)])
+    assert "carries these dates: FRED (2001-05-05)." in result.findings_markdown
+    assert "RESEARCH_DATES_NOT_SEEN: count=1" in caplog.text
+    assert result.telemetry.sources_date_not_seen == ["FRED (2001-05-05)"]

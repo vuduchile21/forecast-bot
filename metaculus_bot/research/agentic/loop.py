@@ -46,7 +46,13 @@ from metaculus_bot.research.agentic.loop_state import (
     replay_response_message,
 )
 from metaculus_bot.research.agentic.peer_transcript import is_only_a_forecast, shareable_text
-from metaculus_bot.research.agentic.receipts import check_sources, dated_ahead, still_claimed, without_receipt
+from metaculus_bot.research.agentic.receipts import (
+    check_sources,
+    date_not_seen,
+    dated_ahead,
+    still_claimed,
+    without_receipt,
+)
 from metaculus_bot.research.agentic.tool_schemas import PRIVATE_FORECAST, _tool_schemas
 from metaculus_bot.research.agentic.tools import materialize_cached_file
 from metaculus_bot.research.agentic.types import (
@@ -297,6 +303,9 @@ def _check_receipts(state: _LoopState, config: LoopConfig) -> list[str]:
     else:
         state.draft_rows = rows
         state.telemetry.draft_sources = {row.name: row.receipt for row in rows}
+    today = datetime.now(UTC).date()
+    state.telemetry.sources_dated_ahead = dated_ahead(state.report, today)
+    state.telemetry.sources_date_not_seen = date_not_seen(state.report, state.messages, today)
     state.telemetry.final_sources = {row.name: row.receipt for row in rows}
     return without_receipt(rows) if config.enforce_receipts else []
 
@@ -310,10 +319,11 @@ def _flag_unbacked(state: _LoopState, config: LoopConfig, log_prefix: str) -> No
     unbacked = [name for name, receipt in state.telemetry.final_sources.items() if receipt in ("none", "recalled")]
     if unbacked:
         logger.error("%sRESEARCH_UNBACKED_SOURCES: count=%s", log_prefix, len(unbacked))
-    ahead = dated_ahead(state.report, datetime.now(UTC).date())
-    state.telemetry.sources_dated_ahead = ahead
+    ahead, not_seen = state.telemetry.sources_dated_ahead, state.telemetry.sources_date_not_seen
     if ahead:
         logger.error("%sRESEARCH_FUTURE_DATED_SOURCES: count=%s", log_prefix, len(ahead))
+    if not_seen:
+        logger.error("%sRESEARCH_DATES_NOT_SEEN: count=%s", log_prefix, len(not_seen))
     if not config.enforce_receipts or not state.report:
         return
     notes = []
@@ -326,6 +336,8 @@ def _flag_unbacked(state: _LoopState, config: LoopConfig, log_prefix: str) -> No
         notes.append(
             f"No tool in this investigation returned these sources, so give them no weight: {', '.join(unbacked)}."
         )
+    if not_seen:
+        notes.append(f"Nothing this investigation returned carries these dates: {', '.join(not_seen)}.")
     if ahead:
         notes.append(f"These sources are dated after today, so they cannot exist yet: {', '.join(ahead)}.")
     if notes:

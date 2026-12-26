@@ -94,6 +94,7 @@ class LoopTelemetry:
     draft_sources: dict[str, str] = field(default_factory=dict)
     final_sources: dict[str, str] = field(default_factory=dict)
     sources_dated_ahead: list[str] = field(default_factory=list)
+    sources_date_not_seen: list[str] = field(default_factory=list)
     rendered_fetches: int = 0
     dup_tool_calls: int = 0
     deadline_hit: bool = False

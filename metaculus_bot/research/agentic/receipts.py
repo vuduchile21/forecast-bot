@@ -267,6 +267,15 @@ def _returned(messages: Sequence[Any]) -> tuple[str, str]:
     return "\n".join(text).translate(_DASHES).lower(), "\n".join(opened).lower()
 
 
+def _python_output(messages: Sequence[Any]) -> str:
+    """A series may be read from its saved file in Python, so a date printed there was seen."""
+    return "\n".join(
+        str(message.get("content"))
+        for message in messages
+        if isinstance(message, dict) and message.get("name") == "run_python"
+    ).lower()
+
+
 def _mentions(name: str, haystack: str) -> bool:
     spellings = (name.lower(), *_ALIASES.get(name.lower(), ()))
     return any(
@@ -338,3 +347,36 @@ def dated_ahead(report: str, today: date) -> list[str]:
         if any(found > today + timedelta(days=1) for found in _dates(dated)) and not _PLANNED.search(row)
     ]
     return list(dict.fromkeys(ahead))
+
+
+def _written(day: date) -> list[str]:
+    """The ways a page may print a date."""
+    full, short = day.strftime("%B"), day.strftime("%b")
+    return [
+        day.isoformat(),
+        day.strftime("%Y%m%d"),
+        day.strftime("%Y/%m/%d"),
+        *(f"{month} {day.day}, {day.year}" for month in (full, short, f"{short}.")),
+        *(f"{day.day} {month} {day.year}" for month in (full, short)),
+        f"{full} {day.year}",
+    ]
+
+
+def date_not_seen(report: str, messages: Sequence[Any], today: date) -> list[str]:
+    """Rows whose publisher came back but whose date is in nothing that did: the agent read another document, or none.
+
+    Matching names lets every Bank of England document through once a run has read any page that mentions the bank. A
+    date is the part a made-up citation gets wrong. Today's date is skipped, since agents put it for the day they
+    looked, and so are dates still to come, which dated_ahead reports.
+    """
+    text, opened = _returned(messages)
+    haystack = f"{text}\n{opened}\n{_python_output(messages)}"
+    unseen = []
+    for cell, row, dated in _source_rows(report):
+        names, days = _names(cell), _dates(dated)
+        if not names or not days or _NOT_FOUND.search(row) or any(day >= today - timedelta(days=1) for day in days):
+            continue
+        came_back = any(_mentions(name, f"{text}\n{opened}") for name in _spellings(names))
+        if came_back and not any(form.lower() in haystack for day in days for form in _written(day)):
+            unseen.append(f"{_label(cell)} ({dated})")
+    return list(dict.fromkeys(unseen))

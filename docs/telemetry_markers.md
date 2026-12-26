@@ -33,6 +33,7 @@ incidents behind the design.
 | `SENTRY_DISABLED` | `agent_tracing.py:init_tracing` | The DSN could not be used, so the run goes untraced. |
 | `RESEARCH_REPORT_REQUESTED` | `research/agentic/loop.py:_unmet_request` | The final message was a forecast instead of a report, and the model was asked once for a written report. |
 | `RESEARCH_SOURCES_SENT_BACK` | `research/agentic/loop.py:_run_loop_body` | The report named sources no tool returned, and the model was asked once to look them up, mark them as memory or drop them. |
+| `RESEARCH_DATES_NOT_SEEN` | `research/agentic/loop.py:_flag_unbacked` | ERROR: the publisher of a cited source came back, but nothing that came back carries the date the report gives it. |
 | `RESEARCH_FUTURE_DATED_SOURCES` | `research/agentic/loop.py:_flag_unbacked` | ERROR: the final report dates a source after today. |
 | `RESEARCH_UNBACKED_SOURCES` | `research/agentic/loop.py:_flag_unbacked` | ERROR: the final report still names sources that no tool in the run returned. |
 | `OPEN_NEWS_FALLBACK` | `research/agentic/open_search.py:search_news_open` | GDELT failed, so the news search used Wikipedia's Current Events pages. |

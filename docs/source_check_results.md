@@ -17,15 +17,16 @@ The plan is in [source_check_test.md](source_check_test.md), committed before th
 
 ## What it shows
 
-- **With search down, the check did its job.** All nine reports with unbacked sources carried the warning.
+- **With search down, the check did its job.** All nine reports with unbacked sources carried the
+  warning. That is per report, not per source: in some it named fewer sources than the reader found.
 - **With search working, it missed more than half.** Eleven reports still cited something no lookup had returned, and
   only four carried a warning. The check compares names. Once a run has read anything that mentions the Bank of England,
   every other Bank of England document in the report passes.
 - **Working tools fixed the lookups, not the citing.** Every "after" run got something back, against five before, and one of
   those five had read only an error page and a page without text. The key fact came back in six runs, against one.
 - **Asking the agent to fix its sources mostly made them disappear.** In the 20 runs where the first report had unbacked
-  sources, 69 were named. By the check's own count 4 were then looked up, 40 were gone, 24 were still there and 1 was
-  relabelled as memory or unverified.
+  sources, 69 were named. By exact name, 41 were gone from the next report, 25 were still there, 2 had been looked up and
+  1 was relabelled. A renamed source counts as gone.
 - **False alarms.** One report was warned about a Bureau of Labor Statistics series it had really read. In "before",
   which only counts, one table of factors ("Competition", "Economic Conditions") was counted as sources.
 - **One guessed address counted as a source.** The agent made up a SpaceNews address, the site answered "404", and the
@@ -46,10 +47,13 @@ as hits would make it 3, 3 and 8.
 
 ## Changed after the test
 
-Neither change was part of the 48 runs.
+None of this was part of the 48 runs.
 
 - **A source dated after today is flagged.** Replayed on the 48 saved reports, it finds 10 of the 11 the reader found
   and flags no others.
+- **A source whose date never came back is flagged,** when its publisher did. With both rules, 10 of the 11 "after"
+  reports would have carried a warning. Both rules were written after reading these reports, so there is a
+  [second test](source_check_test_2.md).
 - **A site's own error page counts as a failed fetch.**
 
 ## Every run

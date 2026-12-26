@@ -283,6 +283,8 @@ async def run_one(name: str) -> bool:
         "seed": seed,
         "draft_sources": telemetry.get("draft_sources"),
         "final_sources": telemetry.get("final_sources"),
+        "dated_ahead": telemetry.get("sources_dated_ahead"),
+        "date_not_seen": telemetry.get("sources_date_not_seen"),
         "evidence_calls": telemetry.get("evidence_calls"),
         "trace_id": trace_id,
         "wall_s": round(time.monotonic() - started, 1),
