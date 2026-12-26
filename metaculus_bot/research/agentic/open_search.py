@@ -208,7 +208,7 @@ async def search_news_open(query: str) -> ToolOutcome:
 
 
 def _current_events_search(query: str) -> str:
-    words = [_SPELLED_OUT.get(word, word) for word in _search_words(query) if not word.isdigit()][:2]
+    words = [_SPELLED_OUT.get(word, word) for word in _search_words(query) if not word.isdigit()][:3]
     return " ".join(['intitle:"Current events"', *(words or [query])])
 
 
