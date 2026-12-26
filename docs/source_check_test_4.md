@@ -16,3 +16,34 @@ result, and if the whole period is ahead and the result is only a bare number, i
   code change until the last result.
 
 It is one question on a small model, so this says whether the fix works here, not how much better the bot forecasts.
+
+## Results
+
+All ten runs finished and none was repeated ([logs](https://github.com/vuduchile21/forecast-bot/actions/runs/52008816757)).
+The first two columns are the third test.
+
+| | before | after | after, with this fix |
+|---|---|---|---|
+| Runs with a real USGS count for a past period | 0 of 5 | 3 of 5 | 10 of 10 |
+| Runs whose report uses a rate worked out from those counts | 0 of 5 | 1 of 5 | 6 of 10 |
+| Runs that took the 0 for January 2027 as evidence | 0 of 5 | 2 of 5 | 0 of 10 |
+| Middle guess from 4 to 7 | 3 of 5 | 1 of 5 | 5 of 10 |
+
+| Seed | USGS counts it got for past periods | Rate in the report, per two weeks | From the counts | Middle guess | Trace |
+|---|---|---|---|---|---|
+| 61 | first two weeks of January, 2018 to 2025: 3, 3, 4, 9, 10, 3, 4, 6 | 5.5 | yes | 5 | `1181a058` |
+| 62 | 2, 5 | 5, from an average no lookup returned | no | 5 | `f4229209` |
+| 63 | 1, 3 | 2 | yes | 2 | `6a7fa451` |
+| 64 | 5 | 6, from a range no lookup returned | no | 6 | `4deaac64` |
+| 65 | 1, 37, 16, 6, 4 | 5 | yes | 10 | `ef46e738` |
+| 66 | 121 (all of 2020) | 1.2, from a made-up 30 to 35 a year | no | 1 | `15ceb187` |
+| 67 | 6 (last 30 days) | 2.8 | yes | 3 | `6797cfd8` |
+| 68 | 1, 10, 145 (all of 2025) | 5.56 | yes | 6 | `b08f1dc3` |
+| 69 | 4, 8 | no report, the model server rejected the output | no | 12 | `e63b8e5e` |
+| 70 | 5, 6 | 5.5 | yes | 6 | `565465a5` |
+
+Eight of the ten asked for January 2027 first. Each was told that it has not happened, and each then asked for past periods.
+
+**The fix does what it should: no run took a number from the future.** The guesses are still uneven. Three of the five misses
+came from a small or odd sample, one from a made-up rate and one has no report. The five "before" runs landed close three
+times with nothing behind the number, so five or ten runs of one question cannot say that the forecasts are better.
