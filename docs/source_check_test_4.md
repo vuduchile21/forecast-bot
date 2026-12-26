@@ -58,4 +58,7 @@ times with nothing behind the number, so five or ten runs of one question cannot
 The post calls the three columns v1, v2 and v3. Its first example is an earlier trial of the `outage` version (seed 6), which is
 in none of these tables.
 
+Seed 70 still lists the January 2027 query in its source table, as "0 (unavailable)". Its rate, 5.5, comes from the counts for past
+periods, 5 and 6, so it is counted as not using the 0.
+
 Seed 68, the v3 run shown in the post, also lists two USGS averages that no lookup returned. The source check missed both.
