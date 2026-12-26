@@ -48,6 +48,10 @@ _BALLOT_ROW = re.compile(
 _FENCE = re.compile(r"^```[^\n]*\n.*?^```[ \t]*$", re.MULTILINE | re.DOTALL)
 
 
+def has_forecast_block(text: str) -> bool:
+    return _FORECAST.search(text) is not None
+
+
 def _redact_block(match: re.Match[str]) -> str:
     block = match.group()
     return _REDACTED if _FORECAST.search(block) else block

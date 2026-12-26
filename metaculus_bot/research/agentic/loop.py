@@ -44,8 +44,8 @@ from metaculus_bot.research.agentic.loop_state import (
     parse_replay_message,
     replay_response_message,
 )
-from metaculus_bot.research.agentic.peer_transcript import shareable_text
-from metaculus_bot.research.agentic.receipts import check_sources
+from metaculus_bot.research.agentic.peer_transcript import has_forecast_block, shareable_text
+from metaculus_bot.research.agentic.receipts import check_sources, has_source_table
 from metaculus_bot.research.agentic.tool_schemas import PRIVATE_FORECAST, _tool_schemas
 from metaculus_bot.research.agentic.tools import materialize_cached_file
 from metaculus_bot.research.agentic.types import (
@@ -72,6 +72,12 @@ from metaculus_bot.structured_output_schema import (
 )
 
 logger = logging.getLogger(__name__)
+
+_SEND_BACK_FOR_REPORT = (
+    "That message was your private forecast, and your colleagues need the written report. Write the public report in ordinary "
+    "prose and end it with a table headed | Source | Date | What it says |, one row for each source your conclusions "
+    "rest on. Leave your own forecast out."
+)
 
 _SEND_BACK_FOR_SOURCES = (
     "Your source table names these, but no tool in this investigation returned them: {names}. For each one, look it "
@@ -254,10 +260,14 @@ def _finishing_blind(state: _LoopState, config: LoopConfig) -> bool:
 
 
 def _unmet_request(state: _LoopState, config: LoopConfig, *, must_conclude: bool) -> str | None:
-    """What the finished report still lacks, asked for once: receipts for its sources."""
+    """What the finished report still lacks, asked for once each: a written report, then receipts for its sources."""
     unbacked = _check_receipts(state, config)
     if must_conclude:
         return None
+    if not state.sent_back_for_report and has_forecast_block(state.report) and not has_source_table(state.report):
+        state.sent_back_for_report = True
+        logger.info("%sRESEARCH_REPORT_REQUESTED", state.log_prefix)
+        return _SEND_BACK_FOR_REPORT
     if unbacked and not state.sent_back_for_sources:
         state.sent_back_for_sources = True
         logger.warning("%sRESEARCH_SOURCES_SENT_BACK: count=%s", state.log_prefix, len(unbacked))
