@@ -47,9 +47,9 @@ jobs:
       fail-fast: false
       matrix:
         question: [quakes]
-        # The second test: docs/source_check_test_2.md.
-        arm: [after]
-        seed: [41]
+        # The third test: docs/source_check_test_3.md.
+        arm: [before, after]
+        seed: [51, 52, 53, 54, 55]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939
