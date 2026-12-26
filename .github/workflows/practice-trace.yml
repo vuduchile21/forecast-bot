@@ -20,6 +20,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The full offline suite on this branch, for commits whose message contains [tests]. CI proper covers only main.
+  tests:
+    if: contains(github.event.head_commit.message, '[tests]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - run: .venv/bin/python -m pytest -n 4 -q tests
+
   trace:
     if: contains(github.event.head_commit.message, '[trace]')
     runs-on: ubuntu-latest
