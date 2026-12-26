@@ -477,7 +477,7 @@ class TestResearchSession:
             "brief",
             build_gap_fill_tools("test"),
             loop_config(wall_deadline_s=5),
-            llm_call=FakeLlm([response(tool_calls=calls), response("report"), response("report")]),
+            llm_call=FakeLlm([response(tool_calls=calls), response("report")]),
         )
         replies = [message["content"] for message in result.transcript if message["role"] == "tool"]
         assert [int(reply.partition("\n\n")[2]) for reply in replies] == [0, 1]
@@ -504,7 +504,6 @@ class TestResearchSession:
         transport = FakeLlm(
             [
                 response(tool_calls=[tool_call("research-python", "run_python", {"code": "research_value = 40"})]),
-                response("Research is complete."),
                 response("Research is complete."),
                 response(
                     tool_calls=[

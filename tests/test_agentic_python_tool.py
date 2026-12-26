@@ -198,12 +198,3 @@ while not pathlib.Path('continue').exists():
             assert result.status == "ok"
         assert not spill_files[0].parent.exists()
         assert python_tool._remaining_space(ws) == 65536
-
-    @pytest.mark.parametrize("library", ["requests.get(url)", "urllib.request.urlopen(url)"])
-    async def test_a_network_call_is_answered_with_where_to_go_instead(self, ws, library):
-        code = f"import requests, urllib.request\nurl='https://earthquake.usgs.gov/fdsnws/event/1/count'\n{library}"
-        result = await run_python(code, ws)
-        assert result.status == "error"
-        assert "fetch tool" in result.content_markdown
-        assert "https://earthquake.usgs.gov/fdsnws/event/1/count" in result.content_markdown
-        assert len(result.content_markdown) < 400

@@ -50,7 +50,6 @@ class TestStoredResultCap:
             [
                 response(tool_calls=[tool_call("python", "run_python", {"code": "print('x' * 20000)"})]),
                 response("done"),
-                response("done"),
             ]
         )
         config = loop_config(max_result_chars=2000, wall_deadline_s=10)

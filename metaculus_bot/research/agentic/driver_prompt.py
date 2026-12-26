@@ -102,6 +102,9 @@ def _template_skeleton(question: SupportedQuestion) -> str:
     return numeric_prompt(question, _TEMPLATE_RESEARCH_PLACEHOLDER, lower_bound_message, upper_bound_message)
 
 
+NO_BRIEFING = "(No briefing was prepared. Research the question yourself with the tools.)"
+
+
 def build_user_brief(question: SupportedQuestion, bundle_markdown: str) -> str:
     """Assemble the frozen-prefix user brief (prompts doc §2 ordering)."""
     return (
@@ -116,7 +119,7 @@ def build_user_brief(question: SupportedQuestion, bundle_markdown: str) -> str:
         f"## The forecasting template (for your private dry run now; you receive it again to forecast after research)\n"
         f"{_template_skeleton(question)}\n\n"
         f"## Current briefing (research bundle)\n"
-        f"{bundle_markdown}"
+        f"{bundle_markdown.strip() or NO_BRIEFING}"
     )
 
 

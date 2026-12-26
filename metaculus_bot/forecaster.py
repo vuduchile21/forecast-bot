@@ -24,7 +24,7 @@ from forecasting_tools.data_models.questions import ConditionalQuestion, DateQue
 from forecasting_tools.helpers.metaculus_client import MetaculusClient
 from forecasting_tools.util.misc import clean_indents
 
-from metaculus_bot.agent_tracing import agent_span, record_tool_outcome, tool_span
+from metaculus_bot.agent_tracing import agent_span, conversation, record_tool_outcome, tool_span
 from metaculus_bot.aggregation_pipeline import AggregationPipeline
 from metaculus_bot.aggregation_strategies import (
     AggregationStrategy,
@@ -934,7 +934,8 @@ class TemplateForecaster(CompactLoggingForecastBot):
         # QA5 N-13: every model call made for this question (its tasks inherit the context) is charged to it.
         spend_token = current_question.set(qid)
         try:
-            report = await super()._run_individual_question(question)
+            with conversation(f"question-{qid}"):
+                report = await super()._run_individual_question(question)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001  # HARNESS-SCAN-EXEMPT-broad-except: re-raised unless the layer may answer

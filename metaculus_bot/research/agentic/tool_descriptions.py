@@ -23,18 +23,6 @@ SEARCH_NEWS_DESCRIPTION = (
     'Example: search_news(query="Nauru parliament treaty ratification vote")'
 )
 
-SEARCH_NEWS_OPEN_DESCRIPTION = (
-    "Search the last month of news headlines (GDELT). Give 2 to 4 specific words, not a sentence.\n"
-    "Returns titles, dates and URLs without article text: call fetch(url) to read one.\n"
-    'Example: search_news(query="shutdown appropriations Senate")'
-)
-
-SEARCH_WIKIPEDIA_DESCRIPTION = (
-    "Search Wikipedia for background, base rates and lists of past events, often with links to official\n"
-    "sources. Returns article URLs and excerpts: call fetch(url) to read one.\n"
-    'Example: search_wikipedia(query="list of Starship launches")'
-)
-
 SEARCH_WEB_DESCRIPTION = (
     "Semantic web search (Exa). Use for: official documents, datasets, reports,\n"
     "organizational pages, technical/niche facts, finding a primary source you\n"

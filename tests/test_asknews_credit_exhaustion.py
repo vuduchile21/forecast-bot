@@ -6,24 +6,22 @@ from asknews_sdk.errors import APIError
 
 from metaculus_bot.constants import ASKNEWS_OUT_OF_CREDITS_CODE
 from metaculus_bot.research import providers
-from metaculus_bot.research.agentic import open_search, tools
+from metaculus_bot.research.agentic import tools
 from metaculus_bot.research.agentic.tool_schemas import _tool_schemas
 from metaculus_bot.research.provider_diagnostics import pop_provider_detail
 
 
 def test_rendered_search_tools_follow_asknews_credit_state(monkeypatch):
-    for name in ("ASKNEWS_CLIENT_ID", "ASKNEWS_SECRET", "EXA_API_KEY"):
-        monkeypatch.setenv(name, "key")
     monkeypatch.setattr(providers, "_ASKNEWS_OUT_OF_CREDITS", False)
     enabled = {entry["function"]["name"] for entry in _tool_schemas(tools.build_gap_fill_tools("question"))}
 
     assert {"search_news", "search_web"} <= enabled
 
     monkeypatch.setattr(providers, "_ASKNEWS_OUT_OF_CREDITS", True)
-    spent = tools.build_gap_fill_tools("question")
+    disabled = {entry["function"]["name"] for entry in _tool_schemas(tools.build_gap_fill_tools("question"))}
 
-    assert [tool.handler for tool in spent if tool.name == "search_news"] == [open_search.search_news_open]
-    assert "search_web" in {tool.name for tool in spent}
+    assert "search_news" not in disabled
+    assert "search_web" in disabled
 
 
 @pytest.mark.asyncio
@@ -45,7 +43,7 @@ async def test_wallet_exhaustion_disables_provider_and_loop(monkeypatch, caplog)
         assert pop_provider_detail(123, "asknews")["sources"]["asknews"] == "out_of_credits"
     assert providers.asknews_out_of_credits()
     assert sum("ASKNEWS_OUT_OF_CREDITS" in rec.message for rec in caplog.records) == 1
-    assert tools.search_news not in [tool.handler for tool in tools.build_gap_fill_tools("question")]
+    assert "search_news" not in {tool.name for tool in tools.build_gap_fill_tools("question")}
     outcome = await tools.search_news("query")
     assert outcome.status == "ok"
 

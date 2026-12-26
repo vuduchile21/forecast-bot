@@ -9,8 +9,9 @@ Three span kinds, named the way Sentry's agent views expect them:
 The tool span's status comes from ``ToolOutcome.status``, not from exceptions. The bot never lets a tool raise:
 every failure becomes text for the model, so an exception-based span would be green for a tool that is dead.
 
-Prompts, tool arguments and results are sent only with ``SENTRY_CAPTURE_CONTENT=true``. The live bot leaves it off,
-because a forecast for an open question must not leave the run.
+Prompts, tool arguments and results are sent only with ``SENTRY_CAPTURE_CONTENT=true``. Otherwise nothing written by
+the model or read by a tool leaves the run, crash reports included: stack-frame variables are never collected, and
+exception text, log arguments and breadcrumbs are dropped, because a forecast for an open question must stay private.
 """
 
 from __future__ import annotations
@@ -18,25 +19,56 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
 import sentry_sdk
+from sentry_sdk.integrations.atexit import AtexitIntegration
+from sentry_sdk.integrations.dedupe import DedupeIntegration
+from sentry_sdk.integrations.excepthook import ExcepthookIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 
 SENTRY_DSN_ENV = "SENTRY_DSN"
 SENTRY_CAPTURE_CONTENT_ENV = "SENTRY_CAPTURE_CONTENT"
 _CONTENT_MAX_CHARS = 6000
 _OK_STATUSES = frozenset({"ok"})
+# RESEARCH_NO_EVIDENCE and its like open the message, or follow a "%s" prefix.
+_EVENT_MARKER = re.compile(r"(?:%s)?([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+):")
 
 _agent_name: ContextVar[str | None] = ContextVar("agent_tracing_agent_name", default=None)
 _conversation: ContextVar[str | None] = ContextVar("agent_tracing_conversation", default=None)
 
 
+def _strip_content(event: Any, _hint: Any) -> Any:
+    """Keep what failed and where; drop every string the model, a tool or a prompt could have written."""
+    if _capture_content():
+        return event
+    for exception in (event.get("exception") or {}).get("values") or []:
+        exception.pop("value", None)
+    # An f-string's log message is its content, so only the leading event marker survives.
+    entry = event.pop("logentry", None)
+    if entry:
+        marker = _EVENT_MARKER.match(str(entry.get("message", "")))
+        name = marker.group(1) if marker else f"error logged by {event.get('logger', 'unknown')}"
+        event["logentry"] = {"message": name}
+    for key in ("breadcrumbs", "extra", "message"):
+        event.pop(key, None)
+    return event
+
+
+def _keep_log(log: Any, _hint: Any) -> Any:
+    return log if _capture_content() else None
+
+
 def init_tracing(*, environment: str, **options: Any) -> bool:
-    """Start Sentry when a DSN is present. Only manual spans: the automatic AI integrations would double each call."""
+    """Start Sentry when a DSN is present.
+
+    Every span is written by hand. The SDK's default integrations stay off: they would record each HTTP request with
+    its query string and send trace headers to the sites the bot reads.
+    """
     dsn = os.getenv(SENTRY_DSN_ENV, "").strip()
     if not dsn:
         return False
@@ -44,9 +76,19 @@ def init_tracing(*, environment: str, **options: Any) -> bool:
         dsn=dsn,
         environment=environment,
         traces_sample_rate=1.0,
+        default_integrations=False,
         auto_enabling_integrations=False,
-        # SDK 3 opens no issue for a logged error unless event_level is set.
-        integrations=[LoggingIntegration(level=logging.WARNING, event_level=logging.ERROR)],
+        integrations=[
+            # SDK 3 opens no issue for a logged error unless event_level is set.
+            LoggingIntegration(level=logging.WARNING, event_level=logging.ERROR, breadcrumb_level=None),
+            ExcepthookIntegration(),
+            DedupeIntegration(),
+            AtexitIntegration(callback=lambda _pending, _timeout: None),
+        ],
+        data_collection={"stack_frame_variables": False, "user_info": False},
+        trace_propagation_targets=[],
+        before_send=_strip_content,
+        before_send_log=_keep_log,
         **options,
     )
     return True
@@ -64,7 +106,9 @@ def _get(value: Any, name: str) -> Any:
     return value.get(name) if isinstance(value, dict) else getattr(value, name, None)
 
 
-def _start(operation: str, target: str, attributes: dict[str, Any]) -> Any:
+@contextmanager
+def _start(operation: str, target: str, attributes: dict[str, Any]) -> Iterator[Any]:
+    """One span on its own scope, so calls running side by side nest under their parent and not under each other."""
     merged = {
         "sentry.op": f"gen_ai.{operation}",
         "gen_ai.operation.name": operation,
@@ -72,9 +116,13 @@ def _start(operation: str, target: str, attributes: dict[str, Any]) -> Any:
         "gen_ai.conversation.id": _conversation.get(),
         **attributes,
     }
-    return sentry_sdk.start_span(
-        name=f"{operation} {target}", attributes={key: value for key, value in merged.items() if value is not None}
-    )
+    with (
+        sentry_sdk.new_scope(),
+        sentry_sdk.start_span(
+            name=f"{operation} {target}", attributes={key: value for key, value in merged.items() if value is not None}
+        ) as span,
+    ):
+        yield span
 
 
 @contextmanager

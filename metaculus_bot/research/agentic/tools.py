@@ -40,7 +40,7 @@ from metaculus_bot.research import (
 from metaculus_bot.research import (
     providers as research_providers,
 )
-from metaculus_bot.research.agentic import image_tools, ladder_adapter, local_document, open_search, python_tool
+from metaculus_bot.research.agentic import image_tools, ladder_adapter, local_document, python_tool
 from metaculus_bot.research.agentic.dispatch import tool_content_body_budget
 from metaculus_bot.research.agentic.fetch_outcomes import (
     DOCUMENT_NEEDED_METHOD,
@@ -65,9 +65,7 @@ from metaculus_bot.research.agentic.tool_descriptions import (
     READ_DOCUMENT_DESCRIPTION,
     RUN_PYTHON_DESCRIPTION,
     SEARCH_NEWS_DESCRIPTION,
-    SEARCH_NEWS_OPEN_DESCRIPTION,
     SEARCH_WEB_DESCRIPTION,
-    SEARCH_WIKIPEDIA_DESCRIPTION,
     VIEW_IMAGE_DESCRIPTION,
 )
 from metaculus_bot.research.agentic.tool_schemas import RUN_PYTHON_PARAMETERS
@@ -1145,41 +1143,6 @@ def _attach_local_file(outcome: ToolOutcome) -> ToolOutcome:
     return outcome
 
 
-def _with_working_search(tools: list[ToolSpec]) -> list[ToolSpec]:
-    """Offer only search tools this run holds credentials for, and keyless ones in place of the rest."""
-    asknews = (
-        bool(os.getenv(ASKNEWS_CLIENT_ID_ENV) and os.getenv(ASKNEWS_SECRET_ENV))
-        and not research_providers.asknews_out_of_credits()
-    )
-    dead = {
-        name
-        for name, works in (("search_news", asknews), ("search_web", bool(os.getenv(EXA_API_KEY_ENV))))
-        if not works
-    }
-    working = [tool for tool in tools if tool.name not in dead]
-    if "search_news" in dead:
-        working.append(
-            ToolSpec(
-                name="search_news",
-                description=SEARCH_NEWS_OPEN_DESCRIPTION,
-                parameters=_SEARCH_NEWS_PARAMETERS,
-                handler=open_search.search_news_open,
-                timeout_s=90,
-            )
-        )
-    if "search_web" in dead:
-        working.append(
-            ToolSpec(
-                name="search_wikipedia",
-                description=SEARCH_WIKIPEDIA_DESCRIPTION,
-                parameters=_SEARCH_NEWS_PARAMETERS,
-                handler=open_search.search_wikipedia,
-                timeout_s=25,
-            )
-        )
-    return working
-
-
 def build_gap_fill_tools(question_topic: str, *, ctx: LadderContext | None = None) -> list[ToolSpec]:
     """The tools the driver sees, in the order it sees them.
 
@@ -1283,7 +1246,8 @@ def build_gap_fill_tools(question_topic: str, *, ctx: LadderContext | None = Non
         ),
     ]
 
-    tools = _with_working_search(tools)
+    if research_providers.asknews_out_of_credits():
+        tools = [tool for tool in tools if tool.name != "search_news"]
 
     if ctx is None:
         known_api_budget = backends.KalshiGetBudget()
