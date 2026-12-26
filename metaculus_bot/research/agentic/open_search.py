@@ -203,12 +203,17 @@ async def search_news_open(query: str) -> ToolOutcome:
             ]
             return ToolOutcome(content_markdown="\n".join([f"Searched for: {terms}", *lines]), method="gdelt")
         primary = ToolOutcome(content_markdown=f"No articles matched '{terms}'. Try fewer words.", status="empty")
-    fallback = await _wikipedia(_current_events_search(query), method="current_events", srsort="create_timestamp_desc")
-    return fallback if fallback.status == "ok" else primary
+    # Every word must match, so a specific query can find nothing where its leading name alone finds the event.
+    for width in (_GDELT_MAX_WORDS, 1):
+        search = _current_events_search(query, width)
+        fallback = await _wikipedia(search, method="current_events", srsort="create_timestamp_desc")
+        if fallback.status == "ok":
+            return fallback
+    return primary
 
 
-def _current_events_search(query: str) -> str:
-    words = [_SPELLED_OUT.get(word, word) for word in _search_words(query) if not word.isdigit()][:3]
+def _current_events_search(query: str, width: int) -> str:
+    words = [_SPELLED_OUT.get(word, word) for word in _search_words(query) if not word.isdigit()][:width]
     return " ".join(['intitle:"Current events"', *(words or [query])])
 
 

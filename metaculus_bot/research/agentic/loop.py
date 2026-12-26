@@ -241,12 +241,12 @@ def _freeze_result(
 
 
 def _finishing_blind(state: _LoopState, config: LoopConfig) -> bool:
-    """Tools were called and none returned outside evidence.
+    """Nothing from outside was read.
 
-    With a briefing in hand, a session that only ran calculations is not blind. One whose lookups all failed is.
+    With a briefing in hand, a session that made no lookup is not blind. One whose lookups all failed is.
     """
     t = state.telemetry
-    if not t.tool_calls or t.evidence_calls:
+    if t.evidence_calls:
         return False
     lookups = sum(count for name, count in t.per_tool_counts.items() if name not in NOT_EVIDENCE)
     return lookups > 0 or not config.has_briefing

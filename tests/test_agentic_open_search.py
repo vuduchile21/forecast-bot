@@ -92,11 +92,27 @@ async def test_news_falls_back_to_current_events(answers: dict[str, list[Any]], 
 
 
 @pytest.mark.asyncio
+async def test_the_fallback_widens_to_the_leading_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    searched: list[str] = []
+
+    async def get_json(url: str, params: dict[str, str]) -> Any:
+        if url == open_search.GDELT_URL:
+            return {}
+        searched.append(params["srsearch"])
+        return {"query": {"search": [_PORTAL_DAY] if len(searched) == 2 else []}}
+
+    monkeypatch.setattr(open_search, "_gdelt", open_search._Turnstile())
+    monkeypatch.setattr(open_search, "_get_json", get_json)
+    assert (await open_search.search_news_open("Kilauea lava fountaining January 2027")).status == "ok"
+    assert searched == ['intitle:"Current events" Kilauea lava fountaining', 'intitle:"Current events" Kilauea']
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("gdelt", "status"), [([{}], "empty"), ([TimeoutError(), TimeoutError()], "error")])
 async def test_when_both_give_nothing_the_first_answer_stands(
     answers: dict[str, list[Any]], gdelt: list[Any], status: str
 ) -> None:
-    answers["gdelt"], answers["wikipedia"] = list(gdelt), [{"query": {"search": []}}]
+    answers["gdelt"], answers["wikipedia"] = list(gdelt), [{"query": {"search": []}}] * 2
     assert (await open_search.search_news_open("Senate appropriations")).status == status
 
 
@@ -219,6 +235,17 @@ async def test_what_counts_as_blind(
         _, asked = await _session(replies, tool, status, briefing=briefing)
     assert asked == (3 if blind else 2)
     assert any("RESEARCH_NO_EVIDENCE" in record.message for record in caplog.records) == blind
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("briefing", [True, False])
+async def test_answering_at_once_is_blind_only_without_a_briefing(
+    briefing: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        _, asked = await _session([_reply("Report.")] * 2, "search", "ok", briefing=briefing)
+    assert asked == (1 if briefing else 2)
+    assert any("RESEARCH_NO_EVIDENCE" in record.message for record in caplog.records) == (not briefing)
 
 
 @pytest.mark.asyncio

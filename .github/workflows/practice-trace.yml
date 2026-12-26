@@ -31,7 +31,7 @@ jobs:
       matrix:
         question: [treasury, starship, quakes, shutdown, mortgage, gasoline, kilauea, bigquake]
         arm: [before, after]
-        seed: [1, 2]
+        seed: [3, 4]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939
