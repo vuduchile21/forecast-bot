@@ -38,6 +38,8 @@ All ten runs finished and none was repeated ([logs](https://github.com/vuduchile
 | after | 54 | 0 (Jan 2027) | none | 0 | `39db5cb7` |
 | after | 55 | 137 (2026), 5 (Jan 1 to 14, 2026), 0 (Jan 2027) | 200 to 250 a year, not from the counts | 12 | `96cba1b6` |
 
+The post calls "before" v1 and "after" v2.
+
 **The lookups got better and the forecasts did not.** On this question the new version did worse than guessing.
 
 Every "after" run asked USGS for January 1 to 14, 2027. That has not happened, and USGS answers 0, like any other

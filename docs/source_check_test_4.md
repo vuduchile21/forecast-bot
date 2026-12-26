@@ -26,12 +26,13 @@ The first two columns are the third test.
 |---|---|---|---|
 | Runs with a real USGS count for a past period | 0 of 5 | 3 of 5 | 10 of 10 |
 | Runs whose report uses a rate worked out from those counts | 0 of 5 | 1 of 5 | 6 of 10 |
-| Runs that took the 0 for January 2027 as evidence | 0 of 5 | 3 of 5 | 0 of 10 |
+| Runs that asked USGS about January 2027 and got an answer | 0 of 5 | 5 of 5 | 8 of 10 |
+| ...of those, took the 0 as evidence | none got one | 3 of 5 | 0 of 8 |
 | Middle guess from 4 to 7 | 3 of 5 | 1 of 5 | 5 of 10 |
 
 | Seed | USGS counts it got for past periods | Rate in the report, per two weeks | From the counts | Middle guess | Trace |
 |---|---|---|---|---|---|
-| 61 | first two weeks of January, 2018 to 2025: 3, 3, 4, 9, 10, 3, 4, 6 | 5.5 | yes | 5 | `1181a058` |
+| 61 | first two weeks of January, 2018 to 2025: 3, 3, 4, 9, 10, 3, 4, 6 | 5.5, but they average 5.25 | yes | 5 | `1181a058` |
 | 62 | 2, 5 | 5, from an average no lookup returned | no | 5 | `f4229209` |
 | 63 | 1, 3 | 2 | yes | 2 | `6a7fa451` |
 | 64 | 5 | 6, from a range no lookup returned | no | 6 | `4deaac64` |
@@ -42,6 +43,9 @@ The first two columns are the third test.
 | 69 | 4, 8 | no report, the model server rejected the output | no | 12 | `e63b8e5e` |
 | 70 | 5, 6 | 5.5 | yes | 6 | `565465a5` |
 
+"From the counts" means the rate rests on counts that run got, not that the arithmetic is right. Seed 61 wrote 5.5 for eight
+counts that average 5.25.
+
 Eight of the ten asked for January 2027. Each was told that it has not happened, and each has counts for past periods too.
 
 In the third test, two of those three runs forecast 0 (seeds 52 and 54). Seed 51 called the 0 "the most reliable anchor" and guessed 2.
@@ -51,4 +55,7 @@ about it. The guesses are still uneven. Three of the five misses
 came from a small or odd sample, one from a made-up rate and one has no report. The five "before" runs landed close three
 times with nothing behind the number, so five or ten runs of one question cannot say that the forecasts are better.
 
-Seed 68, the run shown in the post, also lists two USGS averages that no lookup returned. The source check missed both.
+The post calls the three columns v1, v2 and v3. Its first example is an earlier trial of the `outage` version (seed 6), which is
+in none of these tables.
+
+Seed 68, the v3 run shown in the post, also lists two USGS averages that no lookup returned. The source check missed both.

@@ -37,7 +37,9 @@ passes because the rule accepts the month alone and the results mention it, and 
 "Marvel press releases". The two needless warnings: a Bank of England report whose table already said its rows were "not
 retrievable", and a measles report that cited the CDC page it had read, with a date the page doesn't carry.
 
-| Question | Seed | Sources | Not returned | Warned by name | Warned by date | Key fact | Trace |
+The last yes/no column is not a warning. It says whether a lookup returned the fact the question turns on.
+
+| Question | Seed | Sources | Not returned | Warned by name | Warned by date | A lookup returned the key fact | Trace |
 |---|---|---|---|---|---|---|---|
 | `bankrate` | 31 | 2 | 0 | yes | no | no | `6e425490` |
 | `bankrate` | 32 | 1 | 0 | no | no | no | `2628008b` |
