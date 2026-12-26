@@ -148,7 +148,7 @@ async def _execute_one_tool_call(
     tools_by_name: dict[str, ToolSpec],
     config: LoopConfig,
 ) -> _ToolExecutionResult:
-    with tool_span(tool_call.name, tool_call.arguments) as span:
+    with tool_span(tool_call.name, tool_call.arguments, offered=tool_call.name in tools_by_name) as span:
         result = await _dispatch_tool_call(tool_call, tools_by_name, config)
         record_tool_outcome(span, status=result.status, method=result.method, content=result.content)
         return result
@@ -254,8 +254,9 @@ def _finishing_blind(state: _LoopState, config: LoopConfig) -> bool:
 
 def _log_completion(state: _LoopState, log_prefix: str, config: LoopConfig) -> None:
     """Log research activity separately from historical finding counts."""
-    if _finishing_blind(state, config):
-        # An error, so it opens a Sentry issue: the session ends in a normal-looking report either way.
+    if _finishing_blind(state, config) and (state.report or state.telemetry.tool_calls):
+        # An error, so it opens a Sentry issue: the session ends in a normal-looking report either way. With neither
+        # a report nor a tool call the attempt is void, and the fallback driver runs and answers for itself.
         logger.error(
             "%sRESEARCH_NO_EVIDENCE: stop=%s tool_calls=%s",
             log_prefix,
@@ -417,6 +418,7 @@ async def _run_loop_body(
             state.sent_back_for_evidence = True
             # Kept in case the extra turn crashes, comes back empty or runs out of time.
             state.report = assistant_message["content"].strip()
+            state.telemetry.concluded_early = bool(state.report)
             logger.warning(
                 "%sRESEARCH_SENT_BACK: tool_calls=%s evidence=0", state.log_prefix, state.telemetry.tool_calls
             )

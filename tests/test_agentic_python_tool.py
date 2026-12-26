@@ -226,9 +226,35 @@ while not pathlib.Path('continue').exists():
             assert "https://e.org/count?minmagnitude=6" in result.content_markdown
 
     @pytest.mark.asyncio
+    async def test_a_later_error_of_its_own_is_not_hidden(self, ws):
+        code = (
+            "import requests, traceback\ntry:\n    requests.get('https://e.org/a')\n"
+            "except Exception:\n    traceback.print_exc()\nprint('IMPORTANT 99')\nraise ValueError('real bug')"
+        )
+        result = await run_python(code, ws)
+        assert "IMPORTANT 99" in result.content_markdown
+        assert "ValueError: real bug" in result.content_markdown
+
+    @pytest.mark.asyncio
+    async def test_an_error_the_refusal_led_to_is_named_beside_the_hint(self, ws):
+        code = (
+            "import requests\nprint('BASE 5')\ntry:\n    requests.get('https://e.org/a')\n"
+            "except Exception as e:\n    raise RuntimeError('no data for 2026') from e"
+        )
+        result = await run_python(code, ws)
+        assert result.content_markdown.splitlines()[:2] == ["BASE 5", "RuntimeError: no data for 2026"]
+        assert "fetch tool" in result.content_markdown
+        assert len(result.content_markdown) < 400
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "code",
-        ["print('a guide to DNS name resolution')", "print('name resolution')\nraise ValueError('bad date')"],
+        [
+            "print('a guide to DNS name resolution')",
+            "print('name resolution')\nraise ValueError('bad date')",
+            "print('gaierror is what socket raises offline')",
+            "import urllib.parse\nprint('RESULT 42')\nopen('/etc/shadow', 'w')",
+        ],
     )
     async def test_text_about_networking_is_not_a_network_failure(self, ws, code):
         assert "fetch tool" not in (await run_python(code, ws)).content_markdown

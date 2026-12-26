@@ -12,10 +12,11 @@ from typing import Any
 import pytest
 
 from metaculus_bot.cli import PAID_FALLBACK_KEY_ENVS
-from metaculus_bot.research.agentic import open_search
+from metaculus_bot.research.agentic import open_search, tools
 from metaculus_bot.research.agentic.loop import run_agentic_loop
-from metaculus_bot.research.agentic.tools import _asknews_disabled_outcome, build_gap_fill_tools
+from metaculus_bot.research.agentic.tools import _asknews_disabled_outcome, _with_working_search, build_gap_fill_tools
 from metaculus_bot.research.agentic.types import LoopResult, ToolOutcome
+from metaculus_bot.research.agentic_gap_fill import _fallback_reason
 from tests.agentic_fakes import loop_config, tool_spec
 
 
@@ -42,6 +43,12 @@ def test_no_search_tool_needs_a_key_the_bot_refuses_to_hold(monkeypatch: pytest.
         ("budget 2027", "budget 2027"),
         ("how many strong earthquakes will hit Japan", "Japan many strong"),
         ("the latest news", ""),
+        ("M7.0 earthquake", '"M7.0" earthquake'),
+        ("S&P 500", '"S&P" 500'),
+        ("São Paulo mayor", "São Paulo mayor"),
+        ("korea missile OR nuclear", "korea missile nuclear"),
+        ("In 2027", "2027"),
+        ("AI", ""),
     ],
 )
 def test_gdelt_terms_keep_what_carries_the_question(query: str, terms: str) -> None:
@@ -147,6 +154,35 @@ async def test_a_queue_for_gdelt_ends_before_the_tool_times_out(
     assert (await open_search.search_news_open("Senate votes")).method == "current_events"
 
 
+def test_every_path_fits_inside_the_tool_timeout() -> None:
+    """GDELT's budget and both fallback searches, each at its own limit."""
+    (news,) = [tool for tool in _with_working_search([]) if tool.name == "search_news"]
+    assert news.timeout_s is not None
+    assert news.timeout_s > open_search._GDELT_BUDGET_S + 2 * open_search._HTTP_TIMEOUT_S
+
+
+@pytest.mark.asyncio
+async def test_a_name_too_short_for_gdelt_still_reaches_the_fallback(answers: dict[str, list[Any]]) -> None:
+    answers["wikipedia"] = [{"query": {"search": [_PORTAL_DAY]}}]
+    assert (await open_search.search_news_open("AI")).method == "current_events"
+
+
+@pytest.mark.asyncio
+async def test_the_fallback_stops_at_an_error_and_searches_only_the_portal(monkeypatch: pytest.MonkeyPatch) -> None:
+    namespaces: list[str | None] = []
+
+    async def get_json(url: str, params: dict[str, str]) -> Any:
+        if url == open_search.GDELT_URL:
+            return {}
+        namespaces.append(params.get("srnamespace"))
+        raise open_search.OpenSearchError("HTTP 500")
+
+    monkeypatch.setattr(open_search, "_gdelt", open_search._Turnstile())
+    monkeypatch.setattr(open_search, "_get_json", get_json)
+    assert (await open_search.search_news_open("Senate votes")).status == "empty"
+    assert namespaces == ["100"]
+
+
 @pytest.mark.asyncio
 async def test_wikipedia_links_survive_odd_titles(answers: dict[str, list[Any]]) -> None:
     hits = [{"title": "Who? #1 (100% film)", "timestamp": "2026-12-01T00", "snippet": "a &amp; b"}, {"snippet": "?"}]
@@ -215,6 +251,23 @@ async def test_the_first_report_is_kept_when_the_extra_turn_gives_none(second: A
     assert asked == 3
     assert "First report." in result.findings_markdown
     assert "Partial findings" not in result.findings_markdown
+    assert _fallback_reason(result.telemetry) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("second", [RuntimeError("model died"), _reply("")])
+async def test_a_report_made_without_any_tool_is_not_replaced_by_an_empty_fallback(second: Any) -> None:
+    result, _ = await _session([_reply("First report."), second], "search", "ok", briefing=False)
+    assert "First report." in result.findings_markdown
+    assert _fallback_reason(result.telemetry) is None
+
+
+@pytest.mark.asyncio
+async def test_an_attempt_the_fallback_will_replace_raises_no_alarm(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.WARNING):
+        result, _ = await _session([RuntimeError("model died")], "search", "ok", briefing=False)
+    assert _fallback_reason(result.telemetry) == "error"
+    assert not any("RESEARCH_NO_EVIDENCE" in record.message for record in caplog.records)
 
 
 @pytest.mark.asyncio
@@ -261,6 +314,19 @@ async def test_every_search_tool_is_counted(caplog: pytest.LogCaptureFixture) ->
     with caplog.at_level(logging.INFO):
         await _session([_reply(None, call="search_wikipedia"), _reply("Report.")], "search_wikipedia", "ok")
     assert any("searches=1" in record.message for record in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_a_paid_search_with_no_results_is_not_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def nothing(*_: Any) -> list[Any]:
+        return []
+
+    for name in ("ASKNEWS_CLIENT_ID", "ASKNEWS_SECRET", "EXA_API_KEY"):
+        monkeypatch.setenv(name, "key")
+    monkeypatch.setattr(tools, "_call_asknews_search", nothing)
+    monkeypatch.setattr(tools, "_call_exa_search", nothing)
+    assert (await tools.search_news("x")).status == "empty"
+    assert (await tools.search_web("x")).status == "empty"
 
 
 def test_running_out_of_asknews_credits_is_not_evidence() -> None:

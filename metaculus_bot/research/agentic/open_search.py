@@ -34,8 +34,8 @@ _MAX_RESULTS = 8
 # GDELT asks for at most one request every five seconds and answers faster ones with a plain-text notice.
 _GDELT_SPACING_S = 6.0
 _GDELT_ATTEMPTS = 2
-# Waiting for a turn, both attempts included. Leaves the fallback time inside the tool's 90 s limit.
-_GDELT_BUDGET_S = 50.0
+# Waiting for a turn, both attempts included. Two fallback searches of 20 s still fit inside the tool's 90 s limit.
+_GDELT_BUDGET_S = 40.0
 # GDELT ANDs every word, so a sentence matches nothing: keep the few words that carry the meaning.
 _GDELT_MAX_WORDS = 3
 _STOP_WORDS = frozenset(
@@ -133,23 +133,67 @@ _SPELLED_OUT = {
 }
 
 
+# Short words are kept only when capitalised (Xi, AI, F1), so a capitalised filler word needs naming.
+_SHORT_FILLER = frozenset(
+    [
+        "an",
+        "as",
+        "at",
+        "be",
+        "by",
+        "do",
+        "he",
+        "if",
+        "in",
+        "is",
+        "it",
+        "my",
+        "no",
+        "of",
+        "on",
+        "or",
+        "so",
+        "to",
+        "up",
+        "us",
+        "we",
+    ]
+)
+
+
 def _search_words(query: str) -> list[str]:
     """The query's distinct meaningful words, names and codes first and bare numbers last."""
-    words = [w.strip(".-").replace(".", "") for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9.\-]*", query)]
-    words = [w for w in dict.fromkeys(words) if w and w.lower() not in _STOP_WORDS and (len(w) > 2 or w.isupper())]
-    return sorted(words, key=lambda w: (w.isdigit(), not any(c.isupper() or c.isdigit() for c in w)))
+    words = []
+    for raw in re.findall(r"\w[\w.&\-]*", query):
+        word = raw.replace(".", "") if re.fullmatch(r"(?:[^\W\d_]\.){2,}[^\W\d_]?", raw) else raw.strip(".-&")
+        filler = word.lower() in _STOP_WORDS or word in {"OR", "AND", "NOT"}
+        short = len(word) < 3 and (not word[:1].isupper() or (word.lower() in _SHORT_FILLER and not word.isupper()))
+        if word and not filler and not short:
+            words.append(word)
+    return sorted(dict.fromkeys(words), key=lambda w: (w.isdigit(), not any(c.isupper() or c.isdigit() for c in w)))
+
+
+def _quoted(word: str) -> str:
+    """GDELT reads punctuation as syntax unless the term is a phrase."""
+    return word if word.isalnum() else f'"{word}"'
 
 
 def gdelt_terms(query: str) -> str:
     words = _search_words(query)
     named = [word for word in words if not word.isdigit()]
     terms: list[str] = []
+    prefix = ""
     for word in named if len(named) > 1 else words:
-        if terms and len(terms[-1]) < 3:
-            terms[-1] = f'"{terms[-1]} {word}"'
+        if word in _SPELLED_OUT:
+            terms.append(_SPELLED_OUT[word])
+        elif prefix:
+            terms.append(f'"{prefix} {word}"')
+            prefix = ""
+        elif len(word) < 3:
+            prefix = word
         else:
-            terms.append(_SPELLED_OUT.get(word, word))
-    return " ".join([term for term in terms if len(term) > 2][:_GDELT_MAX_WORDS])
+            terms.append(_quoted(word))
+    return " ".join(terms[:_GDELT_MAX_WORDS])
 
 
 def _failed(label: str, exc: Exception) -> ToolOutcome:
@@ -185,31 +229,39 @@ def _dicts(payload: Any, key: str, *, needs: str) -> list[dict[str, Any]]:
 
 async def search_news_open(query: str) -> ToolOutcome:
     """Headlines from the last month, or Wikipedia's Current Events pages when GDELT gives none."""
-    terms = gdelt_terms(query)
-    if not terms:
+    if not _search_words(query):
         return ToolOutcome(content_markdown="Give at least one specific word to search for.", status="error")
-    try:
-        async with asyncio.timeout(_GDELT_BUDGET_S):
-            articles = await _gdelt_articles(terms)
-    except _SEARCH_FAILURES as exc:
-        logger.warning("OPEN_NEWS_FALLBACK: gdelt=%s", type(exc).__name__)
-        primary = _failed("GDELT news search", exc)
-    else:
-        if articles:
-            lines = [
-                f"- {html.unescape(str(article.get('title') or 'Untitled'))} "
-                f"({article.get('domain', '?')}, {str(article.get('seendate', ''))[:8]})\n  {article['url']}"
-                for article in articles
-            ]
-            return ToolOutcome(content_markdown="\n".join([f"Searched for: {terms}", *lines]), method="gdelt")
-        primary = ToolOutcome(content_markdown=f"No articles matched '{terms}'. Try fewer words.", status="empty")
+    primary = await _search_gdelt(gdelt_terms(query))
+    if primary.status == "ok":
+        return primary
     # Every word must match, so a specific query can find nothing where its leading name alone finds the event.
     for width in (_GDELT_MAX_WORDS, 1):
         search = _current_events_search(query, width)
         fallback = await _wikipedia(search, method="current_events", srsort="create_timestamp_desc")
         if fallback.status == "ok":
             return fallback
+        if fallback.status == "error":
+            break
     return primary
+
+
+async def _search_gdelt(terms: str) -> ToolOutcome:
+    if not terms:
+        return ToolOutcome(content_markdown="Give at least one word of three letters or more.", status="empty")
+    try:
+        async with asyncio.timeout(_GDELT_BUDGET_S):
+            articles = await _gdelt_articles(terms)
+    except _SEARCH_FAILURES as exc:
+        logger.warning("OPEN_NEWS_FALLBACK: gdelt=%s", type(exc).__name__)
+        return _failed("GDELT news search", exc)
+    if not articles:
+        return ToolOutcome(content_markdown=f"No articles matched '{terms}'. Try fewer words.", status="empty")
+    lines = [
+        f"- {html.unescape(str(article.get('title') or 'Untitled'))} "
+        f"({article.get('domain', '?')}, {str(article.get('seendate', ''))[:8]})\n  {article['url']}"
+        for article in articles
+    ]
+    return ToolOutcome(content_markdown="\n".join([f"Searched for: {terms}", *lines]), method="gdelt")
 
 
 def _current_events_search(query: str, width: int) -> str:

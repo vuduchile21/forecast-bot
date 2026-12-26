@@ -8,6 +8,7 @@ market handler binds the per-question session, catalogue, dump and Kalshi semaph
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 import pytest
 
@@ -42,7 +43,6 @@ class TestSpecShape:
             "kalshi",
             "polymarket",
             "manifold",
-            "predictit",
         }
 
 
@@ -102,3 +102,15 @@ class TestHandlers:
         assert outcome.status == "ok"
         assert seen["session"] is session
         assert seen["kalshi_catalogue"] == catalogue
+
+
+@pytest.mark.parametrize(("markets", "offered"), [(None, False), ([], True)])
+def test_predictit_is_offered_only_when_its_market_list_is_loaded(
+    markets: list[dict[str, Any]] | None, offered: bool
+) -> None:
+    (spec,) = [
+        spec
+        for spec in tools.build_known_api_tools(session=None, predictit_markets=markets)
+        if spec.name == "market_snapshot"
+    ]
+    assert ("predictit" in spec.parameters["properties"]["venue"]["enum"]) == offered

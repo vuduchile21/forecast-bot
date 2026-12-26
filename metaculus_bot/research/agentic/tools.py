@@ -300,6 +300,7 @@ async def search_news(query: str) -> ToolOutcome:
     return ToolOutcome(
         content_markdown=_format_asknews_results(articles),
         method="news",
+        status="ok" if articles else "empty",
     )
 
 
@@ -313,6 +314,7 @@ async def search_web(query: str, end_published_date: str | None = None) -> ToolO
     return ToolOutcome(
         content_markdown=_format_exa_results(results),
         method="search",
+        status="ok" if results else "empty",
     )
 
 

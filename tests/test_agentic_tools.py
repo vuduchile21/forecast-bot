@@ -430,7 +430,7 @@ async def test_search_web_exa_client_uses_bounded_timeout(monkeypatch: pytest.Mo
 
     outcome = await agentic_tools.search_web("query")
 
-    assert outcome.status == "ok"
+    assert outcome.status == "empty"
     tool_budget = next(
         tool.timeout_s for tool in agentic_tools.build_gap_fill_tools("topic") if tool.name == "search_web"
     )

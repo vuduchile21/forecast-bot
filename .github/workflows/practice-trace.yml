@@ -1,8 +1,9 @@
 # Runs the real research loop and forecaster on practice questions and sends the traces to Sentry.
 #
 # A controlled test: the same questions and seeds on two versions of the bot. "before" is the bot as it was, plus the
-# tracing and the blind-session alarm. "after" adds the fixes. Nothing else differs:
-#   git diff sentry-tracing-before sentry-tracing -- metaculus_bot
+# tracing, the blind-session alarm and a prompt line saying no briefing was prepared. "after" adds the fixes.
+# The published numbers compare 883631f with f1c307f:
+#   git diff 883631f f1c307f -- metaculus_bot
 #
 # Free: the model is gpt-oss-20b on the runner's own CPU. It never publishes to Metaculus and never sees the
 # donated OpenRouter key. Runs only for commits on the sentry-tracing branch whose message contains [trace].
@@ -34,7 +35,7 @@ jobs:
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: "3.12"
-      - run: uv sync
+      - run: uv sync --locked
       - run: .venv/bin/python -m pytest -n 4 -q tests
 
   trace:
@@ -47,8 +48,8 @@ jobs:
       fail-fast: false
       matrix:
         question: [treasury, starship, quakes, shutdown, mortgage, gasoline, kilauea, bigquake]
-        arm: [before, after]
-        seed: [3, 4]
+        arm: [after]
+        seed: [5]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939
@@ -60,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ matrix.arm == 'before' && 'sentry-tracing-before' || github.sha }}
+          ref: ${{ matrix.arm == 'before' && '883631f408032c68ab4b3527f93493d1c4d6490a' || github.sha }}
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
@@ -69,7 +70,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the bot
-        run: uv sync --no-dev
+        run: uv sync --no-dev --locked
 
       - name: Download the runtime and the model
         run: |

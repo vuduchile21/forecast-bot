@@ -251,6 +251,49 @@ def test_a_logged_error_opens_an_issue(sent: _Sent) -> None:
     assert len(sent.events()) == 1
 
 
+@pytest.mark.parametrize("dsn", ['"https://k@h.invalid/1"', "garbage", "https://k@h.invalid/abc"])
+def test_a_broken_dsn_never_stops_the_bot(
+    dsn: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv(agent_tracing.SENTRY_DSN_ENV, dsn)
+    assert agent_tracing.init_tracing(environment="test") is False
+    assert "SENTRY_DISABLED" in caplog.text
+    assert dsn not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_tool_name_the_model_made_up_is_content(sent: _Sent) -> None:
+    await _execute_one_tool_call(_ToolCall("c1", f"search {SECRET}", "{}"), {}, loop_config())
+    (span,) = sent.spans()
+    assert span["name"] == "execute_tool unknown_tool"
+    assert SECRET not in sent.payload()
+
+
+def test_each_question_gets_its_own_trace(sent: _Sent) -> None:
+    for question in ("q-1", "q-2"):
+        with agent_tracing.conversation(question):
+            for agent in ("research_loop", "forecaster"):
+                with agent_tracing.agent_span(agent, "m"):
+                    pass
+    traces = [span["trace_id"] for span in sent.spans()]
+    assert traces[0] == traces[1] != traces[2] == traces[3]
+
+
+def test_an_event_carries_no_breadcrumbs_extras_or_free_message(sent: _Sent) -> None:
+    sentry_sdk.add_breadcrumb(message=SECRET)
+    sentry_sdk.get_current_scope().set_extra("note", SECRET)
+    sentry_sdk.capture_message(SECRET)
+    assert len(sent.events()) == 1
+    assert SECRET not in sent.payload()
+
+
+@pytest.mark.asyncio
+async def test_trace_headers_go_nowhere_even_if_http_recording_is_turned_on(sent: _Sent) -> None:
+    client = sentry_sdk.get_client()
+    assert client.options["trace_propagation_targets"] == []
+    assert {"excepthook", "atexit", "logging", "dedupe"} == set(client.integrations)
+
+
 def test_no_dsn_means_no_sentry(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(agent_tracing.SENTRY_DSN_ENV, raising=False)
     assert agent_tracing.init_tracing(environment="test") is False

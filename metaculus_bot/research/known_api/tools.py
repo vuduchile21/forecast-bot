@@ -14,6 +14,7 @@ URL forms are translated automatically at rung 0, so the driver may also just ``
 
 from __future__ import annotations
 
+import copy
 from datetime import date
 from typing import Any
 
@@ -47,13 +48,12 @@ YAHOO_HISTORY_DESCRIPTION = (
 )
 
 MARKET_SNAPSHOT_DESCRIPTION = (
-    "Read a prediction-market snapshot for one venue. Pass `venue` (kalshi, polymarket,\n"
-    "manifold, predictit) and `market` as either a venue id/ticker (e.g. Kalshi\n"
-    "KXU3-26AUG) or free-text to search. Returns up to five ranked rows with prices.\n"
+    "Read a prediction-market snapshot for one venue. Pass `venue` and `market`: free text to search on\n"
+    "polymarket or manifold, or a ticker such as KXU3-26AUG on kalshi. Returns up to five ranked rows with prices.\n"
     "If the result is marked truncated, use run_python to read its saved local file in chunks.\n"
     "Deterministic, no cost. A `kalshi.com/markets/...` URL is translated automatically, so you\n"
     "can also just fetch(url).\n"
-    'Example: market_snapshot(venue="kalshi", market="unemployment rate August")'
+    'Example: market_snapshot(venue="polymarket", market="unemployment rate August")'
 )
 
 _FRED_SERIES_PARAMETERS: dict[str, Any] = {
@@ -83,7 +83,7 @@ _YAHOO_HISTORY_PARAMETERS: dict[str, Any] = {
 _MARKET_SNAPSHOT_PARAMETERS: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "venue": {"type": "string", "enum": ["kalshi", "polymarket", "manifold", "predictit"]},
+        "venue": {"type": "string", "enum": ["kalshi", "polymarket", "manifold"]},
         "market": {"type": "string"},
     },
     "required": ["venue", "market"],
@@ -156,6 +156,9 @@ def build_known_api_tools(
             )
         return outcome
 
+    market_parameters = copy.deepcopy(_MARKET_SNAPSHOT_PARAMETERS)
+    if predictit_markets is not None:
+        market_parameters["properties"]["venue"]["enum"].append("predictit")
     return [
         ToolSpec(
             name="fred_series",
@@ -174,7 +177,7 @@ def build_known_api_tools(
         ToolSpec(
             name="market_snapshot",
             description=MARKET_SNAPSHOT_DESCRIPTION,
-            parameters=_MARKET_SNAPSHOT_PARAMETERS,
+            parameters=market_parameters,
             handler=_market,
             timeout_s=_MARKET_TOOL_TIMEOUT_S,
         ),

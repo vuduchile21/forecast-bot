@@ -26,10 +26,13 @@ from contextvars import ContextVar
 from typing import Any
 
 import sentry_sdk
+import sentry_sdk.traces
 from sentry_sdk.integrations.atexit import AtexitIntegration
 from sentry_sdk.integrations.dedupe import DedupeIntegration
 from sentry_sdk.integrations.excepthook import ExcepthookIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
+
+logger = logging.getLogger(__name__)
 
 SENTRY_DSN_ENV = "SENTRY_DSN"
 SENTRY_CAPTURE_CONTENT_ENV = "SENTRY_CAPTURE_CONTENT"
@@ -72,6 +75,16 @@ def init_tracing(*, environment: str, **options: Any) -> bool:
     dsn = os.getenv(SENTRY_DSN_ENV, "").strip()
     if not dsn:
         return False
+    try:
+        _start_client(dsn, environment, options)
+    except ValueError as exc:
+        # Tracing must never stop a forecast, and the message would repeat the DSN.
+        logger.warning("SENTRY_DISABLED: %s", type(exc).__name__)
+        return False
+    return True
+
+
+def _start_client(dsn: str, environment: str, options: dict[str, Any]) -> None:
     sentry_sdk.init(
         dsn=dsn,
         environment=environment,
@@ -91,7 +104,6 @@ def init_tracing(*, environment: str, **options: Any) -> bool:
         before_send_log=_keep_log,
         **options,
     )
-    return True
 
 
 def _capture_content() -> bool:
@@ -127,10 +139,12 @@ def _start(operation: str, target: str, attributes: dict[str, Any]) -> Iterator[
 
 @contextmanager
 def conversation(conversation_id: str) -> Iterator[None]:
-    """Group every span of one question, research and forecast alike, under one conversation."""
+    """Group every span of one question, research and forecast alike, under one conversation and one trace."""
     token = _conversation.set(conversation_id)
     try:
-        yield
+        with sentry_sdk.isolation_scope():
+            sentry_sdk.traces.new_trace()
+            yield
     finally:
         _conversation.reset(token)
 
@@ -204,7 +218,10 @@ def record_response(span: Any, response: Any) -> None:
 
 
 @contextmanager
-def tool_span(name: str, arguments: str) -> Iterator[Any]:
+def tool_span(name: str, arguments: str, *, offered: bool = True) -> Iterator[Any]:
+    """One tool call. A name the bot never offered is the model's own text, so it counts as content."""
+    if not offered and not _capture_content():
+        name = "unknown_tool"
     attributes: dict[str, Any] = {"gen_ai.tool.name": name}
     if _capture_content():
         attributes["gen_ai.tool.call.arguments"] = _clip(arguments)

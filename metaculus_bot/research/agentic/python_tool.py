@@ -24,11 +24,9 @@ from metaculus_bot.research.workspace import PythonWorkspace
 
 # How a refused connection reads from inside the sandbox, whichever HTTP library the program used.
 _NETWORK_FAILURE = re.compile(
-    r"NameResolutionError|gaierror|\[Errno -\d+\] [^\n]*name|Failed to establish a new connection|ENETUNREACH"
+    r"NameResolutionError\(|gaierror[:(]|\[Errno -\d+\] [^\n]*name|Failed to establish a new connection"
+    r"|Could not resolve host|<urlopen error|Cannot connect to host|All connection attempts failed"
 )
-# A numeric address skips the name lookup and fails as a plain permission error.
-_BLOCKED_SOCKET = re.compile(r"\[Errno (?:1|13|101)\]")
-_NETWORK_CODE = re.compile(r"\b(?:requests|urllib|httpx|aiohttp|socket|yfinance)\b")
 _URL_IN_CODE = re.compile(r"https?://[^\s'\"\\){}]+")
 # urllib3 names the host and the full path, query string included, which the program text often builds in pieces.
 _FAILED_REQUEST = re.compile(
@@ -37,8 +35,29 @@ _FAILED_REQUEST = re.compile(
 _TRACEBACK = "Traceback (most recent call last):"
 
 
-def _hit_the_sandbox_wall(code: str, text: str) -> bool:
-    return bool(_NETWORK_FAILURE.search(text)) or bool(_BLOCKED_SOCKET.search(text) and _NETWORK_CODE.search(code))
+# Python prints these between the tracebacks of one chain of exceptions.
+_CHAIN_LINKS = (
+    "The above exception was the direct cause of the following exception:",
+    "During handling of the above exception, another exception occurred:",
+)
+
+
+def _split_final_failure(text: str) -> tuple[str, str]:
+    """What the program printed, and the chain of tracebacks that ended it."""
+    sections = text.split(_TRACEBACK)
+    start = len(sections) - 1
+    while start > 1 and sections[start - 1].rstrip().endswith(_CHAIN_LINKS):
+        start -= 1
+    if start < 1:
+        return text, ""
+    return _TRACEBACK.join(sections[:start]), _TRACEBACK + _TRACEBACK.join(sections[start:])
+
+
+def _final_error(traceback: str) -> str:
+    """The last exception's own lines: everything after its last indented frame."""
+    lines = traceback.rstrip().splitlines()
+    last_frame = max((i for i, line in enumerate(lines) if line.startswith((" ", _TRACEBACK))), default=-1)
+    return "\n".join(lines[last_frame + 1 :])
 
 
 def _offline_hint(code: str, output: str) -> str:
@@ -51,16 +70,18 @@ def _offline_hint(code: str, output: str) -> str:
 def _with_offline_hint(outcome: ToolOutcome, code: str) -> ToolOutcome:
     """Say that the sandbox is offline, which no library's error does, and drop the kilobytes of its traceback.
 
-    What the program printed first is kept, and so is the output of one that caught the error and carried on.
+    Everything the program printed is kept, and so is a final error of its own that the refusal led to.
     """
     text = outcome.content_markdown
-    printed, _, traceback = text.partition(_TRACEBACK)
-    if not _hit_the_sandbox_wall(code, traceback if outcome.status == "error" and traceback else text):
+    printed, traceback = _split_final_failure(text) if outcome.status == "error" else (text, "")
+    if not _NETWORK_FAILURE.search(traceback or printed):
         return outcome
-    kept = printed if outcome.status == "error" else text
-    kept = kept.removeprefix("Python execution failed.").strip()
-    hint = _offline_hint(code, text)
-    return outcome.model_copy(update={"content_markdown": f"{kept}\n{hint}" if kept else hint})
+    final = _final_error(traceback)
+    kept = [printed.removeprefix("Python execution failed.").strip()]
+    if not _NETWORK_FAILURE.search(final):
+        kept.append(final)
+    kept.append(_offline_hint(code, text))
+    return outcome.model_copy(update={"content_markdown": "\n".join(part for part in kept if part)})
 
 
 def _usage(root: Path) -> int:
