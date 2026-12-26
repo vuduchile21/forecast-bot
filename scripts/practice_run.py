@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 
 import sentry_sdk
 from forecasting_tools import BinaryQuestion, NumericQuestion
+from openai import OpenAIError
 
 from metaculus_bot.agent_tracing import conversation, init_tracing
 from metaculus_bot.forecaster import ContinuationForecaster
@@ -184,10 +185,13 @@ async def run_one(name: str) -> bool:
         if loop is not None and context is not None:
             root.set_attribute("bot.research_exit", loop.exit_cause)
             try:
-                forecaster = ContinuationForecaster(context.driver_model, context, time.monotonic() + 900)
+                forecaster = ContinuationForecaster(context.driver_model, context, time.monotonic() + 1200)
                 reply = await forecaster.invoke(_forecast_prompt(question))
                 kind = "binary" if isinstance(question, BinaryQuestion) else "numeric"
                 block = parse_structured_block(reply, kind)
+            except (OpenAIError, TimeoutError, ValueError, RuntimeError):
+                # The research half is still a result.
+                logger.exception("PRACTICE_FORECAST_FAILED: question=%s", name)
             finally:
                 await context.cleanup()
         root.set_attribute("bot.forecast_parsed", block is not None)
