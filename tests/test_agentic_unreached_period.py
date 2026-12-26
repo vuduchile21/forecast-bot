@@ -67,3 +67,30 @@ async def test_the_agents_fetch_tool_says_so(monkeypatch: pytest.MonkeyPatch) ->
     tool = next(t for t in agentic_tools.build_gap_fill_tools("") if t.name == "fetch")
     outcome = await tool.handler(url=f"{COUNT}&starttime=2099-01-01&endtime=2099-01-14")
     assert outcome.status == "empty"
+
+
+def test_a_real_zero_for_a_past_period_is_kept() -> None:
+    outcome = _ask("&starttime=2026-12-20&endtime=2026-12-21", "0")
+    assert (outcome.status, outcome.content_markdown) == ("ok", "0")
+
+
+def test_a_long_answer_about_a_future_period_gets_the_note_but_is_not_called_empty() -> None:
+    outcome = _ask("&starttime=2027-01-01&endtime=2027-01-14", "x" * 200)
+    assert outcome.status == "ok"
+    assert "has not happened yet" in outcome.content_markdown
+
+
+@pytest.mark.parametrize("query", ["&d=2027/01/01", "&d=01-14-2027", "&d=20270101", "&q=since%202027-01-01"])
+def test_known_gap_dates_written_another_way_are_not_seen(query: str) -> None:
+    assert _ask(query).status == "ok"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://clinicaltrials.gov/api/v2/studies?filter.advanced=AREA[StudyFirstPostDate]RANGE[2027-01-01,2027-01-14]",
+        "https://api.crossref.org/works?rows=0&filter=from-created-date:2027-01-01,until-created-date:2027-01-14",
+    ],
+)
+def test_other_databases_are_covered(url: str) -> None:
+    assert flag_unreached_period(url, ToolOutcome(content_markdown='{"total":0}'), TODAY).status == "empty"

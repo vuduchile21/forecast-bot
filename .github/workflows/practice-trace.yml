@@ -2,7 +2,7 @@
 #
 # The test described in docs/source_check_test.md: the same questions and seeds on three versions of the bot. "before"
 # has the old search tools and only counts unbacked sources, "outage" has the old tools and acts on them, "after" is
-# this commit. The first test, before and after without the source check, compared 883631f with f1c307f.
+# the commit that ran it. The matrix below is the latest test only. The first test, before and after without the source check, compared 883631f with f1c307f.
 #
 # Free: the model is gpt-oss-20b on the runner's own CPU. It never publishes to Metaculus and never sees the
 # donated OpenRouter key. Runs only for commits on the sentry-tracing branch whose message contains [trace].
@@ -37,41 +37,6 @@ jobs:
       - run: uv sync --locked
       - run: .venv/bin/python -m pytest -n 4 -q tests
 
-  # Which public databases a runner can reach with the bot's own fetch tool. Past periods only, no model.
-  probe:
-    if: contains(github.event.head_commit.message, '[probe]')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 15
-    strategy:
-      matrix:
-        runner: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
-        with:
-          python-version: "3.12"
-      - run: uv sync --no-dev --locked
-      - run: |
-          .venv/bin/python - <<'PY'
-          import asyncio
-          from metaculus_bot.research.agentic.tools import build_gap_fill_tools
-          URLS = [
-              "https://clinicaltrials.gov/api/v2/studies?countTotal=true&pageSize=1&fields=NCTId&filter.advanced=AREA[StudyFirstPostDate]RANGE[2026-01-01,2026-01-14]",
-              "https://api.github.com/search/repositories?q=created:2026-01-01..2026-01-14&per_page=1",
-              "https://api.crossref.org/works?filter=from-created-date:2026-01-01,until-created-date:2026-01-14&rows=0",
-          ]
-          async def main():
-              fetch = next(t for t in build_gap_fill_tools("probe") if t.name == "fetch")
-              for url in URLS:
-                  out = await fetch.handler(url=url)
-                  print("PROBE", out.status, url[:60], repr(out.content_markdown[:260]), flush=True)
-          asyncio.run(main())
-          PY
-
   trace:
     if: contains(github.event.head_commit.message, '[trace]')
     runs-on: ubuntu-latest
@@ -81,10 +46,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [quakes]
-        # The fourth test: docs/source_check_test_4.md.
-        arm: [after]
-        seed: [61, 62, 63, 64, 65, 66, 67, 68, 69, 70]
+        # The fifth test: docs/source_check_test_5.md. v2 is the bot before the date check, v3 is this commit.
+        question: [trials, crossref]
+        arm: [v2, v3]
+        seed: [51, 52, 53, 54, 55]
+        include:
+          - {question: quakes, arm: v3, seed: 51}
+          - {question: quakes, arm: v3, seed: 52}
+          - {question: quakes, arm: v3, seed: 53}
+          - {question: quakes, arm: v3, seed: 54}
+          - {question: quakes, arm: v3, seed: 55}
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939
@@ -96,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ matrix.arm == 'after' && github.sha || '2c76fa6ccd1de5973c45f407176ae370a42c1c27' }}
+          ref: ${{ matrix.arm == 'v3' && github.sha || 'c6fc0dea38eb5045d3a9dbffdac0dec1662b9c01' }}
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
@@ -135,7 +106,7 @@ jobs:
           SENTRY_ENVIRONMENT: practice-ab
           PRACTICE_ARM: ${{ matrix.arm }}
           PRACTICE_SEED: ${{ matrix.seed }}
-          RESEARCH_RECEIPTS: ${{ matrix.arm == 'before' && 'observe' || 'enforce' }}
+          RESEARCH_RECEIPTS: enforce
           SENTRY_CAPTURE_CONTENT: "true"
           SENTRY_GEN_AI_PROVIDER: llama.cpp
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
