@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from metaculus_bot.research.agentic.loop import run_agentic_loop
-from metaculus_bot.research.agentic.receipts import check_sources, without_receipt
+from metaculus_bot.research.agentic.receipts import check_sources, still_claimed, without_receipt
 from metaculus_bot.research.agentic.types import LoopConfig, LoopResult, ToolOutcome
 from tests.agentic_fakes import loop_config, tool_spec
 
@@ -45,7 +45,12 @@ def test_the_report_that_started_this() -> None:
     )
     failed = _turn("search_web", "tool: search_web\nstatus: error\n\nExa API key is not configured. Reuters CBO OPM")
     unbacked = without_receipt(check_sources(report, failed))
-    assert unbacked == ["Congressional Budget Office", "Reuters", "White House", "OPM"]
+    assert unbacked == [
+        "Congressional Budget Office",
+        "Reuters article",
+        "White House budget team press release",
+        "OPM press release",
+    ]
 
 
 def test_a_working_lookup_does_not_vouch_for_the_others() -> None:
@@ -57,7 +62,7 @@ def test_a_working_lookup_does_not_vouch_for_the_others() -> None:
         "FRED DGS10": "opened",
         "Bloomberg": "none",
         "Reuters": "none",
-        "Kalshi": "none",
+        "Market snapshot: Kalshi “10-year”": "none",
     }
 
 
@@ -68,7 +73,7 @@ def test_opened_and_merely_seen_in_results_are_told_apart() -> None:
     ]
     assert _receipts(_table("Reuters", "USGS catalog", "29news.com", "Axios"), messages) == {
         "Reuters": "seen",
-        "USGS": "opened",
+        "USGS catalog": "opened",
         "29news.com": "seen",
         "Axios": "none",
     }
@@ -102,12 +107,30 @@ def test_the_agents_own_words_are_no_receipt() -> None:
         ("-", {}),
         ("Model knowledge (from memory)", {}),
         ("Reuters (from memory)", {"Reuters": "recalled"}),
-        ("St. Louis Fed", {"St Louis Fed": "opened"}),
+        ("St. Louis Fed", {"St. Louis Fed": "opened"}),
         ("**FRED** \u2013 `DGS10`", {"FRED": "opened"}),
     ],
 )
 def test_rows_that_claim_no_lookup_are_left_alone(source: str, expected: dict[str, str]) -> None:
     assert _receipts(_table(source), _turn("fred_series", _FRED)) == expected
+
+
+def test_names_seen_in_real_reports() -> None:
+    """From the practice runs: a type instead of a name claims nothing, and long names stay whole."""
+    report = _table(
+        "Official",
+        "Aggregator",
+        "*Associated Press* (AP) coverage",
+        "Office of the Inspector General, U.S. Treasury",
+        "SpaceFlightNow tracker (Dec 28, 2026)",
+        "Seismological literature on rates",
+    )
+    assert list(_receipts(report, [])) == [
+        "Associated Press",
+        "Office of the Inspector General, U.S. Treasury",
+        "SpaceFlightNow tracker",
+        "Seismological literature on rates",
+    ]
 
 
 def test_a_row_reporting_a_failed_lookup_claims_nothing() -> None:
@@ -160,7 +183,7 @@ async def test_a_source_that_stays_unbacked_is_flagged_to_every_reader(caplog: p
     replies = [_reply(None, "fred_series"), *[_reply(_table("FRED", "Reuters"))] * 2]
     with caplog.at_level(logging.WARNING):
         result, asked = await _session(replies)
-    note = "Unverified: no tool in this investigation returned Reuters."
+    note = "Unverified. No tool in this investigation returned these sources, so give them no weight: Reuters."
     assert len(asked) == 3
     assert note in result.findings_markdown
     assert result.continuation_context is not None
@@ -198,3 +221,37 @@ async def test_a_bare_forecast_is_asked_once_for_a_written_report(enforce: bool)
         assert "was your private forecast" in asked[2]
         assert len(asked) == 3
         assert last.strip() in result.findings_markdown
+
+
+def test_a_source_moved_from_the_table_into_the_text_is_still_found() -> None:
+    """Starship question, trace 89ef3793's rerun: the agent dropped its table and kept the claims."""
+    draft = check_sources(_table("Reuters (space coverage)", "SpaceNews", "SpaceX website", "Politico"), [])
+    report = (
+        "SpaceX lists the next flight for February.\n"
+        "* Reputable outlets (Reuters, SpaceNews) have reported on the cadence.\n"
+        "No Politico article could be found, and Politico was unavailable."
+    )
+    assert [row.key for row in still_claimed(draft, report, "Will SpaceX launch?")] == ["Reuters", "SpaceNews"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "second", [_table("Reuters (memory)"), "Reuters reported a deal."], ids=["relabelled as memory", "moved to text"]
+)
+async def test_the_two_ways_the_agent_kept_its_sources_are_both_flagged(
+    second: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    result, _ = await _session([_reply(None, "fred_series"), _reply(_table("Reuters")), _reply(second)])
+    assert result.findings_markdown.count("give them no weight: Reuters") == 1
+    assert "RESEARCH_UNBACKED_SOURCES: count=1" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_blind_report_says_so_at_the_top_even_when_it_names_no_source() -> None:
+    async def llm(_messages: list[dict[str, Any]], _tools: Any) -> dict[str, Any]:
+        return _reply("The bill is expected to pass by January 15.")
+
+    config = replace(loop_config(), has_briefing=False)
+    result = await run_agentic_loop("s", "u", [], config, llm_call=llm)
+    body = result.findings_markdown.split("\n\n", 1)[1]
+    assert body.startswith("**Unverified. No lookup in this investigation returned anything")

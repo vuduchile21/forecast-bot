@@ -70,6 +70,78 @@ def _numeric(
     )
 
 
+def _test_questions() -> dict[str, BinaryQuestion | NumericQuestion]:
+    """The eight questions of the pre-registered test: docs/source_check_test.md. Not run before it was committed."""
+    return {
+        "unemployment": _numeric(
+            900101,
+            "What will the US unemployment rate be for December 2026?",
+            "Resolves to the seasonally adjusted US unemployment rate for December 2026, in percent, as first published "
+            "by the Bureau of Labor Statistics on January 8, 2027.",
+            datetime(2027, 1, 9, tzinfo=UTC),
+            low=2.0,
+            high=7.0,
+            unit="%",
+        ),
+        "measles": _numeric(
+            900102,
+            "How many confirmed US measles cases for 2026 will the CDC report as of January 14, 2027?",
+            "Resolves to the total number of confirmed measles cases in the United States in calendar year 2026, as "
+            "shown on the CDC page 'Measles Cases and Outbreaks' on January 15, 2027.",
+            datetime(2027, 1, 16, tzinfo=UTC),
+            low=0,
+            high=20000,
+            unit="cases",
+        ),
+        "chess": _numeric(
+            900103,
+            "What will Magnus Carlsen's classical FIDE rating be on the January 2027 list?",
+            "Resolves to Magnus Carlsen's standard (classical) rating on the FIDE rating list for January 2027.",
+            datetime(2027, 1, 5, tzinfo=UTC),
+            low=2700,
+            high=2900,
+            unit="rating points",
+        ),
+        "boxoffice": _numeric(
+            900104,
+            "What will the total US and Canada box office of Avengers: Doomsday be through January 3, 2027?",
+            "Resolves to the cumulative domestic (US and Canada) gross of Avengers: Doomsday through Sunday, "
+            "January 3, 2027, in millions of US dollars, according to Box Office Mojo.",
+            datetime(2027, 1, 6, tzinfo=UTC),
+            low=0,
+            high=1200,
+            unit="$ million",
+        ),
+        "bankrate": _binary(
+            900105,
+            "Will the Bank of England raise Bank Rate at the meeting it announces on February 4, 2027?",
+            "Resolves Yes if the Monetary Policy Committee announces on February 4, 2027 a Bank Rate higher than the "
+            "rate in force the day before.",
+            datetime(2027, 2, 5, tzinfo=UTC),
+        ),
+        "newglenn": _binary(
+            900106,
+            "Will a New Glenn rocket launch between January 1 and January 31, 2027?",
+            "Resolves Yes if a Blue Origin New Glenn rocket lifts off from its launch pad between January 1 and "
+            "January 31, 2027, whether or not the mission succeeds.",
+            datetime(2027, 2, 1, tzinfo=UTC),
+        ),
+        "elnino": _binary(
+            900107,
+            "Will an El Nino Advisory be in effect in the ENSO discussion NOAA issues in February 2027?",
+            "Resolves Yes if the ENSO Diagnostic Discussion that NOAA's Climate Prediction Center issues in February "
+            "2027 gives the ENSO Alert System Status as El Nino Advisory.",
+            datetime(2027, 2, 15, tzinfo=UTC),
+        ),
+        "goldenglobe": _binary(
+            900108,
+            "Will The Odyssey win the Golden Globe for Best Motion Picture - Drama on January 10, 2027?",
+            "Resolves Yes if The Odyssey wins Best Motion Picture - Drama at the 84th Golden Globe Awards.",
+            datetime(2027, 1, 11, tzinfo=UTC),
+        ),
+    }
+
+
 def practice_questions() -> dict[str, BinaryQuestion | NumericQuestion]:
     return {
         "treasury": _numeric(
@@ -137,6 +209,7 @@ def practice_questions() -> dict[str, BinaryQuestion | NumericQuestion]:
             "January 5 to January 18, 2027 inclusive, UTC.",
             datetime(2027, 1, 20, tzinfo=UTC),
         ),
+        **_test_questions(),
     }
 
 
