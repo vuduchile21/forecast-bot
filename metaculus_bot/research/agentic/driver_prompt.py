@@ -45,7 +45,8 @@ of what changed your assessment in the tool's explanation field.
 
 When further investigation seems unlikely to improve the forecast enough to justify its cost, finish with
 a public research report in ordinary prose. Explain what matters, make corrections clear and link useful
-sources where convenient. Leave your own prediction out of the report. Your first message without tool calls ends research.
+sources where convenient. End the report with a table headed | Source | Date | What it says |, one row for each
+source your conclusions rest on. Leave your own prediction out of the report. Your first message without tool calls ends research.
 Use that message for the report. You will then receive a separate private request for your final forecast."""
 
 

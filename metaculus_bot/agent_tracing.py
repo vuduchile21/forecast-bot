@@ -23,7 +23,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sentry_sdk
 import sentry_sdk.traces
@@ -31,6 +31,9 @@ from sentry_sdk.integrations.atexit import AtexitIntegration
 from sentry_sdk.integrations.dedupe import DedupeIntegration
 from sentry_sdk.integrations.excepthook import ExcepthookIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
+
+if TYPE_CHECKING:
+    from metaculus_bot.research.agentic.types import LoopTelemetry
 
 logger = logging.getLogger(__name__)
 
@@ -241,3 +244,16 @@ def record_tool_outcome(span: Any, *, status: str, method: str, content: str) ->
         span.set_attribute("error.type", status)
         if _capture_content():
             span.set_attribute("sentry.status.message", content[:300])
+
+
+def record_evidence(span: Any, telemetry: LoopTelemetry) -> None:
+    """What the agent had to go on: lookups that returned something, and which named sources any of them returned."""
+    final = telemetry.final_sources
+    receipts = list(final.values())
+    span.set_attribute("bot.evidence_calls", telemetry.evidence_calls)
+    span.set_attribute("bot.sources.named", len(receipts))
+    for receipt in ("opened", "seen", "recalled", "none"):
+        span.set_attribute(f"bot.sources.{receipt}", receipts.count(receipt))
+    span.set_attribute("bot.sources.none_in_draft", list(telemetry.draft_sources.values()).count("none"))
+    if _capture_content():
+        span.set_attribute("bot.sources.unbacked", ", ".join(name for name, kind in final.items() if kind == "none"))

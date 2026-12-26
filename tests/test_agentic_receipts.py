@@ -1,0 +1,203 @@
+"""Every source a report names in its table is checked against what the run's tools returned."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+from metaculus_bot.research.agentic.loop import run_agentic_loop
+from metaculus_bot.research.agentic.receipts import check_sources, without_receipt
+from metaculus_bot.research.agentic.types import LoopResult, ToolOutcome
+from tests.agentic_fakes import loop_config, tool_spec
+
+_FRED = "tool: fred_series\nstatus: ok\nlinks:\n- https://fred.stlouisfed.org/series/DGS10\n\n### DGS10: 5.02"
+_NEWS = "tool: search_news\nstatus: ok\nmethod: gdelt\n\n- Deadline nears (29news.com, 20261204)\n  Reuters reported a deal."
+
+
+def _turn(name: str, content: str, arguments: str = "{}") -> list[dict[str, Any]]:
+    call = {"id": name + content[:20], "function": {"name": name, "arguments": arguments}}
+    return [
+        {"role": "assistant", "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": call["id"], "name": name, "content": content},
+    ]
+
+
+def _table(*sources: str) -> str:
+    rows = "\n".join(f"| {source} | 2026-12-15 | A claim. |" for source in sources)
+    return f"Report.\n\n| Source | Date | What it says |\n|---|---|---|\n{rows}\n"
+
+
+def _receipts(report: str, messages: list[dict[str, Any]]) -> dict[str, str]:
+    return {row.name: row.receipt for row in check_sources(report, messages)}
+
+
+def test_the_report_that_started_this() -> None:
+    """Shutdown question, trace 413f2e96: both searches failed, then this table."""
+    report = _table(
+        "Congressional Budget Office (CBO) memo",
+        "Reuters article",
+        "White House budget team press release",
+        "OPM press release (2026\u201112\u201120)",
+        "No coverage of a CR expiration in early February",
+    )
+    failed = _turn("search_web", "tool: search_web\nstatus: error\n\nExa API key is not configured. Reuters CBO OPM")
+    unbacked = without_receipt(check_sources(report, failed))
+    assert unbacked == ["Congressional Budget Office", "Reuters", "White House", "OPM"]
+
+
+def test_a_working_lookup_does_not_vouch_for_the_others() -> None:
+    """Treasury question, trace 2f3ceea9: FRED worked, so the no-evidence alarm stayed silent."""
+    report = _table(
+        "FRED DGS10", "Bloomberg (outlook, 2026-12-15)", "Reuters (Fed meeting)", "Market snapshot: Kalshi “10-year”"
+    )
+    assert _receipts(report, _turn("fred_series", _FRED)) == {
+        "FRED DGS10": "opened",
+        "Bloomberg": "none",
+        "Reuters": "none",
+        "Kalshi": "none",
+    }
+
+
+def test_opened_and_merely_seen_in_results_are_told_apart() -> None:
+    messages = [
+        *_turn("search_news", _NEWS),
+        *_turn("fetch", "tool: fetch\nstatus: ok\n\ncount 5", '{"url": "https://earthquake.usgs.gov/x"}'),
+    ]
+    assert _receipts(_table("Reuters", "USGS catalog", "29news.com", "Axios"), messages) == {
+        "Reuters": "seen",
+        "USGS": "opened",
+        "29news.com": "seen",
+        "Axios": "none",
+    }
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["tool: fetch\nstatus: error\n\nHTTP 401 reuters.com", "tool: fetch\nstatus: blocked\n\nreuters.com refused"],
+)
+def test_a_failed_page_is_no_receipt(content: str) -> None:
+    messages = _turn("fetch", content, '{"url": "https://www.reuters.com/a"}')
+    assert _receipts(_table("Reuters"), messages) == {"Reuters": "none"}
+
+
+def test_the_agents_own_words_are_no_receipt() -> None:
+    messages = [
+        {"role": "user", "content": "Resolves according to Reuters."},
+        {"role": "assistant", "content": "Reuters probably covered it."},
+        *_turn("run_python", "tool: run_python\nstatus: ok\n\nReuters", '{"code": "print(\'Reuters\')"}'),
+    ]
+    assert _receipts(_table("Reuters"), messages) == {"Reuters": "none"}
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("Own calculation", {}),
+        ("Historical base rate", {}),
+        ("Poisson model", {}),
+        ("No market snapshot for this question", {}),
+        ("-", {}),
+        ("Model knowledge (from memory)", {}),
+        ("Reuters (from memory)", {"Reuters": "recalled"}),
+        ("St. Louis Fed", {"St Louis Fed": "opened"}),
+        ("**FRED** – `DGS10`", {"FRED": "opened"}),
+    ],
+)
+def test_rows_that_claim_no_lookup_are_left_alone(source: str, expected: dict[str, str]) -> None:
+    assert _receipts(_table(source), _turn("fred_series", _FRED)) == expected
+
+
+def test_a_row_reporting_a_failed_lookup_claims_nothing() -> None:
+    report = "| Source | Date | Note |\n|---|---|---|\n| USGS | n/a | Could not be retrieved |\n"
+    assert not check_sources(report, [])
+
+
+def test_other_tables_are_ignored() -> None:
+    report = "| Event | Date | Source tier |\n|---|---|---|\n| Reuters strike | 2023 | A |\n"
+    assert not check_sources(report, [])
+
+
+def _reply(content: str | None, call: str | None = None) -> dict[str, Any]:
+    calls = [{"id": "1", "function": {"name": call, "arguments": "{}"}}] if call else []
+    return {"choices": [{"message": {"content": content, "tool_calls": calls}, "finish_reason": "stop"}]}
+
+
+async def _session(replies: list[dict[str, Any]], *, enforce: bool = True) -> tuple[LoopResult, list[str]]:
+    asked: list[str] = []
+
+    async def fred(**_: Any) -> ToolOutcome:
+        return ToolOutcome(content_markdown="DGS10 5.02", links=["https://fred.stlouisfed.org/series/DGS10"])
+
+    async def llm(messages: list[dict[str, Any]], _tools: Any) -> dict[str, Any]:
+        asked.append(str(messages[-1]["content"]))
+        return replies[len(asked) - 1]
+
+    config = replace(loop_config(), enforce_receipts=enforce)
+    result = await run_agentic_loop("s", "u", [tool_spec("fred_series", fred)], config, llm_call=llm)
+    return result, asked
+
+
+@pytest.mark.asyncio
+async def test_the_agent_is_asked_once_and_a_clean_second_report_raises_no_alarm(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    replies = [_reply(None, "fred_series"), _reply(_table("FRED", "Reuters")), _reply(_table("FRED"))]
+    with caplog.at_level(logging.WARNING):
+        result, asked = await _session(replies)
+    assert "Reuters" in asked[2]
+    assert "FRED" not in asked[2]
+    assert result.telemetry.draft_sources == {"FRED": "opened", "Reuters": "none"}
+    assert result.telemetry.final_sources == {"FRED": "opened"}
+    assert "Unverified" not in result.findings_markdown
+    assert "RESEARCH_UNBACKED_SOURCES" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_source_that_stays_unbacked_is_flagged_to_every_reader(caplog: pytest.LogCaptureFixture) -> None:
+    replies = [_reply(None, "fred_series"), *[_reply(_table("FRED", "Reuters"))] * 2]
+    with caplog.at_level(logging.WARNING):
+        result, asked = await _session(replies)
+    note = "Unverified: no tool in this investigation returned Reuters."
+    assert len(asked) == 3
+    assert note in result.findings_markdown
+    assert result.continuation_context is not None
+    assert note in result.continuation_context.messages[-1]["content"]
+    assert sum("RESEARCH_UNBACKED_SOURCES: count=1" in record.message for record in caplog.records) == 1
+
+
+@pytest.mark.asyncio
+async def test_observing_counts_and_alarms_but_changes_nothing(caplog: pytest.LogCaptureFixture) -> None:
+    replies = [_reply(None, "fred_series"), _reply(_table("Reuters"))]
+    with caplog.at_level(logging.WARNING):
+        result, asked = await _session(replies, enforce=False)
+    assert len(asked) == 2
+    assert result.telemetry.final_sources == {"Reuters": "none"}
+    assert "Unverified" not in result.findings_markdown
+    assert "RESEARCH_UNBACKED_SOURCES" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_an_empty_second_answer_keeps_the_flagged_first_report() -> None:
+    replies = [_reply(None, "fred_series"), _reply(_table("Reuters")), _reply("")]
+    result, _ = await _session(replies)
+    assert "| Reuters |" in result.findings_markdown
+    assert "Unverified" in result.findings_markdown
+
+
+@pytest.mark.asyncio
+async def test_a_blind_report_is_sent_back_for_evidence_first_then_for_its_sources() -> None:
+    replies = [_reply(_table("Reuters"))] * 3
+    config = replace(loop_config(), has_briefing=False)
+    asked: list[str] = []
+
+    async def llm(messages: list[dict[str, Any]], _tools: Any) -> dict[str, Any]:
+        asked.append(str(messages[-1]["content"]))
+        return replies[len(asked) - 1]
+
+    await run_agentic_loop("s", "u", [], config, llm_call=llm)
+    assert "without having read a single source" in asked[1]
+    assert "Reuters" in asked[2]
+    assert len(asked) == 3

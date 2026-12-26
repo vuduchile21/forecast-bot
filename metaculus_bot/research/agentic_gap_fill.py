@@ -56,6 +56,9 @@ from metaculus_bot.research.tier_plan import active_research_plan
 
 __all__ = ["run_gap_fill_v2"]
 
+# "observe" counts unbacked sources without acting on them, for the baseline of a comparison.
+RECEIPTS_MODE_ENV = "RESEARCH_RECEIPTS"
+
 logger = logging.getLogger(__name__)
 
 
@@ -160,6 +163,7 @@ async def _run_with_fallback(
             remaining_research_s=remaining_research_s,
             bin_labels=bin_labels,
             has_briefing=has_briefing,
+            enforce_receipts=os.getenv(RECEIPTS_MODE_ENV, "enforce") != "observe",
             **_plan_loop_caps(),
         )
         result = await run_agentic_loop(

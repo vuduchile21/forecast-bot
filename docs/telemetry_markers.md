@@ -31,6 +31,8 @@ incidents behind the design.
 | `RESEARCH_SENT_BACK` | `research/agentic/loop.py:_run_loop_body` | The model tried to finish with no outside evidence and was asked once to look something up. |
 | `RESEARCH_NO_EVIDENCE` | `research/agentic/loop.py:_log_completion` | ERROR: the attempt ended with every lookup failed or empty, or with none made and no briefing. |
 | `SENTRY_DISABLED` | `agent_tracing.py:init_tracing` | The DSN could not be used, so the run goes untraced. |
+| `RESEARCH_SOURCES_SENT_BACK` | `research/agentic/loop.py:_run_loop_body` | The report named sources no tool returned, and the model was asked once to look them up, mark them as memory or drop them. |
+| `RESEARCH_UNBACKED_SOURCES` | `research/agentic/loop.py:_flag_unbacked` | ERROR: the final report still names sources that no tool in the run returned. |
 | `OPEN_NEWS_FALLBACK` | `research/agentic/open_search.py:search_news_open` | GDELT failed, so the news search used Wikipedia's Current Events pages. |
 | `GAP_FILL_V2` | Historical | Counters for the retired structured research loop. |
 | `RESOLUTION_IMAGE_CACHE_MISS` | `research/agentic_gap_fill.py:_resolution_image_views` | A resolution-source image could not be attached because its bytes were absent from the run cache; `url` identifies the source. |

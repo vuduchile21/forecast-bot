@@ -61,6 +61,8 @@ class LoopConfig:
     question_ref: str | None = None
     remaining_research_s: Callable[[], float] | None = None
     bin_labels: tuple[str, ...] | None = None
+    # Whether an unbacked source in the report is acted on, or only counted.
+    enforce_receipts: bool = True
     # False when no earlier research reached the prompt, so a session that looks nothing up is guessing.
     has_briefing: bool = True
 
@@ -88,6 +90,9 @@ class LoopTelemetry:
     per_tool_counts: dict[str, int] = field(default_factory=dict)
     # Research calls that came back with something to read. Zero after a "report" means the report is the model's prior.
     evidence_calls: int = 0
+    # Named sources in the report's tables, by receipt, for the first draft and the final report.
+    draft_sources: dict[str, str] = field(default_factory=dict)
+    final_sources: dict[str, str] = field(default_factory=dict)
     rendered_fetches: int = 0
     dup_tool_calls: int = 0
     deadline_hit: bool = False
