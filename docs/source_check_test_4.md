@@ -26,7 +26,7 @@ The first two columns are the third test.
 |---|---|---|---|
 | Runs with a real USGS count for a past period | 0 of 5 | 3 of 5 | 10 of 10 |
 | Runs whose report uses a rate worked out from those counts | 0 of 5 | 1 of 5 | 6 of 10 |
-| Runs that took the 0 for January 2027 as evidence | 0 of 5 | 2 of 5 | 0 of 10 |
+| Runs that took the 0 for January 2027 as evidence | 0 of 5 | 3 of 5 | 0 of 10 |
 | Middle guess from 4 to 7 | 3 of 5 | 1 of 5 | 5 of 10 |
 
 | Seed | USGS counts it got for past periods | Rate in the report, per two weeks | From the counts | Middle guess | Trace |
@@ -44,6 +44,11 @@ The first two columns are the third test.
 
 Eight of the ten asked for January 2027. Each was told that it has not happened, and each has counts for past periods too.
 
-**The fix does what it should: no run took a number from the future.** The guesses are still uneven. Three of the five misses
+In the third test, two of those three runs forecast 0 (seeds 52 and 54). Seed 51 called the 0 "the most reliable anchor" and guessed 2.
+
+**The fix does what it should: none of the eight runs that asked took the 0.** The other two never asked, so they say nothing
+about it. The guesses are still uneven. Three of the five misses
 came from a small or odd sample, one from a made-up rate and one has no report. The five "before" runs landed close three
 times with nothing behind the number, so five or ten runs of one question cannot say that the forecasts are better.
+
+Seed 68, the run shown in the post, also lists two USGS averages that no lookup returned. The source check missed both.

@@ -44,3 +44,7 @@ Every "after" run asked USGS for January 1 to 14, 2027. That has not happened, a
 count. Two runs got nothing else and forecast 0. One report: "The most reliable, up-to-date information indicates that
 zero earthquakes of magnitude 6.0 or higher will occur worldwide between 2027-01-01 and 2027-01-14 inclusive." The source
 check has nothing to say about it, because a tool really did return that 0.
+
+One more run belongs here. Before this test the question was run once on the "after" version, to be reported either way
+(seed 41, [log](https://github.com/vuduchile21/forecast-bot/actions/runs/51996993352), trace `432f297a`). It got real yearly
+counts for six years, worked out 149 a year, and its middle guess was 6. It is not in the table above.
