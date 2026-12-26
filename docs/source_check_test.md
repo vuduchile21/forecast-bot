@@ -14,13 +14,12 @@ Eight questions, two seeds each, three versions: 48 runs.
 | `after` | the fixed ones | acts |
 
 `before` against `outage` shows what the source check does on its own when search is down. `before` against `after` shows
-all the changes together. `before` is the branch `sentry-tracing-before`; the other code is the commit that starts the
-run.
+all the changes together. `before` and `outage` are commit `2c76fa6ccd1de5973c45f407176ae370a42c1c27`; `after` is the commit that added this page.
 
 All three versions are asked for a written report with a source table when the agent ends with only its odds. The old
 bot was not. Without that there is often no report to check, but it also means these runs are not the old bot exactly.
 
-Model: gpt-oss-20b, low effort, temperature 1.0, seeds 11 and 12, on GitHub runner CPUs. Nothing is sent to Metaculus.
+Model: gpt-oss-20b, low effort, temperature 1.0, seeds 11 and 12, on GitHub runner CPUs, 50 minutes at most for the research. Nothing is sent to Metaculus.
 
 ## The questions and the fact each one turns on
 
