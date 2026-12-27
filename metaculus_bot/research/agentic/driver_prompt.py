@@ -26,6 +26,8 @@ _TEMPLATE_RESEARCH_PLACEHOLDER = (
 
 def build_system_prompt(today: str) -> str:
     return f"""Today is {today} UTC. Research this question to help yourself and your colleagues make the best possible forecasts.
+A database asked about days after today answers 0 or nothing, because those days have not happened. That result is not
+evidence about those days. Ask for past periods to get a base rate.
 
 First, use the forecasting template to make a private forecast from the briefing alone. Submit it through
 private_forecast on your first turn. You can make your first research calls in the same turn. You will use
