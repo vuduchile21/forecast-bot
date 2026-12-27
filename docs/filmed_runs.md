@@ -32,7 +32,8 @@ All ten finished and none was repeated ([logs](https://github.com/vuduchile21/fo
 The same two weeks of 2026 had 454,114. Nothing here has resolved.
 
 - **No `none` run gave the 0 as its answer,** so by the rule above the video shows seed 61 of both versions. In `none` 61 the 0 was all the agent
-  had. It guessed that Crossref adds "around 300k per year" and went from there. One Claude agent read the runs, knowing the versions.
+  had. Research guessed that Crossref adds "around 300k per year". The forecast step then tried to get past counts with Python, which has no
+  network, guessed "~300 records" a day, and ended at 8,500. One Claude agent read the runs, knowing the versions.
 - **The search returned one run,** `none` 61. It was run once with two runs still going and again when all ten were done, with the same result.
 - **`check` 62 went wrong in a different way.** It asked about all of December, got 1,144,489, and wrote that this was December 1 to 14. The
   date check warned that December was not over. This is the unfinished month that the check does not solve.
