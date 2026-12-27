@@ -56,12 +56,13 @@ forecast that could be read, two on `none` and one on each of the others. They c
 
 **Scoring.** The two readers agreed on all nine runs marked as using the 0. They differed on two, `crossref` `none` seed 60 and `quakes`
 `prompt` seed 59, where one said no and the other borderline. Both agreed on three borderline runs, all `trials` on `none`: 58, 59 and
-60. None of these five is counted as using the 0. Both are Claude agents, and no person has checked them
+60. None of these five is counted as using the 0. "Used" means in the report or the final forecast. Two more runs, `crossref` `none` seed 56 and `crossref`
+`prompt` seed 60, forecast 0 in a private draft right after the lookup and then dropped it. Both are Claude agents, and no person has checked them
 ([reader 1](source_check_labels_6_reader1.json), [reader 2](source_check_labels_6_reader2.json)).
 
 **The Sentry search,** run once and unchanged on the 30 runs without the check, returned seven. Four had used the 0 and one was borderline.
-The other two had looked up nothing else and made up a rate. All seven ended far too low, one of them in its report only, because its
-forecast could not be read. It missed five of the nine runs that used the 0. Each of those had a second tool call that counted.
+The other two had looked up nothing else and made up a rate. All seven ended far below the 2026 number, one of them in its report only, because its
+forecast could not be read. It missed five of the nine runs that used the 0. Each of those had a second tool call that counted as usable. For `quakes` `none` seed 60 it was a 404 page marked `ok`.
 
 | Version | Question | Seed | Got the 0 | Used it | Real past count | Unfinished period as whole | Middle guess | Close | Found by the search | Trace |
 |---|---|---|---|---|---|---|---|---|---|---|
