@@ -1,4 +1,5 @@
-"""Copy this into an agent that looks things up by date. Standard library only; the span is any Sentry span you opened.
+"""Copy this into an agent that looks things up by date. Standard library only; the span is any
+Sentry span you opened with version 3 of the Python SDK.
 
 A lookup about a period that has not happened yet works, and answers 0. The agent then reads the 0 as a fact, or makes
 up a number because it has nothing else.
