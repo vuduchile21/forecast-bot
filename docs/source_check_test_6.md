@@ -61,7 +61,7 @@ forecast that could be read, two on `none` and one on each of the others. They c
 
 **The Sentry search,** run once and unchanged on the 30 runs without the check, returned seven. Four had used the 0 and one was borderline.
 The other two had looked up nothing else and made up a rate. All seven ended far too low, one of them in its report only, because its
-forecast could not be read. It missed five of the nine runs that used the 0. They had other lookups that counted, or had asked twice.
+forecast could not be read. It missed five of the nine runs that used the 0. Each of those had a second tool call that counted.
 
 | Version | Question | Seed | Got the 0 | Used it | Real past count | Unfinished period as whole | Middle guess | Close | Found by the search | Trace |
 |---|---|---|---|---|---|---|---|---|---|---|
