@@ -1,6 +1,6 @@
 # Runs the real research loop and forecaster on practice questions and sends the traces to Sentry.
 #
-# Runs the latest test, docs/source_check_test_6.md. The plans and results of the earlier ones are in docs/source_check_*.md,
+# Films the runs in docs/filmed_runs.md. The plans and results of the earlier ones are in docs/source_check_*.md,
 # and each of them ran an earlier version of this file.
 #
 # Free: the model is gpt-oss-20b on the runner's own CPU. It never publishes to Metaculus and never sees the
@@ -45,11 +45,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The sixth test: docs/source_check_test_6.md. "none" is the bot before the date check, "prompt" is that bot with a
-        # warning in its prompt, "check" is this commit.
-        question: [quakes, trials, crossref]
-        arm: [none, prompt, check]
-        seed: [56, 57, 58, 59, 60]
+        # The filmed runs: docs/filmed_runs.md. "none" is the bot before the date check, "check" is this commit.
+        question: [crossref]
+        arm: [none, check]
+        seed: [61, 62, 63, 64, 65]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939
@@ -63,6 +62,17 @@ jobs:
         with:
           ref: ${{ matrix.arm == 'check' && github.sha || matrix.arm == 'prompt' && 'ff97f857c21bd75b9b8045ae906534a4ac4f38ab' || 'c6fc0dea38eb5045d3a9dbffdac0dec1662b9c01' }}
           persist-credentials: false
+
+      # The older version has no live view, so it comes from this commit.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: live
+          sparse-checkout: scripts/live_view.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Install the screen recorder
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xterm fonts-dejavu-core ffmpeg
 
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
@@ -114,7 +124,29 @@ jobs:
           GAP_FILL_V2_WALL_DEADLINE: "2700"
           # A CPU can spend ten minutes reading one long prompt.
           REQUEST_TIMEOUT: "1500"
-        run: SENTRY_RELEASE=$(git rev-parse HEAD) .venv/bin/python -m scripts.practice_run --question "${{ matrix.question }}"
+          PYTHONPATH: .
+          DISPLAY: ":99"
+        run: |
+          set -uo pipefail
+          export SENTRY_RELEASE=$(git rev-parse HEAD)
+          Xvfb :99 -screen 0 1280x720x24 > /dev/null 2>&1 &
+          sleep 2
+          nice ffmpeg -v error -f x11grab -framerate 2 -video_size 1280x720 -i :99 -c:v libx264 -preset ultrafast -crf 20 \
+            -threads 1 -pix_fmt yuv420p /tmp/screen.mkv < /dev/null > /tmp/ffmpeg.log 2>&1 &
+          FILM=$!
+          xterm -geometry 106x34+0+0 -fa "DejaVu Sans Mono" -fs 13 -bg "#14121e" -fg "#f5f5fa" -e bash -c \
+            '.venv/bin/python live/scripts/live_view.py --question "${{ matrix.question }}" > /tmp/run.log 2>&1; echo $? > /tmp/code; sleep 6'
+          kill -INT $FILM; wait $FILM || true
+          cat /tmp/run.log /tmp/ffmpeg.log
+          ls -la /tmp/screen.mkv
+          exit "$(cat /tmp/code)"
+
+      - name: Keep the film
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: film-${{ matrix.question }}-${{ matrix.arm }}-${{ matrix.seed }}
+          path: /tmp/screen.mkv
 
       - name: Server log on failure
         if: failure()
