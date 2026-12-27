@@ -1,6 +1,6 @@
 # Runs the real research loop and forecaster on practice questions and sends the traces to Sentry.
 #
-# Runs the latest test, docs/source_check_test_5.md. The plans and results of the earlier ones are in docs/source_check_*.md,
+# Runs the latest test, docs/source_check_test_6.md. The plans and results of the earlier ones are in docs/source_check_*.md,
 # and each of them ran an earlier version of this file.
 #
 # Free: the model is gpt-oss-20b on the runner's own CPU. It never publishes to Metaculus and never sees the
@@ -45,16 +45,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The fifth test: docs/source_check_test_5.md. v2 is the bot before the date check, v3 is this commit.
-        question: [trials, crossref]
-        arm: [v2, v3]
-        seed: [51, 52, 53, 54, 55]
-        include:
-          - {question: quakes, arm: v3, seed: 51}
-          - {question: quakes, arm: v3, seed: 52}
-          - {question: quakes, arm: v3, seed: 53}
-          - {question: quakes, arm: v3, seed: 54}
-          - {question: quakes, arm: v3, seed: 55}
+        # The sixth test: docs/source_check_test_6.md. "none" is the bot before the date check, "prompt" is that bot with a
+        # warning in its prompt, "check" is this commit.
+        question: [quakes, trials, crossref]
+        arm: [none, prompt, check]
+        seed: [56, 57, 58, 59, 60]
     env:
       PYTHONUNBUFFERED: "1"
       LLAMA_BUILD: b12939
@@ -66,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ matrix.arm == 'v3' && github.sha || 'c6fc0dea38eb5045d3a9dbffdac0dec1662b9c01' }}
+          ref: ${{ matrix.arm == 'check' && github.sha || matrix.arm == 'prompt' && 'ff97f857c21bd75b9b8045ae906534a4ac4f38ab' || 'c6fc0dea38eb5045d3a9dbffdac0dec1662b9c01' }}
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
