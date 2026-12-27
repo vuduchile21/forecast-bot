@@ -12,7 +12,7 @@ The warning is the one tested in docs/source_check_test_6.md. It is for counts o
 from a due date, and it only sees dates written like 2027-01-14 after the "?" of a URL. An agent can still ignore it.
 
 TO FIND THE RUNS THAT ALREADY HAVE THE PROBLEM, no check needed, join two searches in Sentry's trace explorer
-("Add cross-event query"). Put in the month to look for:
+(the "+" right of the search bar). Put in the month to look for:
 
     gen_ai.operation.name:invoke_agent tags[bot.evidence_calls,number]:1
     gen_ai.tool.name:fetch bot.tool.status:ok gen_ai.tool.call.arguments:*2027-01*
@@ -25,7 +25,8 @@ Your spans need:
 - `bot.tool.status` on each tool span, set below
 - `bot.evidence_calls` on the agent's span, a number: how many of its tool calls returned something it could use
 
-It is an alarm, not a full count. A run that made a second usable call is missed: five of nine in that test.
+It is an alarm, not a full count. A run that made a second usable call is missed. In that test the
+search missed five of the nine runs that took the 0 as evidence.
 """
 
 import re
