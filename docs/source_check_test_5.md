@@ -48,8 +48,8 @@ On the new databases, every `v2` run that took the 0 had no real count for a pas
   indicates that the result is correct". Its forecast step then chose 500, with nothing behind it.
 - `crossref` v2 seed 51 forecast 0. The same two weeks of 2026 had 454,114.
 
-**The forecasts are still uneven.** Two `v3` runs were warned that December
-was not over and still used it as a full month: `trials` seeds 53 and 55. Two that got real counts still ended far off: `quakes` seed 55 guessed 38 and
+**The forecasts are still uneven.** Three `v3` runs were warned that December
+was not over and ignored it: `trials` seeds 53 and 55 used it as a full month, and `quakes` seed 53 used 2026 as a full year. Two that got real counts still ended far off: `quakes` seed 55 guessed 38 and
 `crossref` seed 51 guessed 18,460. Neither has a finished report. Nine of 15 against six of 15 close is too few to say that
 the forecasts are better.
 
