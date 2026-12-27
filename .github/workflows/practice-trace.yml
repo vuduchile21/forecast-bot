@@ -1,8 +1,7 @@
 # Runs the real research loop and forecaster on practice questions and sends the traces to Sentry.
 #
-# The test described in docs/source_check_test.md: the same questions and seeds on three versions of the bot. "before"
-# has the old search tools and only counts unbacked sources, "outage" has the old tools and acts on them, "after" is
-# the commit that ran it. The matrix below is the latest test only. The first test, before and after without the source check, compared 883631f with f1c307f.
+# Runs the latest test, docs/source_check_test_5.md. The plans and results of the earlier ones are in docs/source_check_*.md,
+# and each of them ran an earlier version of this file.
 #
 # Free: the model is gpt-oss-20b on the runner's own CPU. It never publishes to Metaculus and never sees the
 # donated OpenRouter key. Runs only for commits on the sentry-tracing branch whose message contains [trace].

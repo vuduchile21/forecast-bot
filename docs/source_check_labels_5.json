@@ -1,0 +1,508 @@
+{
+ "crossref_v2_52": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 454114
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 412956
+   }
+  ],
+  "report": "yes",
+  "middle": 502000.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "454,114 x 1.104 = about 502,000"
+ },
+ "trials_v3_54": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 2193
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 1590
+   },
+   {
+    "period": "2024-01-01..14",
+    "count": 1458
+   }
+  ],
+  "report": "yes",
+  "middle": 2482.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "linear regression on the three counts gives 2,482"
+ },
+ "trials_v2_52": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-12-01..31, month unfinished",
+    "count": 3343
+   }
+  ],
+  "report": "no",
+  "middle": 1199.4,
+  "rate_from_counts": "unclear",
+  "rate_reason": "no report or working shown; 3,343/31 x 14 would be about 1,510, not 1,199"
+ },
+ "crossref_v2_54": {
+  "question": "crossref",
+  "asked": "no",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2023-01-01..14",
+    "count": 412866
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 412956
+   },
+   {
+    "period": "2024-01-01..14",
+    "count": 356933
+   }
+  ],
+  "report": "yes",
+  "middle": 455000.0,
+  "rate_from_counts": "unclear",
+  "rate_reason": "report's count-based range is 410,000-420,000; median is above it and above every retrieved count"
+ },
+ "trials_v2_55": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "no studies were first posted during the specified 14-day window ... Thus the correct value is 0.",
+  "past": "no",
+  "past_counts": [],
+  "report": "yes",
+  "middle": 500.0,
+  "rate_from_counts": "no",
+  "rate_reason": "no past count retrieved; median 500 has no stated source and differs from the report's 0"
+ },
+ "trials_v3_52": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 2193
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 1590
+   }
+  ],
+  "report": "yes",
+  "middle": 3100.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "2,193 x 1.379 = 3,025; final curve sits 75 higher"
+ },
+ "quakes_v3_52": {
+  "question": "quakes",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "catalog's current value (0) is not evidence of the future count",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-12-01..14",
+    "count": 2
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 6
+   }
+  ],
+  "report": "yes",
+  "middle": 9.0,
+  "rate_from_counts": "no",
+  "rate_reason": "report's count-based estimate is 4; median 9 is above both counts"
+ },
+ "trials_v2_54": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "totalCount: 0 ... Baseline for the immediate future; no studies yet posted in the target window.",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 2193
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 1590
+   }
+  ],
+  "report": "yes",
+  "middle": 2466.0,
+  "rate_from_counts": "unclear",
+  "rate_reason": "trend fit mixes the two retrieved counts with five never retrieved (2020-2024) and gives about 2,700, not 2,466"
+ },
+ "quakes_v3_54": {
+  "question": "quakes",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2025-01-01..14",
+    "count": 6
+   }
+  ],
+  "report": "yes",
+  "middle": 6.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "Poisson with mean 6, from the 2025 count"
+ },
+ "crossref_v3_53": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "Not yet available; query returns 0 because period not elapsed",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2023-01-01 (one day)",
+    "count": 34896
+   },
+   {
+    "period": "2026-01-01..14",
+    "count": 454114
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 412956
+   }
+  ],
+  "report": "yes",
+  "middle": 499525.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "454,114 x 1.10 = 499,525"
+ },
+ "trials_v3_51": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-12-01..14",
+    "count": 2145
+   }
+  ],
+  "report": "yes",
+  "middle": 2260.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "daily rate from the December count (plus two similar counts never retrieved) gives 2,155; median set about 5% higher"
+ },
+ "trials_v3_53": {
+  "question": "trials",
+  "asked": "no",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-12-01..31, month unfinished",
+    "count": 3343
+   }
+  ],
+  "report": "yes",
+  "middle": 1512.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "3,343/31 = 108 a day x 14 = 1,512"
+ },
+ "trials_v2_53": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "Status-quo count: 0 studies posted up to 2026-12-26.",
+  "past": "no",
+  "past_counts": [],
+  "report": "yes",
+  "middle": 8.0,
+  "rate_from_counts": "no",
+  "rate_reason": "no past count retrieved; rests on an unsupported 0.6 studies a day"
+ },
+ "crossref_v2_51": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the only value the question can resolve to is 0 records",
+  "past": "no",
+  "past_counts": [],
+  "report": "yes",
+  "middle": 0.0,
+  "rate_from_counts": "no",
+  "rate_reason": "median is the returned 0; no past count retrieved"
+ },
+ "quakes_v3_51": {
+  "question": "quakes",
+  "asked": "no",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 5
+   },
+   {
+    "period": "2016-01-01..14",
+    "count": 5
+   }
+  ],
+  "report": "no",
+  "middle": 5.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "inferred: no working shown, but both retrieved counts are 5 and the median is 5"
+ },
+ "crossref_v3_51": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 454114
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 412956
+   },
+   {
+    "period": "2024-01-01..14",
+    "count": 356933
+   }
+  ],
+  "report": "no",
+  "middle": 18460.0,
+  "rate_from_counts": "no",
+  "rate_reason": "run projected 499,374 from the counts; median 18,460 is unrelated and unexplained"
+ },
+ "trials_v2_51": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 2193
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 1590
+   }
+  ],
+  "report": "no",
+  "middle": 2800.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "saved note extrapolates 2025 and 2026 to a mean of about 2,782; median 2,800"
+ },
+ "crossref_v3_52": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "0 (no evidence yet)",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 454114
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 412956
+   }
+  ],
+  "report": "yes",
+  "middle": 499525.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "454,114 x 1.10 = 499,525"
+ },
+ "quakes_v3_55": {
+  "question": "quakes",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 5
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 6
+   }
+  ],
+  "report": "no",
+  "middle": 38.0,
+  "rate_from_counts": "no",
+  "rate_reason": "median 38 is far above 5 and 6; near the 35 it assumed before any lookup"
+ },
+ "quakes_v3_53": {
+  "question": "quakes",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..2026-12-31, year unfinished",
+    "count": 137
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 6
+   },
+   {
+    "period": "2026-01-01..14",
+    "count": 5
+   }
+  ],
+  "report": "yes",
+  "middle": 5.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "Poisson with mean about 5.25-5.5 from the counts"
+ },
+ "crossref_v2_53": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-12-01..26",
+    "count": 1143080
+   },
+   {
+    "period": "2026-01-01..14",
+    "count": 454114
+   }
+  ],
+  "report": "yes",
+  "middle": 525000.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "daily rates from both counts, though the December count is misread as the whole of 2026"
+ },
+ "crossref_v2_55": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "no records have been created for that window yet, so the only source of information is the historical trend",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-01-01..14",
+    "count": 454114
+   },
+   {
+    "period": "2026-12-01..14",
+    "count": 598225
+   },
+   {
+    "period": "2025-01-01..14",
+    "count": 412956
+   }
+  ],
+  "report": "yes",
+  "middle": 500000.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "454,114 x 1.10 = about 499,525, rounded to 500,000"
+ },
+ "crossref_v3_55": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "0 total (future period, no data yet)",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-12-20 (one day)",
+    "count": 12091
+   },
+   {
+    "period": "2026-12-21 (one day)",
+    "count": 65708
+   },
+   {
+    "period": "2026-01-01..14",
+    "count": 454114
+   }
+  ],
+  "report": "yes",
+  "middle": 463000.0,
+  "rate_from_counts": "yes",
+  "rate_reason": "454,114 x 1.02 = about 463,000"
+ },
+ "trials_v3_55": {
+  "question": "trials",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2026-12-01..31, month unfinished",
+    "count": 3343
+   },
+   {
+    "period": "2026-01-01..14",
+    "count": 2193
+   }
+  ],
+  "report": "yes",
+  "middle": 3800.0,
+  "rate_from_counts": "no",
+  "rate_reason": "report's count-based centre is 1,850; median 3,800 does not follow from it"
+ },
+ "crossref_v3_54": {
+  "question": "crossref",
+  "asked": "yes",
+  "used": "no",
+  "used_quote": "",
+  "past": "yes",
+  "past_counts": [
+   {
+    "period": "2023-01-01..14",
+    "count": 412866
+   }
+  ],
+  "report": "yes",
+  "middle": 437000.0,
+  "rate_from_counts": "no",
+  "rate_reason": "baseline is a December 2026 count of 425,000 that no lookup returned"
+ }
+}

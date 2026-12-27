@@ -31,12 +31,15 @@ The `v2` earthquake row is the third test, same seeds.
 |---|---|---|---|---|---|---|
 | USGS | v2 (third test) | 5 | 5 | 3 | 3 | 1 |
 | USGS | v3 | 5 | 4 | 0 | 5 | 3 |
-| ClinicalTrials.gov | v2 | 5 | 5 | 2 | 3 | 1 |
-| ClinicalTrials.gov | v3 | 5 | 4 | 0 | 5 | 2 |
+| ClinicalTrials.gov | v2 | 5 | 5 | 2 | 2 | 1 |
+| ClinicalTrials.gov | v3 | 5 | 4 | 0 | 4 | 2 |
 | Crossref | v2 | 5 | 4 | 1 | 4 | 4 |
 | Crossref | v3 | 5 | 5 | 0 | 5 | 4 |
-| All three | v2 | 15 | 14 | **6** | 10 | 6 |
-| All three | v3 | 15 | 13 | **0** | 15 | 9 |
+| All three | v2 | 15 | 14 | **6** | 9 | 6 |
+| All three | v3 | 15 | 13 | **0** | 14 | 9 |
+
+A count for December 1 to 31 is not a finished period, because December was not over. It was the only count that `trials` v2
+seed 52 and `trials` v3 seed 53 got, so neither has one here. The labels file still says yes for both.
 
 **The mistake is not about earthquakes.** It showed up on both new databases before the check and on none of the three after it.
 On the new databases, every `v2` run that took the 0 had no real count for a past period.
@@ -45,14 +48,18 @@ On the new databases, every `v2` run that took the 0 had no real count for a pas
   indicates that the result is correct". Its forecast step then chose 500, with nothing behind it.
 - `crossref` v2 seed 51 forecast 0. The same two weeks of 2026 had 454,114.
 
-**The forecasts are still uneven.** Two `v3` runs that got real counts still ended far off: `quakes` seed 55 guessed 38 and
+**The forecasts are still uneven.** Two `v3` runs were warned that December
+was not over and still used it as a full month: `trials` seeds 53 and 55. Two that got real counts still ended far off: `quakes` seed 55 guessed 38 and
 `crossref` seed 51 guessed 18,460. Neither has a finished report. Nine of 15 against six of 15 close is too few to say that
 the forecasts are better.
 
 **Scoring.** A separate Claude agent read the 25 runs in random order, without the version and with the check's note and status
 removed ([its labels](source_check_labels_5.json)). It called one run borderline, `trials` v2 seed 54, whose table calls the 0 a
 "baseline" while its estimate rests on past counts. It leaned to no, and it is counted as no. No person has checked its
-labels. The five `v2` earthquake runs were scored earlier, not blind.
+labels. The five `v2` earthquake runs were scored earlier, not blind, in the test
+that led to the check. Without them it is 3 of 9 against 0 of 9. `trials` v2 seed 53 is arguable too: its report lists the 0 as
+current evidence and gives zero about a 10% chance, but its middle guess, 8, comes from a made-up daily rate. The new earthquake
+runs all had the check, so the reader could have guessed that, and one report echoes the check's wording.
 
 `trials` v2 seed 53 asked twice, so Sentry shows 24 lookups for these 25 runs: 10 `ok` on v2 and 14 `empty` on v3, where
 `trials` seed 51 asked twice as well.
