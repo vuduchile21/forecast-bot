@@ -11,10 +11,10 @@
 > | The ten filmed runs | [plan and results](docs/filmed_runs.md), [films](https://github.com/vuduchile21/forecast-bot/tree/films) |
 > | Everything added | [compare with main](https://github.com/vuduchile21/forecast-bot/compare/main...sentry-tracing) |
 >
-> To run a traced practice question, serve any OpenAI-compatible model locally (the workflow uses gpt-oss-20b on llama.cpp),
+> To run a traced practice question, run `uv sync`, serve any OpenAI-compatible model locally (the workflow uses gpt-oss-20b on llama.cpp),
 > set the variables in the "Forecast one practice question" step of
 > [`practice-trace.yml`](.github/workflows/practice-trace.yml), with your own `SENTRY_DSN`, then run
-> `python -m scripts.practice_run --question crossref`. Practice runs never publish a forecast.
+> `uv run python -m scripts.practice_run --question crossref`. Practice runs never publish a forecast.
 
 A Metaculus forecasting bot for the FutureEval bot tournaments: the seasonal tournament and MiniBench. It runs unattended on GitHub Actions, with no human in the loop. It posts one forecast per question, each with a comment that explains the bot's reasoning.
 
