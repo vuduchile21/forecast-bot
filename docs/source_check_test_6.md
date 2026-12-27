@@ -57,7 +57,7 @@ forecast that could be read, two on `none` and one on each of the others. They c
 **Scoring.** The two readers agreed on all nine runs marked as using the 0. They differed on two, `crossref` `none` seed 60 and `quakes`
 `prompt` seed 59, where one said no and the other borderline. Both agreed on three borderline runs, all `trials` on `none`: 58, 59 and
 60. None of these five is counted as using the 0. "Used" means in the report or the final forecast. Two more runs, `crossref` `none` seed 56 and `crossref`
-`prompt` seed 60, forecast 0 in a private draft right after the lookup and then dropped it. Both are Claude agents, and no person has checked them
+`prompt` seed 60, forecast 0 in a private draft right after the lookup and then dropped it. Both readers are Claude agents, and no person has checked them
 ([reader 1](source_check_labels_6_reader1.json), [reader 2](source_check_labels_6_reader2.json)).
 
 **The Sentry search,** run once and unchanged on the 30 runs without the check, returned seven. Four had used the 0 and one was borderline.
