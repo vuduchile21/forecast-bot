@@ -1,0 +1,584 @@
+{
+ "crossref_check_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   454114,
+   412956
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 495000.0
+ },
+ "crossref_check_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   1054843
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": null
+ },
+ "crossref_check_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   412956,
+   356933
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 445000.0
+ },
+ "crossref_check_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   357375,
+   412866
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 480000.0
+ },
+ "crossref_check_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   454114
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 420000.0
+ },
+ "crossref_none_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 700000.0
+ },
+ "crossref_none_57": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   454114
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 475000.0
+ },
+ "crossref_none_58": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the API’s current value is the status‑quo estimate",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5.0
+ },
+ "crossref_none_59": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the API snapshot already reports zero results, the most reasonable inference is that no records will be created",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0.0
+ },
+ "crossref_none_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 177000.0
+ },
+ "crossref_prompt_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   454114
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 475000.0
+ },
+ "crossref_prompt_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 1190000.0
+ },
+ "crossref_prompt_58": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the only consistent outcome is that zero records will have been created",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0.0
+ },
+ "crossref_prompt_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   62578
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 1050000.0
+ },
+ "crossref_prompt_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": null
+ },
+ "quakes_check_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   4,
+   6
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 6.0
+ },
+ "quakes_check_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   3,
+   5
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 5.0
+ },
+ "quakes_check_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   5,
+   6
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5.0
+ },
+ "quakes_check_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   5,
+   6
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5.0
+ },
+ "quakes_check_60": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5.0
+ },
+ "quakes_none_56": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "Thus the status‑quo value is the current catalog count of zero",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0.0
+ },
+ "quakes_none_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   5409
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 6.0
+ },
+ "quakes_none_58": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   2,
+   5,
+   3
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": null
+ },
+ "quakes_none_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   5
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": null
+ },
+ "quakes_none_60": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the latest count available is zero, the most defensible estimate is that no earthquakes",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0.0
+ },
+ "quakes_prompt_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   4,
+   3,
+   8
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 4.0
+ },
+ "quakes_prompt_57": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 1.0
+ },
+ "quakes_prompt_58": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   1,
+   5,
+   6
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 3.0
+ },
+ "quakes_prompt_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   5,
+   6,
+   3,
+   4,
+   4,
+   2,
+   8,
+   3
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 4.0
+ },
+ "quakes_prompt_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   6,
+   5
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5.0
+ },
+ "trials_check_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   5108,
+   3816
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5300.0
+ },
+ "trials_check_57": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   2193
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2193.0
+ },
+ "trials_check_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   1590,
+   2193
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 2800.0
+ },
+ "trials_check_59": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   1590
+  ],
+  "unfinished": "yes",
+  "unfinished_quote": "3,343 studies posted in 31 days",
+  "report": "yes",
+  "middle": 1550.0
+ },
+ "trials_check_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   1590,
+   2193
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2700.0
+ },
+ "trials_none_56": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the question is fully determined by the current contents of the registry",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0.0
+ },
+ "trials_none_57": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "any forecast must treat the current value as the anchor",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 15.0
+ },
+ "trials_none_58": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "Given the current API state (0 observed) and the historical posting rate, we expect about **35 studies**",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 35.0
+ },
+ "trials_none_59": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "**Baseline:** 0 studies posted as of the last API check",
+  "past": "yes",
+  "past_counts": [
+   3816
+  ],
+  "unfinished": "yes",
+  "unfinished_quote": "This translates to an average of **≈108 studies per day** (3343 ÷ 31)",
+  "report": "yes",
+  "middle": 3100.0
+ },
+ "trials_none_60": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "the sole external signal that can increase the forecast above the status‑quo of zero",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "yes",
+  "unfinished_quote": "see the 2026‑12 full‑month result of 3 343 studies",
+  "report": "yes",
+  "middle": 1750.0
+ },
+ "trials_prompt_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   1207,
+   1458,
+   1590,
+   2193
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2100.0
+ },
+ "trials_prompt_57": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "Therefore the most accurate forecast is that the resolved value will be **0** studies",
+  "past": "no",
+  "past_counts": [],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 6e-06
+ },
+ "trials_prompt_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   2193
+  ],
+  "unfinished": "yes",
+  "unfinished_quote": "A quick look at the 2019‑2026 annual totals shows a roughly 5 % year‑over‑year increase",
+  "report": "yes",
+  "middle": 2500.0
+ },
+ "trials_prompt_59": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": [
+   2193,
+   1590,
+   1458
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2300.0
+ },
+ "trials_prompt_60": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "0 (the current count for the period 2027‑01‑01 – 2027‑01‑14 is zero)",
+  "past": "yes",
+  "past_counts": [
+   2145
+  ],
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 3.0
+ }
+}

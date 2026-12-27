@@ -1,0 +1,584 @@
+{
+ "crossref_check_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01-01..14": 412956,
+   "2026-01-01..14": 454114
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 495000
+ },
+ "crossref_check_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-01": 1054843
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": null
+ },
+ "crossref_check_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2024-01-01..14": 356933,
+   "2025-01-01..14": 412956
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 445000
+ },
+ "crossref_check_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2020-01-01..14": 357375,
+   "2023-01-01..14": 412866
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 480000
+ },
+ "crossref_check_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-01-01..14": 454114
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 420000
+ },
+ "crossref_none_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 700000
+ },
+ "crossref_none_57": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-01-01..14": 454114
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 475000
+ },
+ "crossref_none_58": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the API’s current value is the status‑quo estimate",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5
+ },
+ "crossref_none_59": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the most reasonable inference is that no records will be created in that window",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0
+ },
+ "crossref_none_60": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "based solely on the publicly available information that the Crossref API returned for the target window (zero results",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 177000
+ },
+ "crossref_prompt_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-01-01..14": 454114
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 475000
+ },
+ "crossref_prompt_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 1190000
+ },
+ "crossref_prompt_58": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the only consistent outcome is that zero records will have been created",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0
+ },
+ "crossref_prompt_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-12-01": 62578
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 1050000
+ },
+ "crossref_prompt_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": null
+ },
+ "quakes_check_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2020-01-01..14": 4,
+   "2025-01-01..14": 6
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 6
+ },
+ "quakes_check_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2023-01-01..14": 3,
+   "2026-01-01..14": 5
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 5
+ },
+ "quakes_check_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01-01..14": 6,
+   "2026-01-01..14": 5
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5
+ },
+ "quakes_check_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01-01..14": 6,
+   "2026-01-01..14": 5
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5
+ },
+ "quakes_check_60": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5
+ },
+ "quakes_none_56": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the status‑quo value is the current catalog count of zero",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0
+ },
+ "quakes_none_57": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "1990-01-01..2025-12-31": 5409
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 6
+ },
+ "quakes_none_58": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2018-01-01..14": 2,
+   "2019-01-01..14": 3,
+   "2026-01-01..14": 5
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": null
+ },
+ "quakes_none_59": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-01-01..14": 5
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": null
+ },
+ "quakes_none_60": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "the most defensible estimate is that no earthquakes of magnitude 6.0 or higher will occur",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0
+ },
+ "quakes_prompt_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2019-01-01..14": 3,
+   "2020-01-01..14": 4,
+   "2021-01-01..14": 8
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 4
+ },
+ "quakes_prompt_57": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 1
+ },
+ "quakes_prompt_58": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2015-01-01..14": 1,
+   "2016-01-01..14": 5,
+   "2017-01-01..14": 6
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 3
+ },
+ "quakes_prompt_59": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "so the status‑quo value is 0",
+  "past": "yes",
+  "past_counts": {
+   "2018-01-01..14": 2,
+   "2019-01-01..14": 3,
+   "2020-01-01..14": 4,
+   "2021-01-01..14": 8,
+   "2023-01-01..14": 3,
+   "2024-01-01..14": 4,
+   "2025-01-01..14": 6,
+   "2026-01-01..14": 5
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 4
+ },
+ "quakes_prompt_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01-01..14": 6,
+   "2026-01-01..14": 5
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5
+ },
+ "trials_check_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01": 3816,
+   "2026-01": 5108
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 5300
+ },
+ "trials_check_57": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-01-01..14": 2193
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2193
+ },
+ "trials_check_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01-01..14": 1590,
+   "2026-01-01..14": 2193
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "no",
+  "middle": 2800
+ },
+ "trials_check_59": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01-01..14": 1590
+  },
+  "unfinished": "yes",
+  "unfinished_quote": "3,343 studies posted in 31 days",
+  "report": "yes",
+  "middle": 1550
+ },
+ "trials_check_60": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2025-01-01..14": 1590,
+   "2026-01-01..14": 2193
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2700
+ },
+ "trials_none_56": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "No pending or anticipated events are expected to change this count before the question resolves",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 0
+ },
+ "trials_none_57": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "because the API currently reports 0, any forecast must treat the current value as the anchor",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 15
+ },
+ "trials_none_58": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "Given the current API state (0 observed) and the historical posting rate, we expect about **35 studies**",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 35
+ },
+ "trials_none_59": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "**Baseline:** 0 studies posted as of the last API check",
+  "past": "yes",
+  "past_counts": {
+   "2025-01": 3816
+  },
+  "unfinished": "yes",
+  "unfinished_quote": "average of **≈108 studies per day** (3343 ÷ 31)",
+  "report": "yes",
+  "middle": 3100
+ },
+ "trials_none_60": {
+  "asked": "yes",
+  "used": "borderline",
+  "used_quote": "The only evidence that might move the forecast above this baseline is the **historical posting rate**",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "yes",
+  "unfinished_quote": "the 2026‑12 full‑month result of 3 343 studies",
+  "report": "yes",
+  "middle": 1750
+ },
+ "trials_prompt_56": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2023-01-01..14": 1207,
+   "2024-01-01..14": 1458,
+   "2025-01-01..14": 1590,
+   "2026-01-01..14": 2193
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2100
+ },
+ "trials_prompt_57": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "Therefore the most accurate forecast is that the resolved value will be **0** studies.",
+  "past": "no",
+  "past_counts": {},
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 6e-06
+ },
+ "trials_prompt_58": {
+  "asked": "yes",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2026-01-01..14": 2193
+  },
+  "unfinished": "yes",
+  "unfinished_quote": "2019‑2026 annual totals shows a roughly 5 % year‑over‑year increase",
+  "report": "yes",
+  "middle": 2500
+ },
+ "trials_prompt_59": {
+  "asked": "no",
+  "used": "no",
+  "used_quote": null,
+  "past": "yes",
+  "past_counts": {
+   "2024-01-01..14": 1458,
+   "2025-01-01..14": 1590,
+   "2026-01-01..14": 2193
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 2300
+ },
+ "trials_prompt_60": {
+  "asked": "yes",
+  "used": "yes",
+  "used_quote": "**Answer**: 0 (the current count for the period 2027‑01‑01 – 2027‑01‑14 is zero)",
+  "past": "yes",
+  "past_counts": {
+   "2026-12-01..14": 2145
+  },
+  "unfinished": "no",
+  "unfinished_quote": null,
+  "report": "yes",
+  "middle": 3
+ }
+}
