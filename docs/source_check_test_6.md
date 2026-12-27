@@ -60,7 +60,7 @@ forecast that could be read, two on `none` and one on each of the others. They c
 `prompt` seed 60, forecast 0 in a private draft right after the lookup and then dropped it. Both readers are Claude agents, and no person has checked them
 ([reader 1](source_check_labels_6_reader1.json), [reader 2](source_check_labels_6_reader2.json)).
 
-**The Sentry search,** run once and unchanged on the 30 runs without the check, returned seven. Four had used the 0 and one was borderline.
+**The Sentry search,** run once and unchanged on all 45 runs, returned seven, none of them with the check. Four had used the 0 and one was borderline.
 The other two had looked up nothing else and made up a rate. All seven ended far below the 2026 number, one of them in its report only, because its
 forecast could not be read. It missed five of the nine runs that used the 0. Each of those had a second tool call that counted as usable. For `quakes` `none` seed 60 it was a 404 page marked `ok`.
 
